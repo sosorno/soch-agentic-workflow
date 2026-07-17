@@ -1,0 +1,28 @@
+---
+name: soch-cycle
+description: Run one plan-act-verify-document cycle on the current milestone phase using the soch agents. Use when the user says "run the next phase", "work the plan", "continue the milestone", "execute the cycle". ES - correr la siguiente fase, trabajar el plan, continuar el hito, ejecutar el ciclo, avanzar el proyecto.
+---
+
+# soch-cycle
+
+One milestone phase, end to end: plan → act → verify → document. Fresh context per stage — state travels through files, not the conversation. Detect the user's language (English or Spanish) and reply in it.
+
+## Preconditions
+
+Read `docs/state.md` and `docs/roadmap.md`. If they don't exist, stop and point the user to `/soch-kickoff`. The phase to run is `state.md`'s Next action unless the user names one.
+
+## The loop
+
+1. **Plan.** Spawn `soch-planner` with: the phase goal, `docs/project.md`, `docs/decisions.md`, and (if present) `docs/codebase-map.md`. In an unfamiliar or fresh repo, spawn `soch-mapper` first. The plan lands in `docs/planning.md` with goal-backward `must_haves` and 2-3 bounded tasks.
+2. **Act.** For each task, spawn a fresh `soch-executor` with only: the task, its done-when criteria, the relevant decisions, and the file list. Executors apply deviation rules autonomously and STOP on Rule 4 (architectural change) — surface those to the user immediately.
+3. **Verify — the gate.** Spawn `soch-code-verifier` with the plan's `must_haves`. It did not do the work; it tries to disprove it up the four-level ladder (exists → substantive → wired → data flows).
+   - **FAIL:** re-delegate the blockers to a fresh executor with the verifier's evidence. Two consecutive FAILs on the same blocker → stop and checkpoint the user with both reports.
+   - **PASS:** proceed.
+4. **Document.** Spawn `soch-scribe`: mark the phase in `roadmap.md`, append Done entries and set the next concrete action in `state.md`, log any Rule-1/2/3 deviations worth remembering into `learnings.md`.
+
+## Rules
+
+- **Verification is not skippable**, even for "trivial" phases — the executor's own report never closes a phase.
+- One phase per invocation. If the plan reveals the phase is too big (>3 tasks), have the planner split it and update `roadmap.md` before executing anything.
+- Surface the verifier's evidence (not the executor's claims) in your closing summary, plus the exact next command.
+- Orchestration overhead is real: if the phase is a single bounded task in a known codebase, you may run executor + verifier only, skipping the planner — note the shortcut in state.md.

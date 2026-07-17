@@ -1,0 +1,35 @@
+# Decision Log / Registro de Decisiones
+
+Lightweight ADR format: date, decision, reason, alternatives considered. Entries stay in the language they were written in. / Formato ADR ligero: fecha, decisión, razón, alternativas. Las entradas quedan en su idioma original.
+
+---
+
+## D-001 — Model tiers per agent (2026-07-16)
+
+**Decision:** orchestrator + planner + code-verifier on `fable`; executor + researcher on `opus`; scribe on `sonnet`; mapper on `haiku`.
+**Reason:** Anthropic's guidance — Fable for ambiguous/long-horizon work and critical verification, Opus for background research and execution, Sonnet/Haiku for mechanical tasks. Verification runs on the strongest model because a verifier weaker than the executor rubber-stamps.
+**Alternatives:** all-fable (cost-prohibitive on mechanical tasks); executor on fable (unneeded — tasks arrive well-bounded from the planner).
+
+## D-002 — 7 core agents, distilled from GSD's 33 (2026-07-16)
+
+**Decision:** Collapse the audited GSD roster into orchestrator, planner, executor, researcher, code-verifier, mapper, scribe. Drop code-reviewer/fixer (harness `/code-review` covers it), doc-writer and user-profiler (Fable-native / out of scope), intel-updater (duplicate of mapper). Defer UI suite, AI-eval suite, debug suite to skill-forge generation (milestone M3).
+**Reason:** Fable 5 plans better than prescriptive scaffolding; per-agent audit showed 12 of 33 agents merge into 5 roles, and the specialized suites are cohesive optional bundles, not core.
+**Alternatives:** porting GSD wholesale (the sprawl the spec explicitly rejects).
+
+## D-003 — Single-file bilingual docs; bilingual description fields (2026-07-16)
+
+**Decision:** Every doc = one file, `## English` + `## Español` sections. Every skill/agent `description` carries trigger phrases in both languages. Bodies in English with reply-in-user's-language instruction.
+**Reason:** Separate per-language files drift. Skill/agent matching is semantic — English-only descriptions under-trigger for Spanish prompts (the load-bearing detail).
+**Alternatives:** parallel `docs/en/` + `docs/es/` trees (drift risk); machine-translation pass at release (bilingual becomes an afterthought).
+
+## D-004 — Dual distribution: npx installer + Claude Code plugin (2026-07-16)
+
+**Decision:** GSD-style npm package (`npx soch-agentic-workflow`) copying into `~/.claude/` with the `soch-` namespace, PLUS `.claude-plugin/` packaging for `/plugin install`.
+**Reason:** User wants the GSD experience (global install, kickoff command anywhere); plugin path is the official versioned mechanism and costs little to add.
+**Alternatives:** plugin-only (loses the familiar npx flow); script-only (loses versioned updates).
+
+## D-005 — State-file write discipline (2026-07-16)
+
+**Decision:** Adopt GSD's per-section write disciplines for all state files: frontmatter/`Current focus` = OVERWRITE, evidence/lessons = APPEND-only, original goals/symptoms = IMMUTABLE. Update state BEFORE acting; `next_action` must be concrete.
+**Reason:** This is what makes fresh-context resumption actually work — proven in GSD's debugger, the strongest file-as-brain implementation in the audit.
+**Alternatives:** free-form state notes (rot into narrative that a fresh context can't act on).

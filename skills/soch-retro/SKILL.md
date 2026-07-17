@@ -1,0 +1,28 @@
+---
+name: soch-retro
+description: Close a task or session by comparing outcome vs goal, extracting lessons into learnings.md, and proposing concrete improvements to CLAUDE.md, skills, or agents. Use at session close - "run the retro", "close this session", "what did we learn", "wrap up". ES - hacer la retro, cerrar la sesión, qué aprendimos, cerrar el día, retrospectiva.
+---
+
+# soch-retro
+
+The learning loop: the repo improves project over project, or it's just scaffolding. Detect the user's language (English or Spanish) and reply in it.
+
+## Flow
+
+1. **Outcome vs goal.** Read `docs/state.md`, `docs/planning.md`, and the session's actual results (git log since session start, verifier reports). State plainly: goal achieved, partially achieved (what's missing), or missed (why). Use the verifier's evidence, never optimism.
+
+2. **Extract lessons — pattern, not anecdote.** For each friction point or success worth keeping, write: **pattern → rule → affected skill/agent**. A lesson that doesn't imply a rule change isn't a lesson, it's a war story — leave it out. Candidates:
+   - An agent repeatedly needed the same missing context → its delegation contract is wrong.
+   - A verification level kept failing → the planner's must_haves or the executor's discipline needs the rule.
+   - The user corrected the same behavior twice → that's a CLAUDE.md rule.
+
+3. **Write.** APPEND lessons to `docs/learnings.md` (dated, in the session's language). Update `docs/state.md` for handoff: Done appended, Current focus + concrete Next action overwritten (spawn soch-scribe for this if the session is long).
+
+4. **Propose system changes — as diffs, for approval.** For each lesson whose rule belongs in the system: show a concrete diff to `CLAUDE.md`, a SKILL.md, or an agent definition. NEVER apply without the user's OK. On approval: apply, bump the version in `CHANGELOG.md` (patch for wording, minor for behavior), and log the change.
+
+5. **Track maturity.** Count accepted retro-driven improvements in CHANGELOG history. At ≥5, remind the user the system is ready to freeze a stable v1.0 (roadmap M4).
+
+## Rules
+
+- A retro with zero lessons is valid — say so; don't invent filler.
+- Session state must be resumable by a fresh context from files alone before you close: the retro is not done until state.md passes that test.

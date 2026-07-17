@@ -1,0 +1,14 @@
+{
+  "name": "soch-marketplace",
+  "owner": {
+    "name": "Sebastián Osorno",
+    "url": "https://github.com/sosorno"
+  },
+  "plugins": [
+    {
+      "name": "soch-agentic-workflow",
+      "source": "./",
+      "description": "Minimal bilingual (EN/ES) agentic workflow system: 7 tiered agents + kickoff/cycle/forge/retro skills. / Sistema agéntico mínimo y bilingüe: 7 agentes por nivel + skills de arranque, ciclo, forja y retro."
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+---
+name: soch-kickoff
+description: Bootstrap a new coding project with milestones, product management docs, and the soch agentic workflow. Use when starting any new project, when the user says "kick off this project", "start a new project", "set up the project structure", "bootstrap this repo". ES - arrancar el proyecto, iniciar un proyecto nuevo, crear la estructura del proyecto, montar el proyecto, empezar desde cero.
+---
+
+# soch-kickoff
+
+Bootstrap a project so that every later session can plan, execute, and verify against durable files. Detect the user's language (English or Spanish) and run the whole conversation in it.
+
+## Flow
+
+1. **Look before you write.** If `docs/project.md` already exists, this is a re-kickoff: show what exists, ask whether to extend (new milestone) or re-scaffold. Never silently overwrite.
+
+2. **Interview — adaptive, not a form.** Ask only what you can't infer from the repo. Cover, in as few questions as possible (use AskUserQuestion, ≤2 rounds):
+   - What is this project and who is it for? (one sentence each)
+   - What does "done enough to use" look like? (this seeds milestone M1)
+   - Stack: chosen already, or should the researcher propose one?
+   - Constraints and locked decisions (deadlines, integrations, things already decided)
+   - Anything explicitly out of scope
+
+3. **Scaffold from templates.** Copy the templates in this skill's `templates/` directory into the project's `docs/`, filling them from the interview:
+   - `project.md` — vision, users, done-criteria, constraints
+   - `roadmap.md` — milestones table; M1 derived goal-backward from "done enough to use"
+   - `milestone.md` — M1 phase breakdown (2-3 phases; each phase sized to one soch-cycle)
+   - `state.md` — Current focus = first phase; Next action = "/soch-cycle phase 1"
+   - `decisions.md` — locked decisions from the interview, D-001 onward
+   - `learnings.md` — empty, header only
+   Then write/extend the project's `CLAUDE.md`: two lines pointing to `docs/state.md` (resume here) and `docs/decisions.md` (constraints live here).
+
+4. **Milestone derivation is goal-backward.** From "done enough to use", derive the truths that must hold, then group them into 2-4 milestones, each independently shippable. No milestone named "polish" or "misc" — every milestone states what a user can DO after it ships.
+
+5. **Close with evidence.** Show the created tree (`ls docs/`), the M1 phase list, and the exact next command (`/soch-cycle`). Log the kickoff to `decisions.md` (D-001: stack/scope choices with reasons).
+
+## Rules
+
+- Interview answers are LOCKED decisions — record them; later agents may not silently override them.
+- Keep every generated doc short; the templates' section structure is the contract other soch agents parse. Do not invent new sections.
+- Templates are bilingual (EN/ES sections) — fill BOTH sections of each.

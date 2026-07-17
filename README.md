@@ -1,0 +1,81 @@
+# soch-agentic-workflow
+
+## English
+
+A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Seven core agents, four skills, file-based state, and goal-backward verification — no sprawl.
+
+### What you get
+
+- **`/soch-kickoff`** — scaffold any new coding project: interactive questioning → `docs/` with project definition, roadmap, and milestones.
+- **`/soch-cycle`** — the working loop: plan → act → verify → document, one milestone phase per cycle, fresh context per task.
+- **`/soch-forge`** — the meta-skill: generates project-specific skills, agents, and loops that follow these conventions.
+- **`/soch-retro`** — the learning loop: extracts lessons at session close and proposes improvements to the system itself.
+- **7 core agents** with declared model tiers (fable/opus/sonnet/haiku) and minimal tools — see `agents/`.
+
+### Install
+
+Global (recommended — available in every project):
+
+```bash
+npx soch-agentic-workflow          # or: node bin/install.js from a clone
+```
+
+Per-project:
+
+```bash
+npx soch-agentic-workflow --project
+```
+
+As a Claude Code plugin:
+
+```
+/plugin marketplace add sosorno/soch-agentic-workflow
+/plugin install soch-agentic-workflow
+```
+
+Then in any project: `/soch-kickoff` to start, `/soch-cycle` to work, `/soch-retro` to close.
+
+### Versioning
+
+Semver in `CHANGELOG.md`. Every agent or skill change bumps the version. See `docs/decisions.md` for why things are the way they are.
+
+---
+
+## Español
+
+Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, bilingüe (EN/ES) y agnóstico al stack — diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Siete agentes centrales, cuatro skills, estado en archivos y verificación desde el objetivo hacia atrás — sin sobrecarga.
+
+### Qué incluye
+
+- **`/soch-kickoff`** — arranca cualquier proyecto de código: preguntas interactivas → `docs/` con definición del proyecto, roadmap e hitos.
+- **`/soch-cycle`** — el ciclo de trabajo: planificar → actuar → verificar → documentar, una fase del hito por ciclo, contexto fresco por tarea.
+- **`/soch-forge`** — la meta-skill: genera skills, agentes y ciclos específicos del proyecto siguiendo estas convenciones.
+- **`/soch-retro`** — el ciclo de aprendizaje: extrae lecciones al cerrar sesión y propone mejoras al propio sistema.
+- **7 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku) y herramientas mínimas — ver `agents/`.
+
+### Instalación
+
+Global (recomendada — disponible en todos los proyectos):
+
+```bash
+npx soch-agentic-workflow          # o: node bin/install.js desde un clon
+```
+
+Por proyecto:
+
+```bash
+npx soch-agentic-workflow --project
+```
+
+Como plugin de Claude Code:
+
+```
+/plugin marketplace add sosorno/soch-agentic-workflow
+/plugin install soch-agentic-workflow
+```
+
+Luego, en cualquier proyecto: `/soch-kickoff` para empezar, `/soch-cycle` para trabajar, `/soch-retro` para cerrar.
+
+### Versionado
+
+Semver en `CHANGELOG.md`. Cada cambio de agente o skill sube la versión. Ver `docs/decisions.md` para entender el porqué de cada decisión.
