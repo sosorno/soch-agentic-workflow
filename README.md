@@ -15,6 +15,8 @@ A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude 
 - **`/soch-fleet`** — run a whole milestone: N independent phases as parallel cycles, worktree-isolated, with a cross-phase integration gate.
 - **`/soch-debug`** — persistent debug sessions with hypothesis falsification and a mandatory reasoning gate before any fix.
 - **`/soch-migrate`** — convert a GSD-scaffolded project (`.planning/`) to soch, reviewed and reversible.
+- **`/soch-harvest`** — send a proven project-local improvement to the core repo as a scored candidate issue.
+- **`/soch-curate`** — evaluate candidate issues in the core repo (rubric + vetoes); the gate that keeps the core minimal while it evolves.
 - **7 core agents** with declared model tiers (fable/opus/sonnet/haiku) and minimal tools — see `agents/`.
 
 ### Install
@@ -61,6 +63,8 @@ Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, biling�
 - **`/soch-fleet`** — corre un hito completo: N fases independientes como ciclos paralelos, aislados en worktrees, con compuerta de integración entre fases.
 - **`/soch-debug`** — sesiones de depuración persistentes con falsificación de hipótesis y compuerta de razonamiento obligatoria antes de cualquier fix.
 - **`/soch-migrate`** — convierte un proyecto con GSD (`.planning/`) a soch, revisado y reversible.
+- **`/soch-harvest`** — envía una mejora local probada al repo central como issue candidato con puntaje.
+- **`/soch-curate`** — evalúa los issues candidatos en el repo central (rúbrica + vetos); la compuerta que mantiene el núcleo mínimo mientras evoluciona.
 - **7 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku) y herramientas mínimas — ver `agents/`.
 
 ### Instalación

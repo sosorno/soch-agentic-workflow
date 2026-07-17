@@ -2,6 +2,23 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.4.0] — 2026-07-17
+
+The self-improvement release: projects customize soch locally and proven value flows back to the core through an evaluation gate.
+
+### Added
+- **docs/suggestions.md** (project + core) — deferred improvement backlog: retro/close APPEND entries, progress surfaces max 2 fragments, forge consumes them when there's slack. Never interrupts active work.
+- **soch-harvest** — distills a proven project-local improvement into a `[candidate]` issue on the core repo, self-scored against the promotion criteria (simple + universal; value on workflow / cost / quality / context-awareness). Falls back to `docs/harvest-outbox/` when gh is unavailable.
+- **soch-curate** — the internal evaluation system, run in the core repo: rubric scoring with evidence, veto checks (harness-native? duplicate? weakens a core contract?), ACCEPT/ITERATE/REJECT verdicts. Core says no by default; the maintainer decides on every ACCEPT. Delivers the internal half of milestone M2.
+- **.github/ISSUE_TEMPLATE/candidate.md** + `candidate` label — the structured shape soch-curate consumes.
+
+### Changed
+- **soch-retro** — new Suggest step: repeated friction becomes an S-NNN backlog entry; criteria-meeting entries get a harvest offer.
+- **soch-close** — check 5 now also captures half-formed improvement fragments into suggestions.md.
+- **soch-progress** — report gains a deferred Suggestions section (max 2, explicitly not part of Next).
+- **soch-forge** — treats the suggestions backlog as its work queue; marks entries forged.
+- **soch-kickoff / soch-migrate** — scaffold suggestions.md; GSD improvement-idea todos migrate there.
+
 ## [0.3.0] — 2026-07-17
 
 ### Added

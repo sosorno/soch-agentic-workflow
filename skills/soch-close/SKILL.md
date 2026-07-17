@@ -21,7 +21,7 @@ Present each as `✓` (pass) or `⚠` (found + what you did about it). Fix what'
 
 4. **Operational steps.** Scan for human-world steps discussed but not done: scripts to run, keys to configure, dashboards to set up, deploys, manual tests. Each becomes a line in state.md under Next action (or a dated entry in roadmap if bigger). These evaporate hardest across sessions.
 
-5. **Learnings.** Did the user correct you? Did a pattern fail or succeed notably? If yes, offer to run `/soch-retro` (full treatment: lessons + proposed system diffs). If the session was routine, a one-line APPEND to `docs/learnings.md` or nothing at all — don't invent filler.
+5. **Learnings & suggestion fragments.** Did the user correct you? Did a pattern fail or succeed notably? If yes, offer to run `/soch-retro` (full treatment: lessons + proposed system diffs). If the session was routine, a one-line APPEND to `docs/learnings.md` or nothing at all — don't invent filler. Separately: if the session surfaced a half-formed improvement idea (a tool wished for, a friction noticed once), APPEND it as a small fragment to `docs/suggestions.md` (status `new`) — capturing costs one line now; rediscovering it costs a session later.
 
 6. **Roadmap truthfulness.** Do roadmap status columns match reality (git log, verifier reports)? Fix stale statuses now via the scribe discipline (status columns are OVERWRITE).
 

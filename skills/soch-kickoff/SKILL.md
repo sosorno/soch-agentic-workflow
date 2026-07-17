@@ -26,6 +26,7 @@ Bootstrap a project so that every later session can plan, execute, and verify ag
    - `state.md` — Current focus = first phase; Next action = "/soch-cycle phase 1"
    - `decisions.md` — locked decisions from the interview, D-001 onward
    - `learnings.md` — empty, header only
+   - `suggestions.md` — empty, header only (deferred improvement backlog fed by retro/close)
    Then write/extend the project's `CLAUDE.md`: two lines pointing to `docs/state.md` (resume here) and `docs/decisions.md` (constraints live here).
 
 4. **Milestone derivation is goal-backward.** From "done enough to use", derive the truths that must hold, then group them into 2-4 milestones, each independently shippable. No milestone named "polish" or "misc" — every milestone states what a user can DO after it ships.

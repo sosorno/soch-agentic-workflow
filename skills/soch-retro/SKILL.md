@@ -18,6 +18,8 @@ The learning loop: the repo improves project over project, or it's just scaffold
 
 3. **Write.** APPEND lessons to `docs/learnings.md` (dated, in the session's language). Update `docs/state.md` for handoff: Done appended, Current focus + concrete Next action overwritten (spawn soch-scribe for this if the session is long).
 
+3b. **Suggest — deferred, never a demand.** For friction seen twice or a clear opportunity, APPEND an entry to `docs/suggestions.md` (S-NNN: status `new`, type, trigger with evidence refs, one-paragraph sketch). These are deferred by design — `/soch-progress` will surface them as fragments and `/soch-forge` consumes them when there's slack; do NOT start building them now. If an entry already meets the core promotion criteria (simple + universal + real value on workflow/cost/quality/context-awareness), offer `/soch-harvest`.
+
 4. **Propose system changes — as diffs, for approval.** For each lesson whose rule belongs in the system: show a concrete diff to `CLAUDE.md`, a SKILL.md, or an agent definition. NEVER apply without the user's OK. On approval: apply, bump the version in `CHANGELOG.md` (patch for wording, minor for behavior), and log the change.
 
 5. **Track maturity.** Count accepted retro-driven improvements in CHANGELOG history. At ≥5, remind the user the system is ready to freeze a stable v1.0 (roadmap M4).

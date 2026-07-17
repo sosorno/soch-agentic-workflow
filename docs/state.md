@@ -5,7 +5,7 @@
 
 ## Current focus
 
-Shipping v0.3.0: soch-migrate, soch-debug, cycle waves, soch-fleet + profile (per D-007).
+Shipping v0.4.0: suggestions backlog + soch-harvest + soch-curate (per D-008).
 
 ## Done
 

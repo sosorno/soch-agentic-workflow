@@ -28,7 +28,7 @@ Convert a GSD project (`.planning/`) to soch (`docs/`) — opt-in, reviewed wher
 
 1. Read `.planning/` fully. Build the mapped content in memory.
 2. Present the decisions extraction (the reviewed step) — wait for approval. Everything else, show as a summary table.
-3. Write `docs/`, filling BOTH EN/ES sections of the bilingual templates. Set `profile` in project.md (default `quality`).
+3. Write `docs/`, filling BOTH EN/ES sections of the bilingual templates. Set `profile` in project.md (default `quality`). Create an empty `suggestions.md`; GSD todos that are improvement ideas (rather than work items) land there instead of roadmap.
 4. Rename `.planning/` → `.planning-archive/` (never delete). Add a line to the project's CLAUDE.md pointing at `docs/state.md`.
 5. Commit: `chore: migrate GSD .planning/ to soch docs/ (archive kept)`.
 

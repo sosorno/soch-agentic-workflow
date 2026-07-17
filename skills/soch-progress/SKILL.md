@@ -25,6 +25,10 @@ Progress: {done}/{total} phases  {▓▓▓░░ bar}
 
 ## Next
 → {the exact command: /soch-cycle, /soch-kickoff, /soch-retro, or the concrete next_action}
+
+## Suggestions (deferred)                       ← only if docs/suggestions.md has `new` entries
+- S-{n}: {title} — {one-line sketch}           ← max 2, oldest first
+  (pick up with /soch-forge when there's slack — not part of Next)
 ```
 
 ## Cross-check before routing (cheap integrity pass)
