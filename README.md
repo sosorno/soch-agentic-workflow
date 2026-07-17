@@ -12,6 +12,9 @@ A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude 
 - **`/soch-retro`** — the learning loop: extracts lessons at session close and proposes improvements to the system itself.
 - **`/soch-progress`** — situational awareness: where the project stands, integrity cross-check, and the exact next command.
 - **`/soch-close`** — 6-check session close-out so a fresh context loses nothing (state, mid-flight work, deferred scope, operational steps, learnings, roadmap).
+- **`/soch-fleet`** — run a whole milestone: N independent phases as parallel cycles, worktree-isolated, with a cross-phase integration gate.
+- **`/soch-debug`** — persistent debug sessions with hypothesis falsification and a mandatory reasoning gate before any fix.
+- **`/soch-migrate`** — convert a GSD-scaffolded project (`.planning/`) to soch, reviewed and reversible.
 - **7 core agents** with declared model tiers (fable/opus/sonnet/haiku) and minimal tools — see `agents/`.
 
 ### Install
@@ -55,6 +58,9 @@ Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, biling�
 - **`/soch-retro`** — el ciclo de aprendizaje: extrae lecciones al cerrar sesión y propone mejoras al propio sistema.
 - **`/soch-progress`** — conciencia situacional: dónde va el proyecto, chequeo de integridad y el siguiente comando exacto.
 - **`/soch-close`** — cierre de sesión con 6 verificaciones para que un contexto fresco no pierda nada (estado, trabajo a medias, alcance diferido, pasos operativos, aprendizajes, roadmap).
+- **`/soch-fleet`** — corre un hito completo: N fases independientes como ciclos paralelos, aislados en worktrees, con compuerta de integración entre fases.
+- **`/soch-debug`** — sesiones de depuración persistentes con falsificación de hipótesis y compuerta de razonamiento obligatoria antes de cualquier fix.
+- **`/soch-migrate`** — convierte un proyecto con GSD (`.planning/`) a soch, revisado y reversible.
 - **7 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku) y herramientas mínimas — ver `agents/`.
 
 ### Instalación

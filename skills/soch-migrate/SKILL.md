@@ -1,0 +1,42 @@
+---
+name: soch-migrate
+description: Migrate a GSD-scaffolded project (.planning/ structure) to the soch docs/ structure - mapped, reviewed, and reversible. Use for "migrate this project to soch", "convert from GSD", "switch this repo to the soch workflow". ES - migrar el proyecto a soch, convertir desde GSD, cambiar este repo al flujo soch, pasar de planning a docs.
+---
+
+# soch-migrate
+
+Convert a GSD project (`.planning/`) to soch (`docs/`) — opt-in, reviewed where lossy, reversible until you delete the archive. Detect the user's language (English or Spanish) and reply in it.
+
+## Preconditions
+
+- `.planning/` must exist; otherwise there's nothing to migrate — point to `/soch-kickoff`.
+- If `docs/project.md` already exists, stop and ask: this project looks already migrated or soch-native.
+- Uncommitted changes → have the user commit or stash first; migration must be a clean, revertable commit.
+
+## Mapping
+
+| From (.planning/) | To (docs/) | Mode |
+|---|---|---|
+| `PROJECT.md` | `project.md` | automatic (vision, users, done-criteria, constraints) |
+| `ROADMAP.md` + milestone files | `roadmap.md` + `milestone.md` | automatic; convert phases to user-capability milestones |
+| `STATE.md` | `state.md` | automatic; `stopped_at`/continuity → Current focus + concrete Next action |
+| decisions in CONTEXT.md, discussion logs, config | `decisions.md` | **REVIEWED** — extract locked decisions as D-001…; show the list for approval before writing. A lost locked decision is the worst migration failure. |
+| `todos/pending/`, unresolved UAT items | `roadmap.md` or state.md Next action | automatic, listed in the report |
+| phase PLAN/SUMMARY history, debug sessions | **archived, not migrated** | history lives in git + archive |
+
+## Process
+
+1. Read `.planning/` fully. Build the mapped content in memory.
+2. Present the decisions extraction (the reviewed step) — wait for approval. Everything else, show as a summary table.
+3. Write `docs/`, filling BOTH EN/ES sections of the bilingual templates. Set `profile` in project.md (default `quality`).
+4. Rename `.planning/` → `.planning-archive/` (never delete). Add a line to the project's CLAUDE.md pointing at `docs/state.md`.
+5. Commit: `chore: migrate GSD .planning/ to soch docs/ (archive kept)`.
+
+## Verify (the gate)
+
+- Every milestone in old ROADMAP appears in new roadmap.md or is explicitly listed as dropped — show the diff count.
+- Every pending todo/UAT item landed somewhere — list each with its destination.
+- `state.md` Next action is concrete and true (cross-check against git log).
+- Close with: what migrated, what's archived, and "run `/soch-progress` to confirm the project reads correctly."
+
+Recommend keeping `.planning-archive/` until a few `/soch-cycle` runs prove the migrated state trustworthy.

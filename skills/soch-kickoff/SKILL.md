@@ -17,6 +17,7 @@ Bootstrap a project so that every later session can plan, execute, and verify ag
    - Stack: chosen already, or should the researcher propose one?
    - Constraints and locked decisions (deadlines, integrations, things already decided)
    - Anything explicitly out of scope
+   - Model profile: `quality` (fable orchestration, default) or `budget` (opus orchestration; verifiers stay fable) — only ask if cost was mentioned, otherwise default to quality
 
 3. **Scaffold from templates.** Copy the templates in this skill's `templates/` directory into the project's `docs/`, filling them from the interview:
    - `project.md` — vision, users, done-criteria, constraints

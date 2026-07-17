@@ -2,6 +2,19 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.3.0] — 2026-07-17
+
+### Added
+- **soch-migrate** — reviewed, reversible migration from GSD `.planning/` to soch `docs/` (decisions extraction requires approval; archive kept).
+- **soch-debug** — file-as-brain debug sessions (`docs/debug/`), inquiry-first hypothesis falsification, mandatory 5-field reasoning gate before any fix, knowledge loop into learnings.md.
+- **soch-fleet** — N parallel cycles under one orchestrator: parallel planning, deterministic independence computation (`files_modified` disjointness + roadmap deps), worktree-isolated cycles, Rule-4 escalation, cross-phase integration gate, single-scribe rule.
+- **Profile** (`quality`/`budget`) in project.md — routes orchestration to fable or opus; verifiers never downgraded below fable.
+
+### Changed
+- **soch-cycle** — Act stage now runs wave-based: tasks with disjoint `files_modified` execute as parallel fresh executors; overlapping tasks serialize; simultaneous Rule-4 stops presented together.
+- **soch-planner** — `files_modified` per task is now exhaustive and mandatory (wave-scheduler input).
+- **soch-kickoff** — sets the model profile at interview (defaults to quality).
+
 ## [0.2.0] — 2026-07-16
 
 ### Added

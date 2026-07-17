@@ -14,7 +14,7 @@ Read `docs/state.md` and `docs/roadmap.md`. If they don't exist, stop and point 
 ## The loop
 
 1. **Plan.** Spawn `soch-planner` with: the phase goal, `docs/project.md`, `docs/decisions.md`, and (if present) `docs/codebase-map.md`. In an unfamiliar or fresh repo, spawn `soch-mapper` first. The plan lands in `docs/planning.md` with goal-backward `must_haves` and 2-3 bounded tasks.
-2. **Act.** For each task, spawn a fresh `soch-executor` with only: the task, its done-when criteria, the relevant decisions, and the file list. Executors apply deviation rules autonomously and STOP on Rule 4 (architectural change) — surface those to the user immediately.
+2. **Act — in waves.** Compute waves from the plan's per-task `files_modified`: tasks whose file sets are disjoint form a wave and run as PARALLEL fresh `soch-executor` spawns (single message, multiple Agent calls); tasks that overlap any file serialize into the next wave. Each executor gets only: its task, done-when criteria, relevant decisions, and its file list. When in doubt about overlap (shared config, generated files, lockfiles), serialize — a lost minute beats a silent conflict. Executors apply deviation rules autonomously and STOP on Rule 4 (architectural change) — surface those to the user immediately; two Rule-4 stops from one wave get presented together, since they may interact.
 3. **Verify — the gate.** Spawn `soch-code-verifier` with the plan's `must_haves`. It did not do the work; it tries to disprove it up the four-level ladder (exists → substantive → wired → data flows).
    - **FAIL:** re-delegate the blockers to a fresh executor with the verifier's evidence. Two consecutive FAILs on the same blocker → stop and checkpoint the user with both reports.
    - **PASS:** proceed.

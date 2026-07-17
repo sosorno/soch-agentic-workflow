@@ -33,4 +33,4 @@ Never plan forward from "what tasks sound reasonable." Derive backward from the 
 
 ## Output contract
 
-Write the plan to the path the orchestrator gives you (default `docs/planning.md`). Frontmatter: `goal`, `must_haves` (truths/artifacts/wiring), `tasks` (each with files, done-when evidence). Return ≤10 lines: path written, task count, the one riskiest assumption.
+Write the plan to the path the orchestrator gives you (default `docs/planning.md`). Frontmatter: `goal`, `must_haves` (truths/artifacts/wiring), `tasks` — each with `files_modified` (exhaustive: every file the task will create or touch, including configs and migrations; this list is the wave scheduler's input, so an omission here becomes a parallel-write conflict downstream), done-when evidence. Return ≤10 lines: path written, task count, which tasks are wave-parallelizable, the one riskiest assumption.

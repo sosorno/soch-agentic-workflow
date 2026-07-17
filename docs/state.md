@@ -5,7 +5,7 @@
 
 ## Current focus
 
-Shipping v0.2.0: soch-progress + soch-close skills (per D-006).
+Shipping v0.3.0: soch-migrate, soch-debug, cycle waves, soch-fleet + profile (per D-007).
 
 ## Done
 
@@ -15,6 +15,9 @@ Shipping v0.2.0: soch-progress + soch-close skills (per D-006).
 - 2026-07-16: 7 agents, 4 skills, 6 kickoff templates, installer, plugin manifests, verify script written
 - 2026-07-16: scripts/verify.js PASS (incl. negative test; fixed UTF-8 BOM handling bug it exposed)
 - 2026-07-16: Installer verified end-to-end — global + --project install, --uninstall preserves non-soch files
+- 2026-07-16: v0.1.0 published to sosorno/soch-agentic-workflow (private), installed globally
+- 2026-07-16: v0.2.0 — soch-progress + soch-close shipped (D-006)
+- 2026-07-17: v0.3.0 — soch-migrate, soch-debug, cycle waves, soch-fleet + profile (D-007)
 
 ## Next action
 
