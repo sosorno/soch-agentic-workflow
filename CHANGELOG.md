@@ -2,6 +2,12 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.2.0] — 2026-07-16
+
+### Added
+- **soch-progress** — situational command: milestone progress report + cheap integrity cross-check (state vs git vs roadmap) + routing to the exact next command. Distilled from gsd-progress.
+- **soch-close** — preventive 6-check session close-out (state accuracy, mid-flight work, deferred scope, operational steps, learnings, roadmap truthfulness) with CLEAN/FIXED/OPEN verdicts. Distilled from the maintainer's custom gsd-close-session; the preventive counterpart to soch-progress's detective pass.
+
 ## [0.1.0] — 2026-07-16
 
 Initial release. Distilled from an audit of the 33-agent GSD system down to a minimal core (see `docs/decisions.md` D-002).

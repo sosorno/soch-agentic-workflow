@@ -33,3 +33,9 @@ Lightweight ADR format: date, decision, reason, alternatives considered. Entries
 **Decision:** Adopt GSD's per-section write disciplines for all state files: frontmatter/`Current focus` = OVERWRITE, evidence/lessons = APPEND-only, original goals/symptoms = IMMUTABLE. Update state BEFORE acting; `next_action` must be concrete.
 **Reason:** This is what makes fresh-context resumption actually work — proven in GSD's debugger, the strongest file-as-brain implementation in the audit.
 **Alternatives:** free-form state notes (rot into narrative that a fresh context can't act on).
+
+## D-006 — soch-progress + soch-close as core skills (2026-07-16)
+
+**Decision:** Add two situational skills to the core: soch-progress (report + integrity cross-check + route to next command) and soch-close (preventive 6-check close-out, distilled from the maintainer's custom gsd-close-session).
+**Reason:** Requested by the maintainer after v0.1.0. Fresh-context-per-task only works if sessions open with orientation (progress) and close without leaks (close). Close prevents bad state; progress's integrity pass detects it — complementary, both cheap (file reads + git log, no CLI runtime).
+**Alternatives:** folding both into soch-retro (rejected — retro is about system improvement, not state hygiene, and runs less often); porting gsd-progress's full A-F routing engine and gsd-sdk tooling (rejected — soch state files are small enough to read directly).

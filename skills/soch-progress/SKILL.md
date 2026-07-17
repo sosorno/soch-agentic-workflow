@@ -1,0 +1,44 @@
+---
+name: soch-progress
+description: Show where the project stands - milestone progress, recent work, current position - and route to the exact next command. Use for "where are we", "what's the status", "check progress", "what's next", "continue where we left off". ES - dónde vamos, en qué quedamos, cómo va el proyecto, estado del proyecto, qué sigue, retomar el trabajo.
+---
+
+# soch-progress
+
+Situational awareness before touching anything: where the project stands, what just happened, and the ONE next action. Detect the user's language (English or Spanish) and reply in it.
+
+## Sources of truth (in this order)
+
+`docs/state.md` (position), `docs/roadmap.md` (milestones), `docs/planning.md` (active plan), `git log --oneline -15` (what actually happened). The project's CLAUDE.md is config, NOT a progress source — it may be stale. If `docs/state.md` doesn't exist, stop and route to `/soch-kickoff`.
+
+## Report (keep it to one screen)
+
+```
+# {project} — M{n}: {milestone name}
+Progress: {done}/{total} phases  {▓▓▓░░ bar}
+
+## Recent
+- {last 2-3 Done entries from state.md, cross-checked against git log}
+
+## Position
+{Current focus from state.md}
+
+## Next
+→ {the exact command: /soch-cycle, /soch-kickoff, /soch-retro, or the concrete next_action}
+```
+
+## Cross-check before routing (cheap integrity pass)
+
+1. **State vs git:** does `state.md`'s last Done entry appear in `git log`? Uncommitted changes in the working tree while state says "phase done"? Flag it.
+2. **Roadmap vs state:** does roadmap's "in progress" milestone match state's Current focus? Flag mismatches.
+3. **Stale next action:** if Next action references a file/phase that no longer exists, flag it.
+
+Flags don't block the report — list them under `## Integrity` and offer to fix via soch-scribe. If ≥2 flags, recommend running `/soch-close` checks before continuing work.
+
+## Routing rules
+
+- Next action names a phase → `/soch-cycle`
+- No milestone in progress, roadmap has pending → propose starting the next milestone (update roadmap, then `/soch-cycle`)
+- All milestones done → `/soch-retro` then propose the next milestone with the user
+- Mid-flight work detected (uncommitted diff, plan without verifier PASS) → finish the gate first: resume `/soch-cycle` at the verify step
+- User gave freeform intent with the invocation → match it to the closest soch skill/agent, confirm the match in one line, then hand off. Never do the work inside this skill.

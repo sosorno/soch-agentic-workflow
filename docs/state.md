@@ -5,7 +5,7 @@
 
 ## Current focus
 
-Publishing v0.1.0 to GitHub (sosorno/soch-agentic-workflow, private).
+Shipping v0.2.0: soch-progress + soch-close skills (per D-006).
 
 ## Done
 

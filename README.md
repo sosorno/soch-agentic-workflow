@@ -10,6 +10,8 @@ A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude 
 - **`/soch-cycle`** — the working loop: plan → act → verify → document, one milestone phase per cycle, fresh context per task.
 - **`/soch-forge`** — the meta-skill: generates project-specific skills, agents, and loops that follow these conventions.
 - **`/soch-retro`** — the learning loop: extracts lessons at session close and proposes improvements to the system itself.
+- **`/soch-progress`** — situational awareness: where the project stands, integrity cross-check, and the exact next command.
+- **`/soch-close`** — 6-check session close-out so a fresh context loses nothing (state, mid-flight work, deferred scope, operational steps, learnings, roadmap).
 - **7 core agents** with declared model tiers (fable/opus/sonnet/haiku) and minimal tools — see `agents/`.
 
 ### Install
@@ -33,7 +35,7 @@ As a Claude Code plugin:
 /plugin install soch-agentic-workflow
 ```
 
-Then in any project: `/soch-kickoff` to start, `/soch-cycle` to work, `/soch-retro` to close.
+Then in any project: `/soch-kickoff` to start, `/soch-progress` to orient, `/soch-cycle` to work, `/soch-close` to leave safely.
 
 ### Versioning
 
@@ -51,6 +53,8 @@ Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, biling�
 - **`/soch-cycle`** — el ciclo de trabajo: planificar → actuar → verificar → documentar, una fase del hito por ciclo, contexto fresco por tarea.
 - **`/soch-forge`** — la meta-skill: genera skills, agentes y ciclos específicos del proyecto siguiendo estas convenciones.
 - **`/soch-retro`** — el ciclo de aprendizaje: extrae lecciones al cerrar sesión y propone mejoras al propio sistema.
+- **`/soch-progress`** — conciencia situacional: dónde va el proyecto, chequeo de integridad y el siguiente comando exacto.
+- **`/soch-close`** — cierre de sesión con 6 verificaciones para que un contexto fresco no pierda nada (estado, trabajo a medias, alcance diferido, pasos operativos, aprendizajes, roadmap).
 - **7 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku) y herramientas mínimas — ver `agents/`.
 
 ### Instalación
@@ -74,7 +78,7 @@ Como plugin de Claude Code:
 /plugin install soch-agentic-workflow
 ```
 
-Luego, en cualquier proyecto: `/soch-kickoff` para empezar, `/soch-cycle` para trabajar, `/soch-retro` para cerrar.
+Luego, en cualquier proyecto: `/soch-kickoff` para empezar, `/soch-progress` para ubicarte, `/soch-cycle` para trabajar, `/soch-close` para salir sin perder nada.
 
 ### Versionado
 

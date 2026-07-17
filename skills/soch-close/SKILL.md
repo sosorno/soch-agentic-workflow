@@ -1,0 +1,36 @@
+---
+name: soch-close
+description: Session close-out checklist - verify state accuracy, capture deferred scope, track operational steps, update learnings before leaving. Use before ending work - "close the session", "I'm done for today", "wrap up before I leave", "safe to exit?". ES - cerrar la sesión, terminar por hoy, ya me voy, dejar todo listo antes de salir, checklist de cierre.
+---
+
+# soch-close
+
+Preventive close-out: run 6 checks BEFORE the user leaves so the next session (fresh context) loses nothing. This prevents bad state; `/soch-progress`'s integrity pass detects it after the fact. Detect the user's language (English or Spanish) and reply in it.
+
+If `docs/state.md` doesn't exist, say there's nothing to close and stop.
+
+## The 6 checks
+
+Present each as `✓` (pass) or `⚠` (found + what you did about it). Fix what's fixable immediately — don't just report.
+
+1. **State accuracy.** Based on what happened in THIS conversation (plans run, commits made, bugs found, decisions taken): are `Current focus` and `Next action` in `docs/state.md` still true? If stale, rewrite them now (OVERWRITE discipline; Next action must be concrete). Append this session's completed work to `Done`.
+
+2. **Mid-flight work.** Signs: uncommitted changes (`git status --short`), a plan in `docs/planning.md` without a verifier PASS, a task started but not committed. If mid-flight: capture the exact stopping point in state.md (file, what works, what doesn't, the resume command) — a fresh context must resume without re-discovering.
+
+3. **Deferred scope.** Scan the conversation for "later", "out of scope for now", "we'll handle that", acknowledged-but-unfixed bugs, discussed-but-unplanned features — and their Spanish equivalents ("después", "por ahora no", "pendiente"). Each one must land in `docs/roadmap.md` (as a milestone/phase) or state.md's Done section as an explicit deferral. Uncaptured deferred scope is how projects silently lose requirements.
+
+4. **Operational steps.** Scan for human-world steps discussed but not done: scripts to run, keys to configure, dashboards to set up, deploys, manual tests. Each becomes a line in state.md under Next action (or a dated entry in roadmap if bigger). These evaporate hardest across sessions.
+
+5. **Learnings.** Did the user correct you? Did a pattern fail or succeed notably? If yes, offer to run `/soch-retro` (full treatment: lessons + proposed system diffs). If the session was routine, a one-line APPEND to `docs/learnings.md` or nothing at all — don't invent filler.
+
+6. **Roadmap truthfulness.** Do roadmap status columns match reality (git log, verifier reports)? Fix stale statuses now via the scribe discipline (status columns are OVERWRITE).
+
+## Verdict
+
+```
+### Session Close-Out: CLEAN | FIXED (n issues resolved) | n OPEN ITEM(S)
+```
+
+- **CLEAN** — all 6 pass; safe to exit, context fully recoverable.
+- **FIXED** — issues found and resolved during this checklist; list each fix in one line. Safe to exit.
+- **OPEN ITEMS** — things only the human can resolve; list each with why. The user leaves accepting that risk, explicitly.
