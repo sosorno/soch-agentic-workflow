@@ -5,7 +5,7 @@
 
 ## Current focus
 
-Shipping v0.4.0: suggestions backlog + soch-harvest + soch-curate (per D-008).
+v0.4.0 shipped (4 releases in two days: core → progress/close → migrate/debug/waves/fleet → harvest/curate). System is feature-complete for first real-world use; nothing mid-flight.
 
 ## Done
 
@@ -18,7 +18,12 @@ Shipping v0.4.0: suggestions backlog + soch-harvest + soch-curate (per D-008).
 - 2026-07-16: v0.1.0 published to sosorno/soch-agentic-workflow (private), installed globally
 - 2026-07-16: v0.2.0 — soch-progress + soch-close shipped (D-006)
 - 2026-07-17: v0.3.0 — soch-migrate, soch-debug, cycle waves, soch-fleet + profile (D-007)
+- 2026-07-17: v0.4.0 — suggestions backlog + soch-harvest + soch-curate, candidate label + issue template (D-008); M2 internal half done
+- 2026-07-18: Session close-out — README install instructions corrected (npx github: form; package was never npm-published), learnings + suggestions captured
+- Deferred (explicit): GSD global uninstall — only after all active GSD projects are migrated; no rush, namespaces coexist safely
 
 ## Next action
 
-Live-session trigger test: install globally for real, then in a fresh Claude Code session try "/soch-kickoff" plus a Spanish natural-language prompt ("arranca el proyecto") to confirm bilingual triggering. Then start M2 (community update/approval flows).
+1. First real migration: in the smallest active GSD project, `git checkout -b soch-migration` → `/soch-migrate` → review the decisions extraction → `/soch-progress` to confirm. (the maintainer, per 2026-07-18 discussion.)
+2. Fresh-session bilingual trigger test: in a NEW Claude Code session, type "arranca el proyecto" (no slash command) and confirm soch-kickoff triggers from Spanish.
+3. Then: M2 external half — contribution guidelines + PR template + release/update channel (task #9; internal half already shipped).

@@ -24,14 +24,16 @@ A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude 
 Global (recommended — available in every project):
 
 ```bash
-npx soch-agentic-workflow          # or: node bin/install.js from a clone
+npx github:sosorno/soch-agentic-workflow     # or: node bin/install.js from a clone
 ```
 
 Per-project:
 
 ```bash
-npx soch-agentic-workflow --project
+npx github:sosorno/soch-agentic-workflow --project
 ```
+
+(Requires git access to the repo. `npx soch-agentic-workflow` from the npm registry will work only if/when the package is published there.)
 
 As a Claude Code plugin:
 
@@ -72,14 +74,16 @@ Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, biling�
 Global (recomendada — disponible en todos los proyectos):
 
 ```bash
-npx soch-agentic-workflow          # o: node bin/install.js desde un clon
+npx github:sosorno/soch-agentic-workflow     # o: node bin/install.js desde un clon
 ```
 
 Por proyecto:
 
 ```bash
-npx soch-agentic-workflow --project
+npx github:sosorno/soch-agentic-workflow --project
 ```
+
+(Requiere acceso git al repo. `npx soch-agentic-workflow` desde el registro npm solo funcionará si/cuando el paquete se publique allí.)
 
 Como plugin de Claude Code:
 
