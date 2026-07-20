@@ -20,7 +20,7 @@ v0.5.0 shipped — UI contract gate in core (D-009): soch-ui-researcher (8th age
 - 2026-07-17: v0.3.0 — soch-migrate, soch-debug, cycle waves, soch-fleet + profile (D-007)
 - 2026-07-17: v0.4.0 — suggestions backlog + soch-harvest + soch-curate, candidate label + issue template (D-008); M2 internal half done
 - 2026-07-18: Session close-out — README install instructions corrected (npx github: form; package was never npm-published), learnings + suggestions captured
-- 2026-07-20: v0.5.0 — UI contract gate distilled from GSD's ui-phase into core: soch-ui-researcher, cycle/fleet gates, planner/executor/verifier/migrate threading (D-009); propagated to global install + project-x
+- 2026-07-20: v0.5.0 — UI contract gate distilled from GSD's ui-phase into core: soch-ui-researcher, cycle/fleet gates, planner/executor/verifier/migrate threading (D-009); propagated to global install + project-x; pushed to origin and tagged `v0.5.0` (`979c7f4`)
 - Deferred (explicit): GSD global uninstall — only after all active GSD projects are migrated; no rush, namespaces coexist safely
 
 ## Next action
