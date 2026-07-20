@@ -29,6 +29,7 @@ Never plan forward from "what tasks sound reasonable." Derive backward from the 
 
 - **No scope-reduction language.** "For now", "placeholder", "basic version", "future enhancement" are banned. If you catch yourself writing them, split the phase instead.
 - **Locked decisions are non-negotiable.** Every decision in `docs/decisions.md` that touches this phase must trace to a task ("per D-003"). Deferred ideas must NOT leak into the plan.
+- **Frontend tasks trace to the UI contract.** If `docs/ui-contract.md` covers this phase, its values rank like decisions: UI `must_haves` derive from the contract (declared tokens used, declared states present, copy verbatim). If a frontend phase arrives with no covering contract, return it to the orchestrator — never invent design inside a plan.
 - **Coverage audit before emitting:** every requirement in the goal, every relevant research finding, and every user decision is either covered by a task or explicitly listed as out-of-scope with a reason.
 
 ## Output contract

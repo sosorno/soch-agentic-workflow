@@ -5,7 +5,7 @@
 
 ## Current focus
 
-v0.4.0 shipped (4 releases in two days: core → progress/close → migrate/debug/waves/fleet → harvest/curate). System is feature-complete for first real-world use; nothing mid-flight.
+v0.5.0 shipped — UI contract gate in core (D-009): soch-ui-researcher (8th agent) writes `docs/ui-contract.md`; cycle/fleet gate frontend phases on it; contract threaded through planner, executor, verifier, and migrate. Nothing mid-flight.
 
 ## Done
 
@@ -20,6 +20,7 @@ v0.4.0 shipped (4 releases in two days: core → progress/close → migrate/debu
 - 2026-07-17: v0.3.0 — soch-migrate, soch-debug, cycle waves, soch-fleet + profile (D-007)
 - 2026-07-17: v0.4.0 — suggestions backlog + soch-harvest + soch-curate, candidate label + issue template (D-008); M2 internal half done
 - 2026-07-18: Session close-out — README install instructions corrected (npx github: form; package was never npm-published), learnings + suggestions captured
+- 2026-07-20: v0.5.0 — UI contract gate distilled from GSD's ui-phase into core: soch-ui-researcher, cycle/fleet gates, planner/executor/verifier/migrate threading (D-009); propagated to global install + project-x
 - Deferred (explicit): GSD global uninstall — only after all active GSD projects are migrated; no rush, namespaces coexist safely
 
 ## Next action
@@ -27,3 +28,4 @@ v0.4.0 shipped (4 releases in two days: core → progress/close → migrate/debu
 1. First real migration: in the smallest active GSD project, `git checkout -b soch-migration` → `/soch-migrate` → review the decisions extraction → `/soch-progress` to confirm. (the maintainer, per 2026-07-18 discussion.)
 2. Fresh-session bilingual trigger test: in a NEW Claude Code session, type "arranca el proyecto" (no slash command) and confirm soch-kickoff triggers from Spanish.
 3. Then: M2 external half — contribution guidelines + PR template + release/update channel (task #9; internal half already shipped).
+4. First frontend phase in any soch project (project-x is the live candidate) exercises the new UI gate end-to-end — watch that detection triggers and the contract feeds the planner.

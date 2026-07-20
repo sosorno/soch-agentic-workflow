@@ -21,6 +21,7 @@ Convert a GSD project (`.planning/`) to soch (`docs/`) — opt-in, reviewed wher
 | `ROADMAP.md` + milestone files | `roadmap.md` + `milestone.md` | automatic; convert phases to user-capability milestones |
 | `STATE.md` | `state.md` | automatic; `stopped_at`/continuity → Current focus + concrete Next action |
 | decisions in CONTEXT.md, discussion logs, config | `decisions.md` | **REVIEWED** — extract locked decisions as D-001…; show the list for approval before writing. A lost locked decision is the worst migration failure. |
+| `*-UI-SPEC.md` phase files | `ui-contract.md` | automatic; newest spec's tokens become `## System`, per-phase copy/states become phase sections; conflicts between specs listed in the report |
 | `todos/pending/`, unresolved UAT items | `roadmap.md` or state.md Next action | automatic, listed in the report |
 | phase PLAN/SUMMARY history, debug sessions | **archived, not migrated** | history lives in git + archive |
 

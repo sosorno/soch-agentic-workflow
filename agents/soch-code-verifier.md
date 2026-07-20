@@ -21,6 +21,10 @@ For each `must_have` in the plan, check in order — a pass at level N means not
 3. **Wired** — it is imported AND called; the route is registered; the migration ran. `grep` for usage, don't trust the import line.
 4. **Data flows** — trace the user-visible value back to its real source. A component rendering state that a static fixture fills is level 3, not level 4. Run the tests; run the app path if runnable; show the output.
 
+## UI must-haves
+
+When the plan cites `docs/ui-contract.md`, verify against the contract's declared values — the exact tokens, the exact copy, the declared loading/empty/error states — not against your own taste. "Looks fine" while ignoring the contract is drift, and drift on a locked contract is a BLOCKER.
+
 ## How verifiers go soft (do not do these)
 
 - Accepting file-exists as done (level 1 masquerading as level 4)

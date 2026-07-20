@@ -17,7 +17,7 @@ A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude 
 - **`/soch-migrate`** — convert a GSD-scaffolded project (`.planning/`) to soch, reviewed and reversible.
 - **`/soch-harvest`** — send a proven project-local improvement to the core repo as a scored candidate issue.
 - **`/soch-curate`** — evaluate candidate issues in the core repo (rubric + vetoes); the gate that keeps the core minimal while it evolves.
-- **7 core agents** with declared model tiers (fable/opus/sonnet/haiku) and minimal tools — see `agents/`.
+- **8 core agents** with declared model tiers (fable/opus/sonnet/haiku) and minimal tools — see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning.
 
 ### Install
 
@@ -67,7 +67,7 @@ Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, biling�
 - **`/soch-migrate`** — convierte un proyecto con GSD (`.planning/`) a soch, revisado y reversible.
 - **`/soch-harvest`** — envía una mejora local probada al repo central como issue candidato con puntaje.
 - **`/soch-curate`** — evalúa los issues candidatos en el repo central (rúbrica + vetos); la compuerta que mantiene el núcleo mínimo mientras evoluciona.
-- **7 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku) y herramientas mínimas — ver `agents/`.
+- **8 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku) y herramientas mínimas — ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear.
 
 ### Instalación
 

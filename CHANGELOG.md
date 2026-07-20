@@ -2,6 +2,22 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.5.0] — 2026-07-20
+
+The UI contract release: frontend phases lock their visual decisions before planning — GSD's ui-phase machinery distilled into one agent and a gate (D-009).
+
+### Added
+- **soch-ui-researcher** (8th core agent, opus) — writes `docs/ui-contract.md`: codebase-first design-system detection, then a prescriptive `## System` section (spacing ×4, 3-4 type sizes / 2 weights, 60/30/10 color with explicit accent reserved-for list) and APPEND-only per-phase sections (screens, focal point, loading/empty/error states, copy). Self-audits before writing (GSD's 6 checker dimensions folded into the agent); third-party UI code is source-viewed before entering the contract.
+
+### Changed
+- **soch-cycle** — Plan stage gains the UI gate: frontend phases (judged by deliverable, keywords as hints) require a covering `docs/ui-contract.md` before the planner runs; executors receive their phase's contract sections; the verifier receives the contract for UI must-haves.
+- **soch-fleet** — UI gate runs serially before parallel planning: one researcher covers all frontend candidates; the contract is a shared doc and is never written from inside a cycle (D-007 single-writer).
+- **soch-planner** — contract values rank like locked decisions; UI `must_haves` derive from them; a contract-less frontend phase bounces back to the orchestrator instead of getting invented design.
+- **soch-executor** — the contract is the visual source of truth; needing to change it is Rule 4.
+- **soch-code-verifier** — UI must-haves verify against contract values, not taste; drift on the locked contract is a BLOCKER.
+- **soch-migrate** — GSD `*-UI-SPEC.md` files fold into `docs/ui-contract.md` (newest tokens → System, per-phase copy/states kept, conflicts reported).
+- Roadmap M3 narrows to the retroactive UI audit suite (the contract half now lives in core).
+
 ## [0.4.0] — 2026-07-17
 
 The self-improvement release: projects customize soch locally and proven value flows back to the core through an evaluation gate.
