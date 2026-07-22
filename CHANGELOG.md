@@ -2,6 +2,18 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.6.0] — 2026-07-21
+
+The clarity release: vague phases get a short structured discussion before planning — GSD's discuss-phase distilled into one skill and a gate, with no new agent (D-010).
+
+### Added
+- **soch-clarify** (12th skill) — main-context interactive clarification: infers everything inferable from docs and code first, asks ≤2 AskUserQuestion rounds only on genuine planning blockers (scope forks presented as options with consequences, expectations, acceptance criteria), and distills the answers into a single `decisions.md` D-entry (scope IN/OUT + acceptance criteria as proto-must_haves) that the planner's coverage audit already enforces. No new agent, no new file type; answers are LOCKED decisions.
+
+### Changed
+- **soch-cycle** — Plan stage gains the clarity gate: a goal-backward sketch before the planner; failing any plan-readiness test (underivable truths, ≥2 scope interpretations, unverifiable done-criteria, uncovered load-bearing decision) routes to `/soch-clarify`. Sharp phases skip the gate silently; two planner bounces on one phase → direct user checkpoint.
+- **soch-planner** — new prohibition "No planning on guesses": irreducibly ambiguous goals return to the orchestrator with the specific unanswered questions instead of a guessed interpretation.
+- **soch-fleet** — step 1 becomes "Gates first, serially": the clarity gate joins the UI gate before fan-out; clarify writes shared docs and never runs inside a cycle (D-007).
+
 ## [0.5.0] — 2026-07-20
 
 The UI contract release: frontend phases lock their visual decisions before planning — GSD's ui-phase machinery distilled into one agent and a gate (D-009).

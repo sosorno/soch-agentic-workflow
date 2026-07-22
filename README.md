@@ -8,6 +8,7 @@ A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude 
 
 - **`/soch-kickoff`** — scaffold any new coding project: interactive questioning → `docs/` with project definition, roadmap, and milestones.
 - **`/soch-cycle`** — the working loop: plan → act → verify → document, one milestone phase per cycle, fresh context per task.
+- **`/soch-clarify`** — the clarity gate's discussion: when a phase is too vague to plan, a ≤2-round interview locks scope, expectations, and acceptance criteria into `decisions.md` before the planner runs.
 - **`/soch-forge`** — the meta-skill: generates project-specific skills, agents, and loops that follow these conventions.
 - **`/soch-retro`** — the learning loop: extracts lessons at session close and proposes improvements to the system itself.
 - **`/soch-progress`** — situational awareness: where the project stands, integrity cross-check, and the exact next command.
@@ -58,6 +59,7 @@ Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, biling�
 
 - **`/soch-kickoff`** — arranca cualquier proyecto de código: preguntas interactivas → `docs/` con definición del proyecto, roadmap e hitos.
 - **`/soch-cycle`** — el ciclo de trabajo: planificar → actuar → verificar → documentar, una fase del hito por ciclo, contexto fresco por tarea.
+- **`/soch-clarify`** — la discusión de la compuerta de claridad: cuando una fase es demasiado vaga para planear, una entrevista de ≤2 rondas fija alcance, expectativas y criterios de aceptación en `decisions.md` antes de que corra el planner.
 - **`/soch-forge`** — la meta-skill: genera skills, agentes y ciclos específicos del proyecto siguiendo estas convenciones.
 - **`/soch-retro`** — el ciclo de aprendizaje: extrae lecciones al cerrar sesión y propone mejoras al propio sistema.
 - **`/soch-progress`** — conciencia situacional: dónde va el proyecto, chequeo de integridad y el siguiente comando exacto.

@@ -5,7 +5,7 @@
 
 ## Current focus
 
-v0.5.0 shipped — UI contract gate in core (D-009): soch-ui-researcher (8th agent) writes `docs/ui-contract.md`; cycle/fleet gate frontend phases on it; contract threaded through planner, executor, verifier, and migrate. Nothing mid-flight.
+v0.6.0 shipped — clarity gate in core (D-010): soch-clarify skill (12th skill, no new agent) distills a ≤2-round discussion into a decisions.md D-entry (scope IN/OUT + acceptance criteria); cycle gates Plan on a plan-readiness sketch, planner bounces guesses, fleet runs the gate serially. Nothing mid-flight.
 
 ## Done
 
@@ -21,6 +21,7 @@ v0.5.0 shipped — UI contract gate in core (D-009): soch-ui-researcher (8th age
 - 2026-07-17: v0.4.0 — suggestions backlog + soch-harvest + soch-curate, candidate label + issue template (D-008); M2 internal half done
 - 2026-07-18: Session close-out — README install instructions corrected (npx github: form; package was never npm-published), learnings + suggestions captured
 - 2026-07-20: v0.5.0 — UI contract gate distilled from GSD's ui-phase into core: soch-ui-researcher, cycle/fleet gates, planner/executor/verifier/migrate threading (D-009); propagated to global install + project-x; pushed to origin and tagged `v0.5.0` (`979c7f4`)
+- 2026-07-21: v0.6.0 — clarity gate distilled from GSD's discuss-phase into core: soch-clarify skill, cycle/fleet clarity gates, planner "no planning on guesses" bounce-back (D-010); no new agent, output routes through decisions.md
 - Deferred (explicit): GSD global uninstall — only after all active GSD projects are migrated; no rush, namespaces coexist safely
 
 ## Next action
