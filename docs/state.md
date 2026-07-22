@@ -21,12 +21,12 @@ v0.6.0 shipped — clarity gate in core (D-010): soch-clarify skill (12th skill,
 - 2026-07-17: v0.4.0 — suggestions backlog + soch-harvest + soch-curate, candidate label + issue template (D-008); M2 internal half done
 - 2026-07-18: Session close-out — README install instructions corrected (npx github: form; package was never npm-published), learnings + suggestions captured
 - 2026-07-20: v0.5.0 — UI contract gate distilled from GSD's ui-phase into core: soch-ui-researcher, cycle/fleet gates, planner/executor/verifier/migrate threading (D-009); propagated to global install + project-x; pushed to origin and tagged `v0.5.0` (`979c7f4`)
-- 2026-07-21: v0.6.0 — clarity gate distilled from GSD's discuss-phase into core: soch-clarify skill, cycle/fleet clarity gates, planner "no planning on guesses" bounce-back (D-010); no new agent, output routes through decisions.md
+- 2026-07-21: v0.6.0 — clarity gate distilled from GSD's discuss-phase into core: soch-clarify skill, cycle/fleet clarity gates, planner "no planning on guesses" bounce-back (D-010); no new agent, output routes through decisions.md; propagated to global install (20 items) + project-x notified in its state.md (`3b173ad`, pushed); pushed to origin and tagged `v0.6.0` (`a9b7a58`)
 - Deferred (explicit): GSD global uninstall — only after all active GSD projects are migrated; no rush, namespaces coexist safely
 
 ## Next action
 
 1. First real migration: in the smallest active GSD project, `git checkout -b soch-migration` → `/soch-migrate` → review the decisions extraction → `/soch-progress` to confirm. (the maintainer, per 2026-07-18 discussion.)
-2. Fresh-session bilingual trigger test: in a NEW Claude Code session, type "arranca el proyecto" (no slash command) and confirm soch-kickoff triggers from Spanish.
+2. Fresh-session bilingual trigger test: in a NEW Claude Code session, type "arranca el proyecto" (no slash command) and confirm soch-kickoff triggers from Spanish; same session, try "aclarar la fase" to confirm the new soch-clarify triggers too.
 3. Then: M2 external half — contribution guidelines + PR template + release/update channel (task #9; internal half already shipped).
 4. First frontend phase in any soch project (project-x is the live candidate) exercises the new UI gate end-to-end — watch that detection triggers and the contract feeds the planner.
