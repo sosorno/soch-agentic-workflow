@@ -2,6 +2,19 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.7.0] — 2026-07-27
+
+The effort release: with model routing settled (D-001), reasoning effort becomes the second cost lever — every agent declares it, and hard tasks get a deep executor (D-011).
+
+### Added
+- **soch-executor-deep** (9th core agent, opus/high) — body identical to soch-executor; spawned when a task scores ≥5 on the 4-signal difficulty rubric (steps, ambiguity, blast radius, retry cost; 0-2 each). Exists because Claude Code can't override effort per Agent call — only per definition.
+
+### Changed
+- **All agents** — frontmatter now declares `effort` with a one-line reason: orchestrator/planner/code-verifier (fable) and ui-researcher → high; researcher and executor (opus) → medium; scribe/mapper → low. Principle: spend effort where errors are expensive to detect (planning, verification, contract-locking), save it where the verifier catches them cheaply (bounded execution).
+- **soch-orchestrator** — new operating rule 7 (effort routing rubric); failure-handling escalation names soch-executor-deep as the "higher effort, same tier" path for executors.
+- **soch-cycle** — Act stage scores each task and routes ≥5 to soch-executor-deep.
+- **scripts/verify.js** — validates the `effort` field (low/medium/high/xhigh/max/inherit) when present.
+
 ## [0.6.0] — 2026-07-21
 
 The clarity release: vague phases get a short structured discussion before planning — GSD's discuss-phase distilled into one skill and a gate, with no new agent (D-010).

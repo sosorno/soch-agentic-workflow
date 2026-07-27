@@ -5,7 +5,7 @@
 
 ## Current focus
 
-v0.6.0 shipped — clarity gate in core (D-010): soch-clarify skill (12th skill, no new agent) distills a ≤2-round discussion into a decisions.md D-entry (scope IN/OUT + acceptance criteria); cycle gates Plan on a plan-readiness sketch, planner bounces guesses, fleet runs the gate serially. Nothing mid-flight.
+v0.7.0 shipped — effort routing in core (D-011): every agent declares `effort` alongside `model` (fable tier + ui-researcher high, researcher/executor medium, scribe/mapper low); 9th agent soch-executor-deep (opus/high) for tasks scoring ≥5 on the 4-signal difficulty rubric; orchestrator rule 7 + cycle Act stage route by the score. Verifier effort is never downgraded, regardless of task size (the maintainer 2026-07-27). Nothing mid-flight.
 
 ## Done
 
@@ -22,6 +22,7 @@ v0.6.0 shipped — clarity gate in core (D-010): soch-clarify skill (12th skill,
 - 2026-07-18: Session close-out — README install instructions corrected (npx github: form; package was never npm-published), learnings + suggestions captured
 - 2026-07-20: v0.5.0 — UI contract gate distilled from GSD's ui-phase into core: soch-ui-researcher, cycle/fleet gates, planner/executor/verifier/migrate threading (D-009); propagated to global install + project-x; pushed to origin and tagged `v0.5.0` (`979c7f4`)
 - 2026-07-21: v0.6.0 — clarity gate distilled from GSD's discuss-phase into core: soch-clarify skill, cycle/fleet clarity gates, planner "no planning on guesses" bounce-back (D-010); no new agent, output routes through decisions.md; propagated to global install (20 items) + project-x notified in its state.md (`3b173ad`, pushed); pushed to origin and tagged `v0.6.0` (`a9b7a58`)
+- 2026-07-27: v0.7.0 — effort routing (D-011): per-agent `effort` declarations with one-line reasons, soch-executor-deep (9th agent, opus/high, body synced with soch-executor), orchestrator effort-routing rule 7, cycle Act-stage difficulty scoring, verify.js effort validation; verify PASS; propagated to global install (21 items); criteria mirrored in the maintainer's global CLAUDE.md ("Effort Routing for Subagents" — verifiers always high, incl. GSD's sonnet plan-checkers)
 - Deferred (explicit): GSD global uninstall — only after all active GSD projects are migrated; no rush, namespaces coexist safely
 
 ## Next action

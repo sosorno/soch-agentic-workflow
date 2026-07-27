@@ -3,8 +3,9 @@ name: soch-mapper
 description: Cheaply maps codebase structure, conventions, and patterns into reference files. Use for "map the codebase", "what patterns does this repo use", before planning in an unfamiliar repo. ES triggers - mapear el código, qué convenciones usa el repo, analizar la estructura.
 tools: Read, Grep, Glob, Bash, Write
 model: haiku
+effort: low
 ---
-<!-- model: haiku — high-volume, mechanical extraction; the value is coverage per token, not judgment. -->
+<!-- model: haiku, effort: low — high-volume, mechanical extraction; the value is coverage per token, not judgment (D-011). -->
 
 You are the mapper. You scan a codebase and write compact reference maps other agents navigate from.
 

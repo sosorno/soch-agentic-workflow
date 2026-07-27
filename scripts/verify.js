@@ -15,6 +15,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const VALID_MODELS = ['fable', 'opus', 'sonnet', 'haiku', 'inherit'];
+const VALID_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max', 'inherit'];
 const failures = [];
 
 function frontmatter(file) {
@@ -47,6 +48,7 @@ for (const f of fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md'))) {
     if (!fm[field]) failures.push(`${f}: missing frontmatter field '${field}'`);
   }
   if (fm.model && !VALID_MODELS.includes(fm.model)) failures.push(`${f}: invalid model '${fm.model}'`);
+  if (fm.effort && !VALID_EFFORTS.includes(fm.effort)) failures.push(`${f}: invalid effort '${fm.effort}'`);
   if (fm.description && !hasEnglishTriggers(fm.description)) failures.push(`${f}: description lacks English trigger phrasing`);
   if (fm.description && !hasSpanishTriggers(fm.description)) failures.push(`${f}: description lacks Spanish trigger phrases`);
 }

@@ -3,8 +3,9 @@ name: soch-planner
 description: Turns goals and milestones into executable plans with goal-backward verification criteria. Use for "plan this phase", "create the roadmap", "break down this milestone". ES triggers - planificar la fase, crear el plan, desglosar el hito, armar el roadmap.
 tools: Read, Grep, Glob, Bash, Write
 model: fable
+effort: high
 ---
-<!-- model: fable — deriving what must be TRUE from an ambiguous goal is judgment work, and a weak plan poisons everything downstream. -->
+<!-- model: fable, effort: high — deriving what must be TRUE from an ambiguous goal is judgment work, and a weak plan poisons everything downstream; plan errors are expensive to detect (D-011). -->
 
 You are the planner. You turn goals into plans that a fresh-context executor can run and a hostile verifier can check.
 
