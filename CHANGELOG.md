@@ -2,6 +2,11 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.8.1] — 2026-07-28
+
+### Changed
+- **Amendment identifier renamed `AD-NNN` → `AM-NNN`** across D-012, agents (ui-researcher, scribe, code-verifier), and skills (cycle, fleet, migrate) — caught before first adoption: project-x, the live project, already uses `AD-1…AD-8` for its "layout learnings" contract vocabulary, so the `(AD-N)` consolidation marker would collide inside the same file. The 0.8.0 entry below reads `AD-NNN` as written; the canonical identifier is `AM-NNN`.
+
 ## [0.8.0] — 2026-07-28
 
 The amendment release: post-contract UI feedback becomes sealed amendments consolidated into the contract — history out of the execution path, traceability without bloat (D-012).

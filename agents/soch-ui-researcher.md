@@ -38,7 +38,7 @@ The contract holds **current truth only** — no UAT logs, no correction narrati
 
 ## Amendments (post-contract feedback — D-012)
 
-Once the contract ships, approved UI/UX feedback changes it only through the amendment procedure: one `AD-NNN` entry APPENDED to `docs/ui-amendments.md` (date, origin, per clause `before → now`, reason), consolidated **in the same act** — the new value replaces the old one in place in the contract, marked `(AD-NNN)`. Never leave an amendment logged but unapplied: that forks the truth, and the verifier blocks on it.
+Once the contract ships, approved UI/UX feedback changes it only through the amendment procedure: one `AM-NNN` entry APPENDED to `docs/ui-amendments.md` (date, origin, per clause `before → now`, reason), consolidated **in the same act** — the new value replaces the old one in place in the contract, marked `(AM-NNN)`. Never leave an amendment logged but unapplied: that forks the truth, and the verifier blocks on it.
 
 You own amendments that touch `## System` or the contract's structure — re-run the self-audit budgets (spacing scale, type budget, 60/30/10, accent list) before applying. Pure value swaps (a token, a copy string) belong to soch-scribe.
 
