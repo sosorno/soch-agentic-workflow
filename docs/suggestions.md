@@ -14,3 +14,9 @@ status: new
 type: skill
 trigger: Transition period runs gsd-* and soch-* side by side; once all projects migrate, ~70 gsd skills/agents remain as trigger noise.
 sketch: Small script or soch-forge job: after the last GSD project migrates, remove gsd-* from ~/.claude (a private archive repo already preserves everything for restore). Low urgency — namespaces coexist safely.
+
+## S-003 — Watch effort-routing granularity; Workflow per-call effort is the fallback (2026-07-27)
+status: new
+type: rule
+trigger: v0.7.0 shipped two executor effort tiers (medium / deep-high) because Claude Code can't override effort per Agent call. Two tiers may prove too coarse, and the ≥5 rubric threshold is uncalibrated — no live task has been scored yet.
+sketch: After a few project-x cycles, check learnings for rubric surprises (tasks mis-tiered in either direction). If two tiers are too coarse, the rejected D-011 alternative — Workflow scripts, where agent(prompt, {effort}) is per-call — becomes the upgrade path for cycle/fleet. Also watch whether the deep variant's duplicated body drifts from soch-executor (sync comment is the only guard; verify.js could diff the bodies).
