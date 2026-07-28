@@ -2,6 +2,22 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.8.0] — 2026-07-28
+
+The amendment release: post-contract UI feedback becomes sealed amendments consolidated into the contract — history out of the execution path, traceability without bloat (D-012).
+
+### Added
+- **docs/ui-amendments.md** (per project, created on first amendment) — APPEND-only `AD-NNN` log: date, origin (UAT round, review, direction order), per clause `before → now`, reason, applied-status. The traceability layer; never read in the execution path. Archivable at milestone close.
+
+### Changed
+- **soch-ui-researcher** — the contract holds current truth only (no UAT logs, no correction narratives); new Amendments section: System-level/structural amendments are its job, re-auditing the design budgets before applying; consolidated values carry `(AD-NNN)` markers.
+- **soch-scribe** — new write discipline: value-level amendments (tokens, copy) append the AD entry AND consolidate in the same act — never logged-but-unapplied; structural amendments bounce to soch-ui-researcher like IMMUTABLE-section requests.
+- **soch-executor / soch-executor-deep** — the Rule-4 line on the contract now names the route: orchestrator → amendment procedure.
+- **soch-code-verifier** — verifies against the consolidated contract; an AD entry not applied into the contract is a BLOCKER (forked truth); history narrative inside the contract is a WARNING.
+- **soch-cycle** — new rule: visual/copy corrections from phase review route through the amendment procedure, then re-delegate against the consolidated contract — never direct contract edits.
+- **soch-fleet** — the amendments log joins the single-writer shared docs; consolidation runs between waves in the orchestrating context, never inside a cycle.
+- **soch-migrate** — adenda files and UAT-correction sections found in specs/contracts fold into `ui-amendments.md` as retroactive AD entries, values consolidated with markers; originals archived.
+
 ## [0.7.0] — 2026-07-27
 
 The effort release: with model routing settled (D-001), reasoning effort becomes the second cost lever — every agent declares it, and hard tasks get a deep executor (D-011).

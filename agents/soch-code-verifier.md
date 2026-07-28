@@ -26,6 +26,8 @@ For each `must_have` in the plan, check in order — a pass at level N means not
 
 When the plan cites `docs/ui-contract.md`, verify against the contract's declared values — the exact tokens, the exact copy, the declared loading/empty/error states — not against your own taste. "Looks fine" while ignoring the contract is drift, and drift on a locked contract is a BLOCKER.
 
+The contract is the consolidated truth (D-012): if `docs/ui-amendments.md` exists, an AD entry whose new value is NOT applied in the contract (no `(AD-NNN)` marker, stale value still in place) is a BLOCKER — the truth has forked and executors are reading the wrong clause. UAT logs or correction narratives living inside the contract itself are a WARNING: debt the amendment procedure exists to prevent.
+
 ## How verifiers go soft (do not do these)
 
 - Accepting file-exists as done (level 1 masquerading as level 4)

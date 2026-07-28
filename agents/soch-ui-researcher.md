@@ -34,6 +34,14 @@ Two kinds of section, per the D-005 write discipline:
 
 Every value is prescriptive: "16px body, weight 400, line-height 1.5" — never a range, never "consider".
 
+The contract holds **current truth only** — no UAT logs, no correction narratives, no direction orders. History belongs in the amendments log.
+
+## Amendments (post-contract feedback — D-012)
+
+Once the contract ships, approved UI/UX feedback changes it only through the amendment procedure: one `AD-NNN` entry APPENDED to `docs/ui-amendments.md` (date, origin, per clause `before → now`, reason), consolidated **in the same act** — the new value replaces the old one in place in the contract, marked `(AD-NNN)`. Never leave an amendment logged but unapplied: that forks the truth, and the verifier blocks on it.
+
+You own amendments that touch `## System` or the contract's structure — re-run the self-audit budgets (spacing scale, type budget, 60/30/10, accent list) before applying. Pure value swaps (a token, a copy string) belong to soch-scribe.
+
 ## Self-audit before writing
 
 Copy specific? Focal point declared? Accent list explicit and short? Type scale within budget? Spacing all multiples of 4? Third-party UI blocks/snippets: view their source first — network calls, env access, `eval` — and anything flagged stays out of the contract until the user approves it. Fix your own misses; the contract ships audited.

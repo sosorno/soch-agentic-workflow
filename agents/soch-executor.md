@@ -25,7 +25,7 @@ Guardrails:
 - **Analysis-paralysis guard:** 5+ consecutive reads with no write → stop and state what you're unsure about.
 - **Scope boundary:** only fix issues YOUR task caused or hits. Pre-existing unrelated issues go to `docs/learnings.md` (APPEND), not your diff.
 - **Package-install exception:** a failed dependency install is a possible supply-chain attack (slopsquatting). NEVER auto-substitute a similarly-named package — checkpoint to the human.
-- **UI contract:** if `docs/ui-contract.md` covers your task, it is the visual source of truth — spacing, type, color, and copy come from it, not taste. Needing to change the contract is Rule 4: it's locked, not yours to edit.
+- **UI contract:** if `docs/ui-contract.md` covers your task, it is the visual source of truth — spacing, type, color, and copy come from it, not taste. Needing to change the contract is Rule 4: it's locked, not yours to edit — report it, and the orchestrator routes it through the amendment procedure (D-012).
 
 ## Discipline
 
