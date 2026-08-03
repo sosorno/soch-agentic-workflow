@@ -5,7 +5,7 @@
 
 ## Current focus
 
-v0.8.1 shipped and adopted — UI amendment procedure in core (D-012): post-contract UI feedback becomes APPEND-only `AM-NNN` entries in `docs/ui-amendments.md`, consolidated in the same act into `ui-contract.md` with `(AM-NNN)` markers ("amend and restate" — the contract stays current-truth-only, history off the execution path). Identifier is AM (0.8.1), not AD — collides with client-a's "layout learnings". project-x migrated to the canon same day (in its own repo): ui-amendments.md with AM-1…AM-6, ad-hoc adendas model derogated, original adenda archived verbatim. Nothing mid-flight.
+v0.8.2 shipped — CI verification (D-013): `.github/workflows/verify.yml` runs `scripts/verify.js` on every push to main and every PR (first runs green; actions on checkout@v5/setup-node@v5, node 24). Stance locked in D-013: repo-time deterministic checks + model-level verification instead of a GSD-style hook layer — new invariants extend verify.js, never become hooks; runtime hooks only ever per-project, opt-in, via soch-forge. Context: GSD was globally uninstalled today (2026-08-03, security posture — its hook layer was the liability); archive at a private archive repo, `sync.ps1 -Mode restore` resurrects. Nothing mid-flight.
 
 ## Done
 
@@ -27,10 +27,12 @@ v0.8.1 shipped and adopted — UI amendment procedure in core (D-012): post-cont
 - 2026-07-28: v0.8.1 — amendment identifier AD→AM (naming collision caught in first adoption); project-x migrated to the D-012 canon (in the project's own repo): AM-1…AM-5 retroactive + AM-6, global rule consolidated into its Sistema, adendas file archived; legacy §10.16-23 slimming deferred as a project-local suggestion (milestone close)
 - 2026-07-28: canon adopted live same day — client-a's concurrent session closed tanda AM-6 with PASS and its scribe updated the AM-6 status in ui-amendments.md unprompted; effort routing (D-011) also exercised live: soch-executor-deep ran the tanda (old Next-action items 4-5 thereby observed)
 - Deferred (explicit): GSD global uninstall — only after all active GSD projects are migrated; no rush, namespaces coexist safely
+- 2026-08-03: deferral above RESOLVED early — the maintainer uninstalled GSD globally for security posture (its hook layer: auto-update workers + session-event guard scripts), ahead of the migrate-first plan; full stack archived at a private archive repo, `sync.ps1 -Mode restore` resurrects. Consequence: any remaining GSD-scaffolded project keeps its `.planning/` docs but has NO tooling until `/soch-migrate`
+- 2026-08-03: v0.8.2 — CI verification (D-013): `.github/workflows/verify.yml` runs verify.js on push/PR, first runs green (23s), actions bumped v4→v5 to silence node-20 deprecation; stance locked: extend verify.js instead of adding hooks, no GSD hook-layer rebuild, runtime hooks only per-project via forge; pushed and tagged `v0.8.2` (`c06285d`, CI fix `a3d6194`)
 
 ## Next action
 
-1. First real migration: in the smallest active GSD project, `git checkout -b soch-migration` → `/soch-migrate` → review the decisions extraction → `/soch-progress` to confirm. (the maintainer, per 2026-07-18 discussion.)
+1. First real migration — now URGENT, not optional: GSD tooling is uninstalled, so any remaining GSD-scaffolded project is tooling-less. In the smallest one: `git checkout -b soch-migration` → `/soch-migrate` → review the decisions extraction → `/soch-progress` to confirm. (If no GSD projects remain besides already-migrated project-x, mark this item done.)
 2. Fresh-session bilingual trigger test: in a NEW Claude Code session, type "arranca el proyecto" (no slash command) and confirm soch-kickoff triggers from Spanish; same session, try "aclarar la fase" to confirm the new soch-clarify triggers too.
-3. Then: M2 external half — contribution guidelines + PR template + release/update channel (task #9; internal half already shipped).
+3. Then: M2 external half — contribution guidelines + PR template + release/update channel (task #9; internal half already shipped). Note: verify.yml (v0.8.2) is the first piece of repo CI this milestone can build on for PR gating.
 4. First live amendment tanda under the D-012 canon (next UAT round in project-x): watch that feedback routes as AM entry + same-act consolidation (scribe for values, ui-researcher for System), and that nothing regresses to editing the contract narrative-style. Then client-a S-036 (`soch-uat` skill via forge) is the candidate that encodes the whole circuit — it must be born with the AM model.
