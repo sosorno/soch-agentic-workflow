@@ -2,6 +2,11 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.8.2] — 2026-08-03
+
+### Added
+- **.github/workflows/verify.yml** — CI runs `scripts/verify.js` on every push to main and every PR, so the structural invariants (agent frontmatter, bilingual triggers, manifest/version sync) hold continuously instead of only when someone remembers `npm test`. Decision context: after GSD's uninstall (its hook layer was the security liability), soch's stance is repo-time deterministic checks in CI over session-time hooks — when a new invariant appears, extend `verify.js`, don't add a hook.
+
 ## [0.8.1] — 2026-07-28
 
 ### Changed
