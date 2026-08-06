@@ -46,3 +46,7 @@ Flags don't block the report — list them under `## Integrity` and offer to fix
 - All milestones done → `/soch-retro` then propose the next milestone with the user
 - Mid-flight work detected (uncommitted diff, plan without verifier PASS) → finish the gate first: resume `/soch-cycle` at the verify step
 - User gave freeform intent with the invocation → match it to the closest soch skill/agent, confirm the match in one line, then hand off. Never do the work inside this skill.
+
+## Context gauge
+
+End the closing summary with the context bar: run soch-context's `gauge.js` (global: `node "$HOME/.claude/skills/soch-context/gauge.js"`; project: `.claude/skills/...`) and print its line verbatim. On `warning`/`critical`, add the one-line recommendation from `skills/soch-context` in the user's language. Script errors or `(gauge unavailable …)` → skip this footer silently.

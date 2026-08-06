@@ -5,7 +5,7 @@
 
 ## Current focus
 
-v0.8.2 shipped — CI verification (D-013): `.github/workflows/verify.yml` runs `scripts/verify.js` on every push to main and every PR (first runs green; actions on checkout@v5/setup-node@v5, node 24). Stance locked in D-013: repo-time deterministic checks + model-level verification instead of a GSD-style hook layer — new invariants extend verify.js, never become hooks; runtime hooks only ever per-project, opt-in, via soch-forge. Context: GSD was globally uninstalled today (2026-08-03, security posture — its hook layer was the liability); archive at a private archive repo, `sync.ps1 -Mode restore` resurrects. Nothing mid-flight.
+v0.9.0 shipped — context gauge (D-014): new 13th skill `soch-context` whose `gauge.js` reads the newest session transcript's last usage record and prints a one-line bar (`Context: ▓▓▓▓░░░░░░ 42% · ~420k/1000k · healthy`; GSD thresholds <60/60–70/≥70 preserved). The eight session-scale skills end their closing summaries with it; warning/critical adds the finish-phase → /soch-close → /clear recommendation. D-013-compliant by construction: pure read-only script, runs only when a soch command runs, no hooks/bridge files/background monitoring (GSD's statusline-bridge + PostToolUse-hook design deliberately NOT ported). Nothing mid-flight.
 
 ## Done
 
@@ -29,6 +29,7 @@ v0.8.2 shipped — CI verification (D-013): `.github/workflows/verify.yml` runs 
 - Deferred (explicit): GSD global uninstall — only after all active GSD projects are migrated; no rush, namespaces coexist safely
 - 2026-08-03: deferral above RESOLVED early — the maintainer uninstalled GSD globally for security posture (its hook layer: auto-update workers + session-event guard scripts), ahead of the migrate-first plan; full stack archived at a private archive repo, `sync.ps1 -Mode restore` resurrects. Consequence: any remaining GSD-scaffolded project keeps its `.planning/` docs but has NO tooling until `/soch-migrate`
 - 2026-08-03: v0.8.2 — CI verification (D-013): `.github/workflows/verify.yml` runs verify.js on push/PR, first runs green (23s), actions bumped v4→v5 to silence node-20 deprecation; stance locked: extend verify.js instead of adding hooks, no GSD hook-layer rebuild, runtime hooks only per-project via forge; pushed and tagged `v0.8.2` (`c06285d`, CI fix `a3d6194`)
+- 2026-08-06: v0.9.0 — context gauge (D-014, requested by the maintainer: GSD's context bar, missed since the uninstall): `soch-context` skill + gauge.js (transcript-reading, on-demand only), gauge footer in the 8 session-scale skills, README counts fixed (7→9 agents, 4→13 skills); GSD's hook/bridge design distilled to a checkpoint-time script per D-013; verify PASS, installed globally
 
 ## Next action
 

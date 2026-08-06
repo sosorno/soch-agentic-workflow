@@ -30,3 +30,7 @@ Read `docs/state.md` and `docs/roadmap.md`. If they don't exist, stop and point 
 - One phase per invocation. If the plan reveals the phase is too big (>3 tasks), have the planner split it and update `roadmap.md` before executing anything.
 - Surface the verifier's evidence (not the executor's claims) in your closing summary, plus the exact next command.
 - Orchestration overhead is real: if the phase is a single bounded task in a known codebase, you may run executor + verifier only, skipping the planner — note the shortcut in state.md.
+
+## Context gauge
+
+End the closing summary with the context bar: run soch-context's `gauge.js` (global: `node "$HOME/.claude/skills/soch-context/gauge.js"`; project: `.claude/skills/...`) and print its line verbatim. On `warning`/`critical`, add the one-line recommendation from `skills/soch-context` in the user's language. Script errors or `(gauge unavailable …)` → skip this footer silently.

@@ -2,7 +2,7 @@
 
 ## English
 
-A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Seven core agents, four skills, file-based state, and goal-backward verification — no sprawl.
+A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Nine core agents, thirteen skills, file-based state, and goal-backward verification — no sprawl.
 
 ### What you get
 
@@ -53,7 +53,7 @@ Semver in `CHANGELOG.md`. Every agent or skill change bumps the version. See `do
 
 ## Español
 
-Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, bilingüe (EN/ES) y agnóstico al stack — diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Siete agentes centrales, cuatro skills, estado en archivos y verificación desde el objetivo hacia atrás — sin sobrecarga.
+Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, bilingüe (EN/ES) y agnóstico al stack — diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Nueve agentes centrales, trece skills, estado en archivos y verificación desde el objetivo hacia atrás — sin sobrecarga.
 
 ### Qué incluye
 

@@ -54,3 +54,7 @@ Can't fill all five → you don't have a root cause → back to investigation. N
 ## Resolve
 
 Set `status: resolved`. APPEND one line to `docs/learnings.md`: symptom shape → root cause → the rule that would have prevented it. Future debug sessions read learnings.md first — that's the knowledge loop.
+
+## Context gauge
+
+End the closing summary with the context bar: run soch-context's `gauge.js` (global: `node "$HOME/.claude/skills/soch-context/gauge.js"`; project: `.claude/skills/...`) and print its line verbatim. On `warning`/`critical`, add the one-line recommendation from `skills/soch-context` in the user's language. Script errors or `(gauge unavailable …)` → skip this footer silently.

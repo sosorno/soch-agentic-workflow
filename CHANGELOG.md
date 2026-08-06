@@ -2,6 +2,17 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.9.0] — 2026-08-06
+
+The context-gauge release: GSD's context-consumption bar reborn D-013-compliant (D-014).
+
+### Added
+- **soch-context** (13th skill) — `gauge.js` reads the newest session transcript's last main-loop `usage` record and prints `Context: ▓▓▓▓░░░░░░ 42% · ~420k/1000k · healthy`; GSD's thresholds preserved (<60% healthy, 60–70% warning, ≥70% critical). Window inferred from the model id (1M fable/`[1m]`, 200k default; `SOCH_CONTEXT_WINDOW` overrides). On-demand only — no hooks, no statusline bridge, no /tmp state, no background monitoring. Also directly invocable (`/soch-context`) for "should I clear yet?".
+
+### Changed
+- **soch-cycle, soch-fleet, soch-progress, soch-close, soch-retro, soch-debug, soch-kickoff, soch-migrate** — closing summaries now end with the gauge line; on warning/critical they add the finish-phase → `/soch-close` → `/clear` recommendation in the user's language. Best-effort contract: gauge errors skip the footer silently, never block a report.
+- **README** — agent/skill counts corrected (stale since v0.1: "seven agents, four skills" → nine agents, thirteen skills).
+
 ## [0.8.2] — 2026-08-03
 
 ### Added
