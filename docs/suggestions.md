@@ -20,3 +20,9 @@ status: new
 type: rule
 trigger: v0.7.0 shipped two executor effort tiers (medium / deep-high) because Claude Code can't override effort per Agent call. Two tiers may prove too coarse, and the ≥5 rubric threshold is uncalibrated — no live task has been scored yet.
 sketch: After a few project-x cycles, check learnings for rubric surprises (tasks mis-tiered in either direction). If two tiers are too coarse, the rejected D-011 alternative — Workflow scripts, where agent(prompt, {effort}) is per-call — becomes the upgrade path for cycle/fleet. Also watch whether the deep variant's duplicated body drifts from soch-executor (sync comment is the only guard; verify.js could diff the bodies).
+
+## S-004 — verify.js invariant: session-scale skills carry the shared sections (2026-08-06)
+status: new
+type: check
+trigger: v0.9.0 and v0.11.0 each hand-edited the same 8 SKILL.md files to add a shared section (context-gauge footer, model gate). Nothing guards against a 9th session-scale skill shipping without them, or an edit dropping one.
+sketch: verify.js already walks skills/; add a check that the session-scale set (cycle, fleet, kickoff, migrate, debug, retro, progress, close) contains both "## Model gate (D-015)" and "## Context gauge" sections. List lives in verify.js next to the check.

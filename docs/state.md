@@ -32,9 +32,13 @@ v0.11.0 shipped — model gate (D-015): the 8 session-scale skills stop and ask 
 - 2026-08-06: v0.9.0 — context gauge (D-014, requested by the maintainer: GSD's context bar, missed since the uninstall): `soch-context` skill + gauge.js (transcript-reading, on-demand only), gauge footer in the 8 session-scale skills, README counts fixed (7→9 agents, 4→13 skills); GSD's hook/bridge design distilled to a checkpoint-time script per D-013; verify PASS, installed globally
 - 2026-08-06: v0.10.0 — persistent statusline (D-014 amendment, the maintainer: checkpoint-only under-delivered, he wanted the GSD always-on bar): statusline.js + lib.js extraction, opt-in `statusLine` documented in SKILL.md and enabled in his global settings.json; installer still never touches settings; verify PASS, installed globally
 - 2026-08-06: v0.11.0 — model gate (D-015, requested by the maintainer, scope locked via AskUserQuestion: work commands + once-per-session): 8 session-scale skills open with the gate, `gauge.js --model` deterministic check; verify PASS, installed globally
+- 2026-08-06: ci — `workflow_dispatch` added to verify.yml (`6278e57`): the day-long GitHub Actions major outage killed the v0.9.0/v0.10.0 push runs in queue and swallowed the v0.11.0 push webhook entirely; manual dispatch decouples verification from webhook delivery. All three releases verified locally (verify.js PASS each)
 
 ## Next action
 
+0. Operational (from the 2026-08-06 outage session — its background watcher died with the session):
+   a. When githubstatus.com shows Actions operational: `gh workflow run verify.yml --ref main` and confirm green (covers v0.9.0→v0.11.0 + CI fix in one run).
+   b. Visual check in a fresh Claude Code session: the persistent context bar renders at the bottom (settings.json `statusLine` → statusline.js) and a soch command ends its report with the gauge line.
 1. First real migration — now URGENT, not optional: GSD tooling is uninstalled, so any remaining GSD-scaffolded project is tooling-less. In the smallest one: `git checkout -b soch-migration` → `/soch-migrate` → review the decisions extraction → `/soch-progress` to confirm. (If no GSD projects remain besides already-migrated project-x, mark this item done.)
 2. Fresh-session bilingual trigger test: in a NEW Claude Code session, type "arranca el proyecto" (no slash command) and confirm soch-kickoff triggers from Spanish; same session, try "aclarar la fase" to confirm the new soch-clarify triggers too.
 3. Then: M2 external half — contribution guidelines + PR template + release/update channel (task #9; internal half already shipped). Note: verify.yml (v0.8.2) is the first piece of repo CI this milestone can build on for PR gating.
