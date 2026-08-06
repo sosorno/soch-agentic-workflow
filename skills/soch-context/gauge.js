@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
- * soch-context gauge — one-line context-consumption bar for the current session.
+ * soch-context gauge — one-line context-consumption bar at soch checkpoints.
  *
  * Reads the newest Claude Code transcript for this project and reports how
  * full the context window is, GSD-style (thresholds preserved from GSD's
  * context-utilization classifier: <60% healthy, 60-70% warning, >=70% critical).
+ * The persistent statusline variant lives in statusline.js; the shared
+ * classifier in lib.js.
  *
  * Runs ONLY when a soch skill invokes it explicitly — no hooks, no background
  * workers, no bridge files (D-013/D-014). Pure read of ~/.claude state.
@@ -20,6 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { readTail, lastUsage, contextWindow, classify, bar } = require('./lib.js');
 
 const TAIL_BYTES = 4 * 1024 * 1024; // last assistant record lives near the end
 const STALE_MINUTES = 10;
@@ -55,62 +58,6 @@ function findTranscript() {
   return best;
 }
 
-function readTail(file, bytes) {
-  const size = fs.statSync(file).size;
-  const start = Math.max(0, size - bytes);
-  const buf = Buffer.alloc(size - start);
-  const fd = fs.openSync(file, 'r');
-  try {
-    fs.readSync(fd, buf, 0, buf.length, start);
-  } finally {
-    fs.closeSync(fd);
-  }
-  return buf.toString('utf8');
-}
-
-// Last main-loop assistant record with usage = the session's current context
-// footprint (input + cache read + cache creation + output all occupy the
-// window on the next turn). Sidechain (subagent) records report the
-// subagent's context, not ours — skip them.
-function lastUsage(text) {
-  const lines = text.split('\n');
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    let obj;
-    try {
-      obj = JSON.parse(line);
-    } catch {
-      continue; // first line of the tail window may be cut mid-record
-    }
-    if (obj.type !== 'assistant' || obj.isSidechain) continue;
-    const usage = obj.message && obj.message.usage;
-    if (!usage) continue;
-    const tokens =
-      (usage.input_tokens || 0) +
-      (usage.cache_read_input_tokens || 0) +
-      (usage.cache_creation_input_tokens || 0) +
-      (usage.output_tokens || 0);
-    return { tokens, model: (obj.message && obj.message.model) || '' };
-  }
-  return null;
-}
-
-function contextWindow(model) {
-  const env = parseInt(process.env.SOCH_CONTEXT_WINDOW, 10);
-  if (Number.isInteger(env) && env > 0) return env;
-  if (/fable/.test(model) || model.includes('[1m]')) return 1000000;
-  return 200000;
-}
-
-// GSD thresholds, unchanged: state boundaries use the exact ratio; the
-// displayed percent is rounded and may differ by ±1 at a boundary.
-function classify(ratio) {
-  if (ratio < 0.6) return 'healthy';
-  if (ratio < 0.7) return 'warning';
-  return 'critical';
-}
-
 function main() {
   const best = findTranscript();
   if (!best) {
@@ -125,13 +72,11 @@ function main() {
   const window = contextWindow(usage.model);
   const ratio = Math.min(usage.tokens / window, 1);
   const percent = Math.min(Math.round(ratio * 100), 100);
-  const filled = Math.round(ratio * 10);
-  const bar = '▓'.repeat(filled) + '░'.repeat(10 - filled);
   const kUsed = Math.round(usage.tokens / 1000);
   const kWindow = Math.round(window / 1000);
   const ageMin = Math.round((Date.now() - best.mtime) / 60000);
   const stale = ageMin > STALE_MINUTES ? ` · (transcript ${ageMin}m old — may not be this session)` : '';
-  console.log(`Context: ${bar} ${percent}% · ~${kUsed}k/${kWindow}k · ${classify(ratio)}${stale}`);
+  console.log(`Context: ${bar(ratio, 10)} ${percent}% · ~${kUsed}k/${kWindow}k · ${classify(ratio)}${stale}`);
 }
 
 try {

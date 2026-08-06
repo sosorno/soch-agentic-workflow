@@ -1,0 +1,72 @@
+/**
+ * soch-context shared classifier — used by gauge.js (checkpoint bar) and
+ * statusline.js (persistent bar). Pure functions, no I/O side effects.
+ * Thresholds preserved from GSD's context-utilization classifier:
+ * <60% healthy, 60-70% warning, >=70% critical.
+ */
+'use strict';
+
+const fs = require('fs');
+
+function readTail(file, bytes) {
+  const size = fs.statSync(file).size;
+  const start = Math.max(0, size - bytes);
+  const buf = Buffer.alloc(size - start);
+  const fd = fs.openSync(file, 'r');
+  try {
+    fs.readSync(fd, buf, 0, buf.length, start);
+  } finally {
+    fs.closeSync(fd);
+  }
+  return buf.toString('utf8');
+}
+
+// Last main-loop assistant record with usage = the session's current context
+// footprint (input + cache read + cache creation + output all occupy the
+// window on the next turn). Sidechain (subagent) records report the
+// subagent's context, not ours — skip them.
+function lastUsage(text) {
+  const lines = text.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    let obj;
+    try {
+      obj = JSON.parse(line);
+    } catch {
+      continue; // first line of the tail window may be cut mid-record
+    }
+    if (obj.type !== 'assistant' || obj.isSidechain) continue;
+    const usage = obj.message && obj.message.usage;
+    if (!usage) continue;
+    const tokens =
+      (usage.input_tokens || 0) +
+      (usage.cache_read_input_tokens || 0) +
+      (usage.cache_creation_input_tokens || 0) +
+      (usage.output_tokens || 0);
+    return { tokens, model: (obj.message && obj.message.model) || '' };
+  }
+  return null;
+}
+
+function contextWindow(model) {
+  const env = parseInt(process.env.SOCH_CONTEXT_WINDOW, 10);
+  if (Number.isInteger(env) && env > 0) return env;
+  if (/fable/.test(model) || model.includes('[1m]')) return 1000000;
+  return 200000;
+}
+
+// State boundaries use the exact ratio; the displayed percent is rounded
+// and may differ by ±1 at a boundary.
+function classify(ratio) {
+  if (ratio < 0.6) return 'healthy';
+  if (ratio < 0.7) return 'warning';
+  return 'critical';
+}
+
+function bar(ratio, cells) {
+  const filled = Math.round(Math.min(ratio, 1) * cells);
+  return '▓'.repeat(filled) + '░'.repeat(cells - filled);
+}
+
+module.exports = { readTail, lastUsage, contextWindow, classify, bar };

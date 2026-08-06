@@ -27,6 +27,16 @@ Context: ▓▓▓▓░░░░░░ 42% · ~420k/1000k · healthy
 | `warning` (60–70%) | Approaching the fracture zone | Finish the current phase, then run `/soch-close` and `/clear` — don't start a new complex phase in this session. / Termina la fase actual y luego corre `/soch-close` y `/clear` — no arranques una fase compleja nueva en esta sesión. |
 | `critical` (≥70%) | Reasoning quality may degrade | Stop at the next natural point: run `/soch-close` now, then `/clear` or a fresh session. State lives in `docs/state.md`, so nothing is lost. / Detente en el siguiente punto natural: corre `/soch-close` ya, luego `/clear` o una sesión nueva. El estado vive en `docs/state.md`; no se pierde nada. |
 
+## Persistent statusline (opt-in) — the GSD-style always-on bar
+
+`statusline.js` (same folder) renders the bar permanently at the bottom of the terminal, colored by state (green/yellow/red), fed by the exact `transcript_path` Claude Code pipes to statusline commands — no directory heuristics. Enable it with one line in `settings.json` (user-level `~/.claude/settings.json`, or a project's `.claude/settings.json`):
+
+```json
+"statusLine": { "type": "command", "command": "node C:/Users/<you>/.claude/skills/soch-context/statusline.js" }
+```
+
+(Use an absolute path with forward slashes so cmd/PowerShell/bash all accept it; on macOS/Linux: `node ~/.claude/skills/soch-context/statusline.js`.) The installer NEVER touches settings — enabling the statusline is always a deliberate user action (D-014 amendment). It is display-only rendering: no agent-context injection, no bridge files, no state written anywhere.
+
 ## How it works, and its limits
 
 - Reads the **last usage record of the newest transcript** for this project in `~/.claude/projects/` — a point-in-time estimate, ±a few percent of what `/context` shows. No hooks, no background monitoring (D-013/D-014): the gauge runs only when a soch command runs it.

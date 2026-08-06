@@ -2,6 +2,11 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.10.0] — 2026-08-06
+
+### Added
+- **soch-context statusline** (D-014 amendment) — `statusline.js` renders the persistent GSD-style bar at the bottom of the terminal (colored by state, `warning`/`critical` append the wrap-up hint), fed by the exact `transcript_path` Claude Code pipes to statusline commands. Opt-in via a one-line `statusLine` entry in settings.json; the installer never touches settings. Shared classifier extracted to `lib.js` (gauge.js and statusline.js both consume it; thresholds unchanged).
+
 ## [0.9.0] — 2026-08-06
 
 The context-gauge release: GSD's context-consumption bar reborn D-013-compliant (D-014).
