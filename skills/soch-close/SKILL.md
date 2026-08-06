@@ -9,6 +9,10 @@ Preventive close-out: run 6 checks BEFORE the user leaves so the next session (f
 
 If `docs/state.md` doesn't exist, say there's nothing to close and stop.
 
+## Model gate (D-015) — before anything else
+
+soch assumes a fable-tier session: agents that omit `model` (planner, orchestrator, code-verifier) INHERIT the session model, so a weaker session model silently downgrades exactly the agents that must be strongest. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT fable- or opus-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Fable/opus sessions pass silently — the gate costs nothing on the intended profile.
+
 ## The 6 checks
 
 Present each as `✓` (pass) or `⚠` (found + what you did about it). Fix what's fixable immediately — don't just report.

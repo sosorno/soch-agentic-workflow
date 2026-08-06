@@ -7,6 +7,10 @@ description: Close a task or session by comparing outcome vs goal, extracting le
 
 The learning loop: the repo improves project over project, or it's just scaffolding. Detect the user's language (English or Spanish) and reply in it.
 
+## Model gate (D-015) — before anything else
+
+soch assumes a fable-tier session: agents that omit `model` (planner, orchestrator, code-verifier) INHERIT the session model, so a weaker session model silently downgrades exactly the agents that must be strongest. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT fable- or opus-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Fable/opus sessions pass silently — the gate costs nothing on the intended profile.
+
 ## Flow
 
 1. **Outcome vs goal.** Read `docs/state.md`, `docs/planning.md`, and the session's actual results (git log since session start, verifier reports). State plainly: goal achieved, partially achieved (what's missing), or missed (why). Use the verifier's evidence, never optimism.

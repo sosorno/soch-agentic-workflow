@@ -1,6 +1,6 @@
 {
   "name": "soch-agentic-workflow",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Minimal bilingual (EN/ES) agentic workflow: kickoff projects with milestones, run plan-act-verify cycles, forge new skills/agents, and learn across sessions. / Flujo agÃ©ntico mÃ­nimo y bilingÃ¼e: arranca proyectos con hitos, corre ciclos planificar-actuar-verificar, forja skills/agentes y aprende entre sesiones.",
   "author": {
     "name": "SebastiÃ¡n Osorno"

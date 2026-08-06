@@ -2,6 +2,11 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.11.0] — 2026-08-06
+
+### Added
+- **Model gate (D-015)** — the 8 session-scale skills (cycle, fleet, kickoff, migrate, debug, retro, progress, close) now open by checking the session model: not fable/opus-tier → stop and ask the user (continue vs `/model` + re-invoke). One confirmation covers the session; fable/opus sessions pass silently. Rationale: inherit-tier agents (planner, orchestrator, verifier) silently downgrade when the session runs on a weaker model. Deterministic check: `gauge.js --model` prints the session model id from the transcript.
+
 ## [0.10.0] — 2026-08-06
 
 ### Added

@@ -7,6 +7,10 @@ description: Show where the project stands - milestone progress, recent work, cu
 
 Situational awareness before touching anything: where the project stands, what just happened, and the ONE next action. Detect the user's language (English or Spanish) and reply in it.
 
+## Model gate (D-015) — before anything else
+
+soch assumes a fable-tier session: agents that omit `model` (planner, orchestrator, code-verifier) INHERIT the session model, so a weaker session model silently downgrades exactly the agents that must be strongest. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT fable- or opus-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Fable/opus sessions pass silently — the gate costs nothing on the intended profile.
+
 ## Sources of truth (in this order)
 
 `docs/state.md` (position), `docs/roadmap.md` (milestones), `docs/planning.md` (active plan), `git log --oneline -15` (what actually happened). The project's CLAUDE.md is config, NOT a progress source — it may be stale. If `docs/state.md` doesn't exist, stop and route to `/soch-kickoff`.

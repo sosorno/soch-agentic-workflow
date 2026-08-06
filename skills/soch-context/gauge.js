@@ -61,12 +61,26 @@ function findTranscript() {
 function main() {
   const best = findTranscript();
   if (!best) {
-    console.log('Context: (gauge unavailable — no session transcript found for this directory)');
+    console.log(
+      process.argv.includes('--model')
+        ? 'unknown'
+        : 'Context: (gauge unavailable — no session transcript found for this directory)'
+    );
     return;
   }
   const usage = lastUsage(readTail(best.file, TAIL_BYTES));
   if (!usage) {
-    console.log('Context: (gauge unavailable — no usage records in the session transcript)');
+    console.log(
+      process.argv.includes('--model')
+        ? 'unknown'
+        : 'Context: (gauge unavailable — no usage records in the session transcript)'
+    );
+    return;
+  }
+  // --model: print the session model id (ground truth from the transcript)
+  // and nothing else — used by the model gate (D-015) in session-scale skills.
+  if (process.argv.includes('--model')) {
+    console.log(usage.model || 'unknown');
     return;
   }
   const window = contextWindow(usage.model);

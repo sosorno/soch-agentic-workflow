@@ -7,6 +7,10 @@ description: Migrate a GSD-scaffolded project (.planning/ structure) to the soch
 
 Convert a GSD project (`.planning/`) to soch (`docs/`) — opt-in, reviewed where lossy, reversible until you delete the archive. Detect the user's language (English or Spanish) and reply in it.
 
+## Model gate (D-015) — before anything else
+
+soch assumes a fable-tier session: agents that omit `model` (planner, orchestrator, code-verifier) INHERIT the session model, so a weaker session model silently downgrades exactly the agents that must be strongest. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT fable- or opus-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Fable/opus sessions pass silently — the gate costs nothing on the intended profile.
+
 ## Preconditions
 
 - `.planning/` must exist; otherwise there's nothing to migrate — point to `/soch-kickoff`.
