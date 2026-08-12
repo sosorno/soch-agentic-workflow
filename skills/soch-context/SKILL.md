@@ -10,10 +10,12 @@ One-line answer to "is it time to clear context or close this session?". Detect 
 ## Run
 
 ```
-node "$HOME/.claude/skills/soch-context/gauge.js"
+node "$HOME/.claude/skills/soch-context/gauge.js" --hint "<your exact model id>"
 ```
 
-Project-level install: `node .claude/skills/soch-context/gauge.js`. Inside the soch repo itself: `node skills/soch-context/gauge.js`. Print the script's output line **verbatim** — it looks like:
+Always pass `--hint` with your own exact model id (the one your environment states, e.g. `claude-opus-5[1m]`). The transcript strips the `[1m]` suffix, so without the hint a 1M session is measured against a 200k window and reported as 5x fuller than it is. You know your model id; the transcript doesn't. / Pasa siempre `--hint` con tu id de modelo exacto (el que declara tu entorno, p. ej. `claude-opus-5[1m]`). El transcript elimina el sufijo `[1m]`, así que sin el hint una sesión de 1M se mide contra una ventana de 200k y se reporta 5 veces más llena de lo que está. Tú conoces tu id de modelo; el transcript no.
+
+Project-level install: `node .claude/skills/soch-context/gauge.js --hint "<your exact model id>"`. Inside the soch repo itself: `node skills/soch-context/gauge.js --hint "<your exact model id>"`. Print the script's output line **verbatim** — it looks like:
 
 ```
 Context: ▓▓▓▓░░░░░░ 42% · ~420k/1000k · healthy
@@ -40,7 +42,7 @@ Context: ▓▓▓▓░░░░░░ 42% · ~420k/1000k · healthy
 ## How it works, and its limits
 
 - Reads the **last usage record of the newest transcript** for this project in `~/.claude/projects/` — a point-in-time estimate, ±a few percent of what `/context` shows. No hooks, no background monitoring (D-013/D-014): the gauge runs only when a soch command runs it.
-- Context window is inferred from the model id (1M for fable and `[1m]` models, 200k otherwise). Wrong window → override with `SOCH_CONTEXT_WINDOW=<tokens>`.
+- Context window is inferred from the model id **plus the `--hint`** (1M for fable, `[1m]`, and `1M context` signals; 200k otherwise). The persistent statusline gets the same signal for free — Claude Code hands it the model display name (`Opus 5 (1M context)`) on stdin. Wrong window → override with `SOCH_CONTEXT_WINDOW=<tokens>`.
 - A `(transcript Nm old)` suffix means the newest transcript wasn't written recently — the gauge may be reading a different session; treat the number as indicative only.
 
 ## Footer contract for other soch skills

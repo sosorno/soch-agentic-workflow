@@ -50,7 +50,9 @@ function main() {
     return;
   }
   const modelId = usage.model || (input.model && input.model.id) || '';
-  const window = contextWindow(modelId);
+  // The display name is the only place the 1M/200k distinction survives — the
+  // transcript's model id has the `[1m]` suffix stripped. Pass it as the hint.
+  const window = contextWindow(modelId, modelName);
   const ratio = Math.min(usage.tokens / window, 1);
   const percent = Math.min(Math.round(ratio * 100), 100);
   const state = classify(ratio);

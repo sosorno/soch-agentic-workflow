@@ -14,8 +14,9 @@
  * Output (single line, exit 0 always — callers print it verbatim):
  *   Context: ▓▓▓▓░░░░░░ 42% · ~420k/1000k · healthy
  *
- * Window inference: 1M for fable / `[1m]` models, 200k otherwise.
- * Override with SOCH_CONTEXT_WINDOW=<tokens>.
+ * Window inference: 1M for fable / `[1m]` / "1M context" signals, 200k otherwise.
+ * Callers pass their own model id via `--hint "<model id>"` (the transcript
+ * strips the `[1m]` suffix). Override with SOCH_CONTEXT_WINDOW=<tokens>.
  */
 'use strict';
 
@@ -58,6 +59,18 @@ function findTranscript() {
   return best;
 }
 
+// `--hint <text>`: the caller's own model identity, used only to tell a 1M
+// session from a 200k one. The transcript logs `message.model` WITHOUT the
+// `[1m]` suffix (`claude-opus-5`, never `claude-opus-5[1m]`), so that
+// distinction is unrecoverable from the transcript alone — a 1M session would
+// be reported against a 200k window and read as 5x fuller than it is. The
+// calling agent knows its exact model id, so soch skills pass it through.
+// Absent the flag, inference falls back to the model id and SOCH_CONTEXT_WINDOW.
+function hintArg() {
+  const i = process.argv.indexOf('--hint');
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : '';
+}
+
 function main() {
   const best = findTranscript();
   if (!best) {
@@ -83,7 +96,7 @@ function main() {
     console.log(usage.model || 'unknown');
     return;
   }
-  const window = contextWindow(usage.model);
+  const window = contextWindow(usage.model, hintArg());
   const ratio = Math.min(usage.tokens / window, 1);
   const percent = Math.min(Math.round(ratio * 100), 100);
   const kUsed = Math.round(usage.tokens / 1000);

@@ -49,10 +49,19 @@ function lastUsage(text) {
   return null;
 }
 
-function contextWindow(model) {
+// `hint` is an optional second source for the same inference — the harness's
+// model display name (e.g. "Opus 5 (1M context)"), which statusline.js gets on
+// stdin. The transcript's `message.model` drops the `[1m]` suffix (it logs
+// `claude-opus-5`, not `claude-opus-5[1m]`), so a 1M session read from the
+// transcript alone is indistinguishable from a 200k one. When a caller has the
+// display name, pass it: it carries the distinction the model id lost.
+function contextWindow(model, hint) {
   const env = parseInt(process.env.SOCH_CONTEXT_WINDOW, 10);
   if (Number.isInteger(env) && env > 0) return env;
-  if (/fable/.test(model) || model.includes('[1m]')) return 1000000;
+  const signal = String(model || '') + ' ' + String(hint || '');
+  if (/fable/i.test(signal) || signal.includes('[1m]') || /1M context/i.test(signal)) {
+    return 1000000;
+  }
   return 200000;
 }
 

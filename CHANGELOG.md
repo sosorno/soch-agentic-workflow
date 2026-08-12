@@ -2,6 +2,21 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.12.0] — 2026-08-12
+
+The first harvest→curate promotion: a fix found in a live project (**project-x**), filed as GitHub issue #1, promoted to core.
+
+### Fixed
+- **soch-context misread 1M sessions as 200k (5x over-report)** — Claude Code transcripts log `message.model` with the `[1m]` suffix stripped (`claude-opus-5`, never `claude-opus-5[1m]`), so `contextWindow()` fell through to the 200k default on 1M-context sessions: observed live at 16% real usage rendering as `81% ~162k/200k critical → /soch-close + /clear`, pushing users to discard a warm session with most of its window unused. Fix (D-016): `contextWindow(model, hint)` takes an optional second signal; `statusline.js` passes the harness-provided model display name (`Opus 5 (1M context)`) it already receives on stdin. Backward-compatible — one-arg calls behave exactly as before, and `SOCH_CONTEXT_WINDOW` still overrides everything.
+
+### Added
+- **`gauge.js --hint "<model id>"`** — the gauge reads only the transcript, but the calling agent knows its own exact model id; the flag plumbs it through. Absent, inference degrades gracefully to today's behavior. `gauge.js --model` output is unchanged (the D-015 model gate depends on it).
+
+### Changed
+- **soch-context SKILL.md + the 8 session-scale skills** (close, cycle, debug, fleet, kickoff, migrate, progress, retro) — the context-gauge footer invocation now passes `--hint "<your exact model id>"`.
+
+Credit: project-x (issue #1). / Crédito: project-x (issue #1).
+
 ## [0.11.0] — 2026-08-06
 
 ### Added
