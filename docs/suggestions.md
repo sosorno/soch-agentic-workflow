@@ -26,3 +26,10 @@ status: new
 type: check
 trigger: v0.9.0 and v0.11.0 each hand-edited the same 8 SKILL.md files to add a shared section (context-gauge footer, model gate). Nothing guards against a 9th session-scale skill shipping without them, or an edit dropping one.
 sketch: verify.js already walks skills/; add a check that the session-scale set (cycle, fleet, kickoff, migrate, debug, retro, progress, close) contains both "## Model gate (D-015)" and "## Context gauge" sections. List lives in verify.js next to the check.
+update 2026-08-12: third occurrence — v0.12.0 hand-edited the same 8 footers again (`--hint` plumbing, D-016). Trigger strengthening; the check could also assert the footer invocation carries `--hint`.
+
+## S-005 — Curate/harvest label bootstrap (2026-08-12)
+status: new
+type: check
+trigger: /soch-curate's first ACCEPT verdict failed mid-run — the `accepted` label didn't exist in the core repo (only `candidate` was ever created, back in v0.4.0); the curator created it ad hoc. `iterating` presumably doesn't exist either.
+sketch: Bootstrap the full label set (`candidate`, `accepted`, `iterating`) somewhere deterministic — repo setup docs, a verify.js-adjacent script, or make curate/harvest self-heal with `gh label create --force` before labeling. One-time cost; removes a guaranteed first-run failure in every fresh core fork.
