@@ -28,6 +28,7 @@ trigger: v0.9.0 and v0.11.0 each hand-edited the same 8 SKILL.md files to add a 
 sketch: verify.js already walks skills/; add a check that the session-scale set (cycle, fleet, kickoff, migrate, debug, retro, progress, close) contains both "## Model gate (D-015)" and "## Context gauge" sections. List lives in verify.js next to the check.
 update 2026-08-12: third occurrence — v0.12.0 hand-edited the same 8 footers again (`--hint` plumbing, D-016). Trigger strengthening; the check could also assert the footer invocation carries `--hint`.
 
+- 2026-08-30 — fourth occurrence: D-017 added the same-shaped advisory block by hand to 8 SKILL.md files (kickoff, clarify, cycle, debug, fleet, progress, retro, close). Each block is skill-specific prose, so a verbatim-shared-section check would not cover it — but a verify.js invariant "every skill that mentions `soch-architect` cites D-017 and the words *advisory* / *never automatic*" would catch a hook that drifts into auto-triggering.
 ## S-005 — Curate/harvest label bootstrap (2026-08-12)
 status: new
 type: check
