@@ -2,6 +2,20 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.13.0] — 2026-08-30
+
+The architect release (D-017): architecture as a first-class, *advisory* participant in planning, problem-solving, and milestone close.
+
+### Added
+- **soch-architect** (10th agent, fable/high) — wraps the external **archify** skill (`tt-a1i/archify`, MIT). Three modes: `plan` (goal-backward baseline → `docs/architecture/M<n>.planned.architecture.json` + HTML), `align` (a sequence/dataflow/workflow/lifecycle picture for one fork or debug hypothesis → `docs/architecture/align/`), `verify` (as-built diagram from repository evidence with `--repo-root`, then `archify compare` planned vs built → delta HTML + receipt → a drift list: each semantic/topology change tagged `intentional (D-NNN)` or `unexplained`; geometry-only changes ignored). Never writes shared docs; never auto-triggered. Without archify it stops at `doctor` with the install hint and writes nothing.
+- **Installer archify step** — after install/update, `bin/install.js` checks for archify (target and global `skills/archify`) and on a TTY asks whether to clone it; `--with-archify` / `--no-archify` for non-interactive runs. The one non-soch path the installer may create, with consent only; `--uninstall` never removes it.
+
+### Changed
+- **Advisory architecture suggestions (one line, user opts in, decline recorded per milestone in state.md)** in: **soch-kickoff** (M1 spans ≥2 runtime boundaries → lock the baseline before closing the plan), **soch-clarify** (structural fork → two small diagrams instead of prose), **soch-cycle** (phase crosses a planned seam or a load-bearing structural choice → review against the planned architecture first), **soch-debug** (ordering/timing/ownership hypothesis → sequence diagram of the failing path), **soch-fleet** (integration PASS with a baseline → drift check before marking the milestone done), **soch-progress** (baseline without drift receipt at milestone end → one advisory line), **soch-retro** (milestone-closing retro reads or offers the drift list), **soch-close** (check 4 flags a stale baseline after a boundary change).
+- **soch-planner** — when handed a planned architecture, wiring truths cite its connection IDs so the verifier's "wired" level has a concrete referent; the diagram informs wiring, never adds scope.
+- **soch-orchestrator** — routing table lists soch-architect with its advisory-only rule.
+- **README** — 10 agents; archify listed as the optional dependency.
+
 ## [0.12.0] — 2026-08-12
 
 The first harvest→curate promotion: a fix found in a live project (**project-x**), filed as GitHub issue #1, promoted to core.

@@ -2,7 +2,7 @@
 
 ## English
 
-A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Nine core agents, thirteen skills, file-based state, and goal-backward verification — no sprawl.
+A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Ten core agents, thirteen skills, file-based state, and goal-backward verification — no sprawl.
 
 ### What you get
 
@@ -18,7 +18,8 @@ A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude 
 - **`/soch-migrate`** — convert a GSD-scaffolded project (`.planning/`) to soch, reviewed and reversible.
 - **`/soch-harvest`** — send a proven project-local improvement to the core repo as a scored candidate issue.
 - **`/soch-curate`** — evaluate candidate issues in the core repo (rubric + vetoes); the gate that keeps the core minimal while it evolves.
-- **9 core agents** with declared model tiers (fable/opus/sonnet/haiku), declared reasoning effort, and minimal tools — see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning; post-ship UI feedback flows as amendments (`docs/ui-amendments.md`) consolidated into the contract — traceable without bloating it (D-012).
+- **soch-architect** (agent, advisory) — architecture through the external [archify](https://github.com/tt-a1i/archify) skill: a planned baseline per milestone, alignment diagrams for a structural fork or a debug hypothesis, and a planned-vs-built drift check at milestone close. Never auto-triggered — kickoff, clarify, cycle, debug, fleet, progress, retro, and close *suggest* it in one line and you decide (D-017).
+- **10 core agents** with declared model tiers (fable/opus/sonnet/haiku), declared reasoning effort, and minimal tools — see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning; post-ship UI feedback flows as amendments (`docs/ui-amendments.md`) consolidated into the contract — traceable without bloating it (D-012).
 
 ### Install
 
@@ -35,6 +36,8 @@ npx github:sosorno/soch-agentic-workflow --project
 ```
 
 (Requires git access to the repo. `npx soch-agentic-workflow` from the npm registry will work only if/when the package is published there.)
+
+Optional dependency: after installing or updating, the installer checks for the **archify** skill (renderer behind soch-architect) and offers to clone it into `skills/archify` — answer `y`, or pass `--with-archify` / `--no-archify` for non-interactive runs. Everything else works without it; soch-architect reports the missing dependency instead of drawing.
 
 As a Claude Code plugin:
 
@@ -53,7 +56,7 @@ Semver in `CHANGELOG.md`. Every agent or skill change bumps the version. See `do
 
 ## Español
 
-Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, bilingüe (EN/ES) y agnóstico al stack — diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Nueve agentes centrales, trece skills, estado en archivos y verificación desde el objetivo hacia atrás — sin sobrecarga.
+Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, bilingüe (EN/ES) y agnóstico al stack — diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Diez agentes centrales, trece skills, estado en archivos y verificación desde el objetivo hacia atrás — sin sobrecarga.
 
 ### Qué incluye
 
@@ -69,7 +72,8 @@ Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, biling�
 - **`/soch-migrate`** — convierte un proyecto con GSD (`.planning/`) a soch, revisado y reversible.
 - **`/soch-harvest`** — envía una mejora local probada al repo central como issue candidato con puntaje.
 - **`/soch-curate`** — evalúa los issues candidatos en el repo central (rúbrica + vetos); la compuerta que mantiene el núcleo mínimo mientras evoluciona.
-- **9 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku), esfuerzo de razonamiento declarado y herramientas mínimas — ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear; el feedback de UI posterior fluye como adendas (`docs/ui-amendments.md`) consolidadas en el contrato — trazable sin engordarlo (D-012).
+- **soch-architect** (agente, consultivo) — arquitectura a través de la skill externa [archify](https://github.com/tt-a1i/archify): línea base planeada por hito, diagramas de alineación para una bifurcación estructural o una hipótesis de depuración, y chequeo de desvío construido-vs-planeado al cerrar el hito. Nunca se dispara solo — kickoff, clarify, cycle, debug, fleet, progress, retro y close lo *sugieren* en una línea y tú decides (D-017).
+- **10 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku), esfuerzo de razonamiento declarado y herramientas mínimas — ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear; el feedback de UI posterior fluye como adendas (`docs/ui-amendments.md`) consolidadas en el contrato — trazable sin engordarlo (D-012).
 
 ### Instalación
 
@@ -86,6 +90,8 @@ npx github:sosorno/soch-agentic-workflow --project
 ```
 
 (Requiere acceso git al repo. `npx soch-agentic-workflow` desde el registro npm solo funcionará si/cuando el paquete se publique allí.)
+
+Dependencia opcional: al instalar o actualizar, el instalador busca la skill **archify** (el renderizador detrás de soch-architect) y ofrece clonarla en `skills/archify` — responde `y`, o pasa `--with-archify` / `--no-archify` en corridas no interactivas. Todo lo demás funciona sin ella; soch-architect reporta la dependencia faltante en vez de dibujar.
 
 Como plugin de Claude Code:
 

@@ -35,6 +35,8 @@ soch assumes a fable-tier session: agents that omit `model` (planner, orchestrat
 
 4. **Milestone derivation is goal-backward.** From "done enough to use", derive the truths that must hold, then group them into 2-4 milestones, each independently shippable. No milestone named "polish" or "misc" — every milestone states what a user can DO after it ships.
 
+4b. **Architecture suggestion (D-017, advisory — never automatic).** If M1 spans ≥2 runtime boundaries (API + DB, service + worker, an external integration…), suggest in ONE line, in the user's language: *"I suggest we lock the M1 architecture before closing the plan — it becomes the baseline we verify against at milestone close."* / *"Sugiero fijar la arquitectura de M1 antes de cerrar el plan — queda como línea base para verificar al cerrar el hito."* Yes → spawn `soch-architect` in `plan` mode (it needs the archify skill; if absent it reports so and you continue). No → record `architect declined for M1` as a dated Done line in `state.md` and never re-suggest for M1. Single-boundary projects: stay silent.
+
 5. **Close with evidence.** Show the created tree (`ls docs/`), the M1 phase list, and the exact next command (`/soch-cycle`). Log the kickoff to `decisions.md` (D-001: stack/scope choices with reasons).
 
 ## Rules

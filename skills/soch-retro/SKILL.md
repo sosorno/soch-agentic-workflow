@@ -14,6 +14,7 @@ soch assumes a fable-tier session: agents that omit `model` (planner, orchestrat
 ## Flow
 
 1. **Outcome vs goal.** Read `docs/state.md`, `docs/planning.md`, and the session's actual results (git log since session start, verifier reports). State plainly: goal achieved, partially achieved (what's missing), or missed (why). Use the verifier's evidence, never optimism.
+   **Milestone-closing retro (D-017, advisory):** if this retro closes a milestone that has `docs/architecture/M<n>.planned.architecture.json`, then — when `M<n>.delta.receipt.json` exists, read its drift list into the outcome (unexplained drift is a lesson candidate: pattern → rule → the planner or clarify contract that let it through); when it does not exist, offer once: *"M<n> was planned with an architecture; want the as-built comparison before we close?"* / *"M<n> se planeó con arquitectura; ¿hacemos la comparación contra lo construido antes de cerrar?"* Yes → spawn `soch-architect` in `verify` mode and fold its result here. No → note the decline and move on.
 
 2. **Extract lessons — pattern, not anecdote.** For each friction point or success worth keeping, write: **pattern → rule → affected skill/agent**. A lesson that doesn't imply a rule change isn't a lesson, it's a war story — leave it out. Candidates:
    - An agent repeatedly needed the same missing context → its delegation contract is wrong.

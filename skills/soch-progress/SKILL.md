@@ -47,6 +47,7 @@ Flags don't block the report — list them under `## Integrity` and offer to fix
 
 - Next action names a phase → `/soch-cycle`
 - No milestone in progress, roadmap has pending → propose starting the next milestone (update roadmap, then `/soch-cycle`)
+- Last phase of a milestone verified but the milestone not yet marked done, and `docs/architecture/M<n>.planned.architecture.json` exists with no `M<n>.delta.receipt.json` beside it → add ONE advisory line (D-017): *"M<n> has a planned architecture and no drift check yet — I suggest running `soch-architect` (verify) before closing it."* / *"M<n> tiene arquitectura planeada y aún sin chequeo de desvío — sugiero correr `soch-architect` (verify) antes de cerrarlo."* Then route as usual; the user decides.
 - All milestones done → `/soch-retro` then propose the next milestone with the user
 - Mid-flight work detected (uncommitted diff, plan without verifier PASS) → finish the gate first: resume `/soch-cycle` at the verify step
 - User gave freeform intent with the invocation → match it to the closest soch skill/agent, confirm the match in one line, then hand off. Never do the work inside this skill.

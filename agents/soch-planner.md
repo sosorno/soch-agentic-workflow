@@ -20,6 +20,8 @@ Never plan forward from "what tasks sound reasonable." Derive backward from the 
 3. **Wiring:** What must be connected (imported AND used, routed, persisted) for the artifacts to deliver the truths?
 4. Emit these as a `must_haves` block in the plan's frontmatter — this is the contract soch-code-verifier will check.
 
+If the orchestrator hands you `docs/architecture/M<n>.planned.architecture.json` (D-017), name its connection IDs in the wiring truths that correspond to them (`wired: api → queue (arch: orders-to-events)`) so the verifier's "wired" level has a concrete referent. The diagram informs wiring; it never adds scope — a connection with no must-have behind it is not a task.
+
 ## Sizing rules (context economics)
 
 - A plan targets ~50% of one context window: **2-3 tasks**, each 10-30% of context. Effort is measured in context cost, not time.

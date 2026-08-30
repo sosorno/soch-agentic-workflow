@@ -10,6 +10,16 @@
  *   npx soch-agentic-workflow --project  install into ./.claude of the cwd
  *   npx soch-agentic-workflow --uninstall [--project]
  *   npx soch-agentic-workflow --dry-run  show what would happen
+ *   npx soch-agentic-workflow --with-archify   also clone the archify skill (soch-architect's renderer) without asking
+ *   npx soch-agentic-workflow --no-archify     skip the archify check/prompt entirely
+ *
+ * Optional dependency (D-017): soch-architect draws through the external
+ * `archify` skill (github.com/tt-a1i/archify, MIT). After an install or
+ * update the installer checks for it and — on an interactive terminal —
+ * asks whether to clone it into <target>/skills/archify. This is the ONE
+ * non-soch path the installer may create, only with explicit consent, and
+ * --uninstall never removes it. Without archify, soch-architect reports the
+ * missing dependency and every other soch command works unchanged.
  *
  * CLAUDE_CONFIG_DIR overrides the global target (also how tests isolate).
  */
@@ -18,15 +28,21 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const readline = require('readline');
+const { spawnSync } = require('child_process');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const NAMESPACE = 'soch-';
+const ARCHIFY_REPO = 'https://github.com/tt-a1i/archify';
+const ARCHIFY_MANUAL = 'npx skills add tt-a1i/archify -g   (the skill is the repo\'s archify/ subfolder → ~/.claude/skills/archify)';
 
 const args = process.argv.slice(2);
 const flags = {
   project: args.includes('--project'),
   uninstall: args.includes('--uninstall'),
   dryRun: args.includes('--dry-run'),
+  withArchify: args.includes('--with-archify'),
+  noArchify: args.includes('--no-archify'),
   help: args.includes('--help') || args.includes('-h'),
 };
 
@@ -35,7 +51,7 @@ if (flags.help) {
   process.exit(0);
 }
 
-const unknown = args.filter((a) => !['--project', '--uninstall', '--dry-run', '--help', '-h'].includes(a));
+const unknown = args.filter((a) => !['--project', '--uninstall', '--dry-run', '--with-archify', '--no-archify', '--help', '-h'].includes(a));
 if (unknown.length) {
   console.error(`Unknown option(s): ${unknown.join(' ')} — try --help`);
   process.exit(1);
@@ -120,3 +136,88 @@ if (!plan.length) {
       : `Done: ${copied} item(s) ${flags.dryRun ? 'would be ' : ''}installed. Start with /soch-kickoff in any project.`
   );
 }
+
+// ---------------------------------------------------------------------------
+// Optional dependency: archify (renderer behind soch-architect, D-017).
+// ---------------------------------------------------------------------------
+
+function archifyRoots() {
+  const roots = [path.join(targetRoot, 'skills', 'archify')];
+  const globalRoot = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'skills', 'archify');
+  if (!roots.includes(globalRoot)) roots.push(globalRoot);
+  return roots;
+}
+
+function archifyInstalledAt() {
+  return archifyRoots().find((r) => fs.existsSync(path.join(r, 'SKILL.md'))) || null;
+}
+
+function ask(question) {
+  return new Promise((resolve) => {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    rl.question(question, (answer) => { rl.close(); resolve(answer.trim().toLowerCase()); });
+  });
+}
+
+// The upstream repo keeps the skill in its `archify/` subfolder (the root holds
+// docs, benchmarks, and integrations). Clone shallowly to a temp dir, copy the
+// subfolder into place, discard the rest — equivalent to `npx skills add tt-a1i/archify -g`.
+function cloneArchify(dest) {
+  console.log(`  cloning ${ARCHIFY_REPO} → ${dest}`);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'soch-archify-'));
+  try {
+    const git = spawnSync('git', ['clone', '--depth', '1', '--quiet', ARCHIFY_REPO, tmp], { stdio: 'inherit' });
+    if (git.error || git.status !== 0) {
+      console.error(`  archify clone failed (${git.error ? git.error.message : `exit ${git.status}`}). Install manually: ${ARCHIFY_MANUAL}`);
+      return false;
+    }
+    const skillDir = path.join(tmp, 'archify');
+    if (!fs.existsSync(path.join(skillDir, 'SKILL.md'))) {
+      console.error(`  archify repo layout changed (no archify/SKILL.md). Install manually: ${ARCHIFY_MANUAL}`);
+      return false;
+    }
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.cpSync(skillDir, dest, { recursive: true });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  const doctor = spawnSync(process.execPath, [path.join(dest, 'bin', 'archify.mjs'), 'doctor'], { encoding: 'utf8' });
+  if (doctor.status === 0) {
+    console.log('  archify doctor: ok — soch-architect can render.');
+  } else {
+    console.error(`  archify cloned, but "archify doctor" did not pass (exit ${doctor.status}). Run it manually: node "${path.join(dest, 'bin', 'archify.mjs')}" doctor`);
+  }
+  return true;
+}
+
+async function archifyStep() {
+  if (flags.uninstall || flags.noArchify) return;
+  const found = archifyInstalledAt();
+  if (found) {
+    console.log(`archify: found at ${found} (soch-architect ready).`);
+    return;
+  }
+  const dest = archifyRoots()[0];
+  console.log('');
+  console.log('archify: not found. soch-architect (architecture diagrams, planned-vs-built drift) needs it;');
+  console.log('         every other soch command works without it. Recommended — MIT, no runtime deps beyond Node >=18.');
+  if (flags.dryRun) {
+    console.log(`  (dry run) would offer to clone ${ARCHIFY_REPO} → ${dest}`);
+    return;
+  }
+  let yes = flags.withArchify;
+  if (!yes && process.stdin.isTTY && process.stdout.isTTY) {
+    const answer = await ask(`  Install archify into ${dest} now? [y/N] `);
+    yes = answer === 'y' || answer === 'yes' || answer === 's' || answer === 'si' || answer === 'sí';
+  }
+  if (yes) {
+    cloneArchify(dest);
+  } else {
+    console.log(`  Skipped. Later: re-run with --with-archify, or ${ARCHIFY_MANUAL}`);
+  }
+}
+
+archifyStep().catch((e) => {
+  console.error(`archify step failed: ${e.message}`);
+});

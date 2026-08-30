@@ -34,6 +34,7 @@ Update the file BEFORE each action, not after. A fresh context resumes from `nex
 2. **Read the symptom's exact shape.** Off-by-one, wrong sign, empty vs null, always-vs-sometimes — the precise shape eliminates whole hypothesis families for free.
 3. **Generalize scope.** One reported case ≠ one affected case. Ask: what population shares the code path? Check at least one sibling case before declaring scope.
 4. Ask the user (domain oracle) only what the code cannot tell you — expected behavior, when it last worked, what changed.
+5. **Structural hypotheses get a picture offer (D-017, advisory).** When the surviving hypothesis is about ordering, timing, ownership, or a boundary (race, double write, wrong caller, stale cache across services), say in ONE line: *"This smells like a sequence problem — a sequence diagram of the failing path would let us falsify it faster. Want one?"* / *"Esto huele a un problema de secuencia — un diagrama de secuencia del camino que falla nos deja falsarlo más rápido. ¿Lo hago?"* Yes → spawn `soch-architect` in `align` mode with the session file's Symptoms + Current focus; link the rendered path from the session file's Evidence. No → continue; don't offer again in this session.
 
 ## The reasoning gate (mandatory before ANY fix)
 

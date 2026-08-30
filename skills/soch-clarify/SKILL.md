@@ -20,6 +20,7 @@ Read `docs/state.md`, `docs/roadmap.md` / `docs/milestone.md`, and `docs/decisio
    - **Expectations:** what the user pictures when this phase is "working" (the demo they'd run).
    - **Acceptance criteria:** what must be observably TRUE to call it done — phrased so a hostile verifier could check each one.
    If a question can only be answered well with research, note it, offer `soch-researcher`, and let the user decide — don't block the interview on it.
+   **Structural forks get a picture offer (D-017, advisory).** When a fork is about ownership, sync/async behavior, a data model, or an integration seam, add one line before the options: *"For this fork I think two small diagrams would align us faster than prose — want them?"* / *"Para esta bifurcación creo que dos diagramas pequeños nos alinean más rápido que el texto — ¿los hago?"* Yes → spawn `soch-architect` in `align` mode with the fork stated verbatim, then resume the interview over the rendered options. No → continue with prose; don't offer again in this clarify.
 
 3. **Distill into the existing pipeline — no new file type:**
    - Append ONE entry to `docs/decisions.md` (`D-NNN — Phase <n> clarified scope`): scope IN / scope OUT (explicit list), acceptance criteria as user-observable statements, and any choices made at forks, each with its reason. These are proto-`must_haves` — the planner refines them into the verification contract; its coverage audit already forces every decision touching the phase to trace to a task.
