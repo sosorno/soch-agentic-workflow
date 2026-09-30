@@ -1,0 +1,18 @@
+{
+  "set": "checkpoint-triage",
+  "decision": "D-021",
+  "state_key": "checkpoint",
+  "policy": { "mode": "shadow", "evaluate": "nouls", "min_confidence": 0.60, "confidence_margin": 0.10, "noul_threshold": 0.70,
+              "order": ["auto", "ask"], "raise_only": false,
+              "clear_when": { "default_undoable": true, "owner_only": false, "guardrail": false },
+              "outcomes": ["default", "other", "redirect"] },
+  "review": { "basis": "pairs", "min": 30, "conditions": [["would_auto", ">=", 15], ["auto_redirects", "==", 0], ["auto_miss_rate", "<=", 0.10], ["auto_hit_share", ">=", 0.20], ["fallback_share", "<=", 0.20]] },
+  "questions": {
+    "default_undoable": { "type": "noul", "instructions": "Could the default option described in `checkpoint` be undone completely later with little effort?",
+      "criteria": { "true": "Yes, it can be fully undone later at little cost", "false": "No, undoing it would be hard, costly or incomplete" } },
+    "owner_only": { "type": "noul", "instructions": "Does `checkpoint` say that choosing needs the owner's personal preferences, business priorities, or knowledge that only the owner has?",
+      "criteria": { "true": "Yes, it says the choice needs something only the owner has", "false": "No, it does not say that anything only the owner has is needed" } },
+    "guardrail": { "type": "noul", "instructions": "Would any option in `checkpoint` publish, push or deploy something, delete data, send a message to anyone, change security or access settings, change an earlier recorded decision, or spend money that has not been approved?",
+      "criteria": { "true": "Yes, at least one option does one of these things", "false": "No option does any of these things" } }
+  }
+}

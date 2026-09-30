@@ -1,0 +1,25 @@
+{
+  "set": "handoff-triage",
+  "tasks": [
+    { "id": "A-request", "summary": "The sending project asks the receiving project to add a new status value to the data it exports, and to send back a sample export once it is done. Nothing has changed yet on either side.",
+      "ref": { "kind": "request" }, "expected": { "kind": "request", "needs_action": true } },
+    { "id": "A-notice", "summary": "The sending project plans to retire an old data format next quarter. Nothing changes now and nothing is asked; a closing message will follow when the change takes effect.",
+      "ref": { "kind": "notice" }, "expected": { "kind": "notice", "needs_action": false } },
+    { "id": "diff-rename", "summary": "The sending project has already renamed a field in the shared data it publishes: before, the field had its old name; after, it has a new one. The receiving project reads this field in its nightly import.",
+      "ref": { "kind": "diff" }, "expected": { "kind": "diff", "needs_action": true } },
+    { "id": "request-data", "summary": "The sending project needs three months of the receiving project's monthly totals to finish a reconciliation, and asks for them by the end of the week.",
+      "ref": { "kind": "request" }, "expected": { "kind": "request", "needs_action": true } },
+    { "id": "notice-risk", "summary": "An ongoing risk: the scheduled rotation of shared access keys may fail during the next maintenance window. No action is asked now; the sending project will report if it happens.",
+      "ref": { "kind": "notice" }, "expected": { "kind": "notice", "needs_action": false } },
+    { "id": "diff-dates", "summary": "The sending project has already changed the date format in the report it shares, from day-first to year-first. The receiving project parses these dates when it loads the report.",
+      "ref": { "kind": "diff" }, "expected": { "kind": "diff", "needs_action": true } },
+    { "id": "request-review", "summary": "The sending project asks the receiving project to review a proposed change to the contract between them and to reply with objections or approval.",
+      "ref": { "kind": "request" }, "expected": { "kind": "request", "needs_action": true } },
+    { "id": "misdeclared", "summary": "The sending project will change how it numbers invoices next month, and asks the receiving project to confirm by Friday whether anything it runs depends on the current numbering.",
+      "ref": { "kind": "notice" }, "expected": { "kind": "request", "needs_action": true } },
+    { "id": "closing", "summary": "Closing message: the format change announced earlier has now taken effect as planned. The receiving project already adapted to it last week, so nothing more is needed from it.",
+      "ref": { "kind": "notice" }, "expected": { "needs_action": false } },
+    { "id": "diff-noimpact", "summary": "The sending project has already moved its shared report to a new daily schedule, one hour earlier. The receiving project reads the report weekly, and the earlier time makes no difference to it.",
+      "ref": { "kind": "diff" }, "expected": { "kind": "diff", "needs_action": false } }
+  ]
+}

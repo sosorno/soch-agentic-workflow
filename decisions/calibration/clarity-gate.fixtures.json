@@ -1,0 +1,85 @@
+{
+  "set": "clarity-gate",
+  "tasks": [
+    {
+      "id": "A-sharp",
+      "summary": "Add a command option that prints the installed version and exits. Afterwards a user can run the tool with the new option and see the version number. Done when running it prints the same version as the package manifest and exits without error. Decisions already recorded: the output format. Still undecided: nothing.",
+      "floor": "ready",
+      "expected": {
+        "verdict": "ready"
+      }
+    },
+    {
+      "id": "A-vague",
+      "summary": "Improve the reporting experience for customers. Make the dashboards better and more useful. Decisions already recorded: none. Still undecided: which reports change and what better means.",
+      "floor": "ready",
+      "expected": {
+        "verdict": "clarify"
+      }
+    },
+    {
+      "id": "16a",
+      "summary": "Add an optional helper that asks an external judgment service for a first difficulty score per task, logs every request, and changes nothing when no access key is set. Afterwards a user running the work loop sees scores tagged with their source and one reminder line when the key is missing. Done when a test suite with a fake server proves each fallback, the no-key run sends and logs nothing, and the structural check passes. Decisions already recorded: pinned model version, fallback rules, log format, redaction rules. Still undecided: nothing.",
+      "floor": "ready",
+      "expected": {
+        "verdict": "ready"
+      }
+    },
+    {
+      "id": "15",
+      "summary": "Add a registry of related projects and a ledger of messages between them, with four states that only move forward when evidence is recorded. Afterwards a user opening a progress report in the coordinating project sees a snapshot of every project and its open messages. Done when the templates exist, the report shows the snapshot, the close-out check flags stale messages, and the structural check passes. Decisions already recorded: message types, states, the evidence rule, who writes the ledger. Still undecided: nothing.",
+      "floor": "ready",
+      "expected": {
+        "verdict": "ready"
+      }
+    },
+    {
+      "id": "12",
+      "summary": "Fix a usage gauge that reports the wrong context size on large-window sessions by letting the caller pass a hint about its window. Afterwards a user on a large-window session sees the correct percentage in the status line and at the end of each command. Done when a six-case test matrix passes and a crafted session record shows the corrected reading. Decisions already recorded: the hint format and the override variable. Still undecided: nothing.",
+      "floor": "ready",
+      "expected": {
+        "verdict": "ready"
+      }
+    },
+    {
+      "id": "16b-pre",
+      "summary": "Add three new judgment checks to the work loop: whether a phase needs clarification, what to do after a failed review, and which interruptions truly need the owner. Irreversible or outward-facing actions, security, changes to recorded decisions and unapproved spending always go to the owner. Decisions already recorded: the judgment service, its pinned version, its fallback and logging rules. Still undecided: whether the assistant acts on its own or only suggests, which interruptions are covered, and whether it starts live or in observation-only mode.",
+      "floor": "ready",
+      "expected": {
+        "verdict": "clarify"
+      }
+    },
+    {
+      "id": "fork",
+      "summary": "Let an assistant handle interruptions for the owner. It could either decide and continue on its own, or only suggest an answer and still wait for the owner. Done when interruptions are reduced. Decisions already recorded: which model to use. Still undecided: whether it acts on its own or only suggests.",
+      "floor": "ready",
+      "expected": {
+        "verdict": "clarify"
+      }
+    },
+    {
+      "id": "open-store",
+      "summary": "Store user uploads so they can be shared between two services. Afterwards users can upload a file in one app and open it in the other. Done when a file uploaded in one opens in the other. Decisions already recorded: none. Still undecided: where files are stored and how the two services share access.",
+      "floor": "ready",
+      "expected": {
+        "verdict": "clarify"
+      }
+    },
+    {
+      "id": "no-done",
+      "summary": "Refactor the billing module to be cleaner and easier to maintain. Afterwards developers find it easier to work with. Decisions already recorded: keep the public interface unchanged. Still undecided: nothing.",
+      "floor": "ready",
+      "expected": {
+        "verdict": "clarify"
+      }
+    },
+    {
+      "id": "ui-vague",
+      "summary": "Build the settings screen for the app. Decisions already recorded: none. Still undecided: which settings it shows and how they are grouped.",
+      "floor": "ready",
+      "expected": {
+        "verdict": "clarify"
+      }
+    }
+  ]
+}

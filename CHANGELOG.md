@@ -2,6 +2,77 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.16.2] — 2026-09-30
+
+The decision-layer release, part 3 of 3 (D-022): Jev flags which open cross-project handoffs need action, gives /soch-curate a second rubric opinion, and a review tool checks every question set against criteria registered before the data.
+
+### Added
+- **`decisions/handoff-triage.json`** — kind Choice + needs_action Noul; live per gate CG3.
+- **`decisions/curate-score.json`** — the D-008 rubric as three Scores, the three vetoes as Nouls; live per CG3.
+- **Calibration fixtures** for both.
+- **`scripts/decide.js`** — `each` evaluation (every question judged on its own: a `firm` map, `flags`, `total`); `ref` (the ledger's or the session's own answer, logged next to Jev's, never sent); `origin` on every log line (`consult` | `calibration`); `--review`, a read-only report over the log against each set's pre-registered `review` criteria, calibration runs excluded.
+- **A `review` block** in all six sets.
+- **`scripts/decide.test.js`** — 69 cases.
+
+### Changed
+- **soch-progress** — Jev handoff triage in the portfolio snapshot; rows needing action are listed first, marked (jev).
+- **soch-close** — check 7 triages incoming handoffs; a Jev needs-action flag that is not yet in Next action lands there.
+- **soch-curate** — a Jev rubric consult after the session's own scoring; a lower Jev score or a Jev veto must be addressed; never posted to the issue; the maintainer decides every ACCEPT.
+- **scripts/verify.js** — check 8 extended (seven consumers, the D-022 sets, the identical handoff-triage block, the fence phrases, the pinned pre-registered criteria, no Jev in the child ritual, `origin` values).
+- **README**
+
+### Security
+Security audit of `scripts/decide.js` (soch-security-auditor); regression cases TC-62..TC-66. D-019's "no API free text" invariant now holds for HTTP 200 bodies too, not only for 4xx.
+- **B1 (pre-existing since v0.16.0):** answer keys with inherited names (`valueOf`, `toString`, `constructor`…) in a 200 body were copied unvalidated into the log, including free text and key fragments. The logged answers are now rebuilt only from the set's own question ids and validated fields, and probability labels are the set's own strings with the KEY_WINDOW check applied.
+- **W1:** an extra or malformed answer key (for example a `__proto__` own key) no longer throws. A post-processing failure of an answered request is always logged as `bad-response` with request_id, model and usage.
+- **W2:** `--review` counts a line as real only if it is well-formed: `origin: consult` (or a legacy live line), HTTP 200, a documented request id, the pinned model, and result fields valid for its set. Forged lines and unknown origins count as `malformed`.
+- **W3:** a broken set file is refused with a fixed message that names the set and the failed check. Its text is never echoed (no parser message, no `policy.evaluate` value).
+- **W4:** the shadow reports and `--review` read fixture, replay and log maps by own key only, so an inherited name such as `"constructor": true` no longer skews agreement.
+- **Re-audit, `--review` dedupe (TC-67):** a (set, request_id) counts once among real lines; every later copy goes to a new `excluded.duplicate` counter, so one line repeated 30 times can no longer meet a set's criteria.
+- **Re-audit, legacy lines (TC-68):** a line without `origin` counts as real only for task-routing, the one set older than `origin`. For any other set it is `malformed`.
+- **Re-audit, `--replay` baseline (TC-69):** `baseline` is rebuilt only from result fields that pass the `--review` checks (numbers and strings the set enumerates). A result that fails them gives `baseline: null`, so free text and key fragments in a replay file no longer reach stdout.
+
+### Decision
+- **D-022** (CG3 numbers, pre-registered criteria, first review)
+
+### Without a key / Sin clave
+- /soch-progress, /soch-close and /soch-curate work exactly as in v0.16.1: nothing about Jev is printed and nothing is logged; the only reminder line stays at the end of /soch-cycle and /soch-fleet. / /soch-progress, /soch-close y /soch-curate funcionan exactamente como en v0.16.1: no muestran nada de Jev ni registran nada; la única línea de recordatorio sigue al final de /soch-cycle y /soch-fleet.
+
+### Not included
+- checkpoint-triage go-live: it stays shadow until a `--review` run meets its criteria, and then takes its own decision entry.
+- Jev text in the child CLAUDE.md ritual.
+- Threshold changes: no set has enough real data yet.
+
+## [0.16.1] — 2026-09-30 (not tagged separately; released together with 0.16.2)
+
+The decision-layer release, part 2 of 3 (D-021): Jev gives the clarity gate and the failure ladder a raise-only second opinion, and starts logging which checkpoints truly need you, in shadow mode.
+
+### Added
+- **`decisions/clarity-gate.json`** — four plan-readiness Nouls; live, raise-only.
+- **`decisions/verify-escalation.json`** — one Choice (redelegate / escalate / checkpoint); live, raise-only.
+- **`decisions/checkpoint-triage.json`** — `default_undoable` / `owner_only` / `guardrail` Nouls; shadow.
+- **Calibration fixtures** for all three.
+- **`scripts/decide.js`** — per-set evaluation (band / nouls / choice); `floor` → an `action` never below it; `actual` logged, never sent; verdicts null under shadow; shadow report and replay for Noul and Choice sets. Each set is structurally validated at load time (a malformed set is a usage error, exit 2), and `floor` is rejected on sets that are not raise-only.
+- **`scripts/decide.test.js`** — 49 cases.
+
+### Changed
+- **soch-cycle** — Jev clarity consult (step 1), Jev escalation consult (step 3), a Checkpoint triage section, and at most one notice line per command.
+- **soch-fleet** — the same consults from the orchestrating context; Rule-4 decisions go through triage.
+- **soch-debug** — oracle questions go through checkpoint triage (shadow).
+- **soch-orchestrator** — rule 7 consults task-routing; the failure ladder consults verify-escalation; `decision` checkpoints go through triage; it gains the Write tool, for Jev input files only.
+- **AUTH and RETIRED notices** now say "the session decided as before".
+- **scripts/verify.js** — check 8 extended (the three sets, four consumers, the identical triage block, the raise-only phrases, the guardrail-before-call order, checkpoint-triage held in shadow).
+- **README**
+
+### Decision
+- **D-021** (go-live numbers from gate CG)
+
+### Without a key / Sin clave
+- Every command works as in v0.16.0: one reminder line at the end of /soch-cycle and /soch-fleet, nothing logged; /soch-debug and the orchestrator print nothing about Jev. / Todo funciona como en v0.16.0: una línea de recordatorio al final de /soch-cycle y /soch-fleet, nada registrado; /soch-debug y el orquestador no muestran nada de Jev.
+
+### Not included
+- handoff-triage, curate-score, the first threshold review, checkpoint-triage go-live (16c, v0.16.2).
+
 ## [0.16.0] — 2026-09-30
 
 The decision-layer release (D-019), part 1 of 3: Jev (TypeSafe System One) gives task routing a typed, logged first opinion — optional, pinned, never a hook.

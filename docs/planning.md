@@ -1,463 +1,786 @@
 ---
-goal: "v0.16.0 — TypeSafe decision layer (D-019), split into 16a/16b/16c; this plan fully specifies 16a. 16a: soch gains an optional, pinned (jev-1.13.0), zero-dependency decision layer (scripts/decide.js + decisions/task-routing.json) that gives /soch-cycle and /soch-fleet a typed, logged first-pass difficulty score per task from a redacted English summary; band-robust verdicts route the task, everything else leaves today's scoring untouched; every request is logged to docs/decision-log.jsonl for threshold calibration; without TYPESAFE_API_KEY every soch command behaves exactly as today plus ONE bilingual reminder line per consulting command; the installer ships the layer; verify.js guards it (including a behavioral mock-server suite with the no-key path); version 0.16.0."
-version: 0.16.0
+goal: "v0.16.2 — 16c, the last part of the D-019 decision layer, scope locked by D-022. Jev gains two question sets on a new per-question evaluator (`each`). handoff-triage (the kind of an open cross-project handoff as a Choice, needs-action as a Noul) is consulted only by soch-progress's portfolio branch and soch-close check 7; it flags and orders rows and never advances a handoff's state or writes the ledger. curate-score (the D-008 rubric as three Scores, the three vetoes as Nouls) is soch-curate's advisory machine pass after the session's own scoring; it can only add caution, and the maintainer decides every ACCEPT. decide.js writes an `origin` marker on every log line and gains `--review`: a read-only report over docs/decision-log.jsonl that counts only real lines and applies the go-live and re-review criteria pre-registered in each set file. It runs once in this phase and its output goes into D-022's go-live bullet. checkpoint-triage stays shadow. Without TYPESAFE_API_KEY, soch-progress, soch-close and soch-curate behave exactly as v0.16.1. verify.js check 8 is extended, and the version becomes 0.16.2."
+version: 0.16.2
 planned: 2026-09-30
 planner: soch-planner (opus/high — D-018 fixed role)
-previous_plans: "Archive convention: this file is replaced per release; earlier plans live in git history (v0.15.0 plan at f8fcd4e, v0.14.0 at 4b9f393/3ef978a/e13c25b)."
-executes_on_roster: "v0.15.0 installed roster (15 agents, D-018 live). The cycle that runs 16a does NOT consult Jev (the installed skills predate D-019) — 16a is scored by the session as today; its own scores are in the table below."
-decision_number: "D-019 (reserved since 2026-09-30). decisions.md is APPEND-only, so D-019 lands after D-020 in file order."
+previous_plans: "Archive convention: this file is replaced per release; earlier plans live in git history (16b/v0.16.1 plan in the v0.16.1 commit, once made; 16a/v0.16.0 at 83454f1)."
+builds_on: "The UNCOMMITTED 16b tree (v0.16.1, D-021, verifier PASS). 16c must not change 16b behavior: the four D-021 consumer files are untouched, the four existing set files gain only a top-level `review` key, and TC-1..TC-49 keep passing (only TC-36 is extended). Baseline S0 below makes this checkable."
+decision_number: "D-022 exists (written by /soch-clarify, locked, same rank as D-019/D-021). 16c-T3 appends ONE go-live bullet at the end of D-022 (template D22): CG3 numbers, the pre-registered criteria and the first --review output. No new D-entry. The checkpoint-triage flip, when its criteria are met, is its own later one-line decision entry (D-022 scope OUT)."
+split_decision: "NOT split, with a pre-planned seam. D-022 locks one release (Version 0.16.2). Splitting into two plans would mean either two versions, which contradicts the lock, or two uncommitted cycles stacked on the already-uncommitted 16b tree. 16c-T1 is the heavy task: about 330 engine lines plus 12 mock cases, roughly 1.3x 16b-T1, which ran cleanly. The canonical texts below fix every field, rule and fixture verbatim, so T1 is specified work, not design. Seam: if T1 runs out of context, the orchestrating context splits it at E3.11 into T1a (E3.1-E3.10, sets, fixtures, TC-50..TC-57, calibration) and T1b (E3.11 --review, RV blocks, TC-58..TC-61), serial in the same files. No task list changes. docs/roadmap.md is therefore NOT edited now."
+executes_on_roster: "v0.16.0 is installed globally (the 16b tree is not). The Act stage's own 'Jev first pass (D-019)' task-routing consult scores these three tasks and appends about 3 lines (mode live, no origin → classified consult) to docs/decision-log.jsonl BEFORE wave 1 spawns, so 16c-T1 is the log's only writer during the wave. A decided verdict may replace the scores below (raise-only)."
 evidence_gathered_while_planning:
-  - "Read: docs.typesafe.ai models.md, model-jaggedness/jev-1.13.md (reviewed 2026-09-17), api.md, confidence.md, primitives/score.md; plugin skill typesafe:typesafe-ai 0.5.7 SKILL.md."
-  - "Live probe (planner scratchpad, key from env, never printed), drafted task-routing set on jev-1.13.0: HTTP 200 every call, returned model jev-1.13.0, x-typesafe-request-id present, ~770-815 input tokens per task (~$0.00003). Run-to-run jitter on identical input: total <= 0.02, confidence <= 0.02 (inside the locked +-0.03)."
-  - "Probe results (Jev total vs agent score): A-low typo 0.94 → 0.30 after rewording ambiguity level 0 (was split at confidence 0.26 — jaggedness #1 literal reading); 15-T1 3.95 vs 4 (retry_cost confidence 0.62); 14c-T2 1.29 vs 2 (same band); 14a-T3 3.12 vs 5 (four signals loose, confidences 0.18-0.63); A-high payments migration 7.93, security Noul 0.98. Reading: Jev tends to score LOWER than the agents did, and a per-signal-confidence gate would defer even the typo — hence the band-robustness policy and the shadow gate below."
+  - "Read: D-005, D-007, D-008, D-011, D-013, D-018..D-022; state.md; learnings (2026-09-30: calibration gate before go-live; live wording probe before fixtures freeze; cut-offs from policy files; process.exitCode; no provider free text; Edit over scripts); the 16b plan; decide.js (795 lines), decide.test.js (49 cases), verify.js check 8; the three consumer skills; D-020 templates (handoffs.md, handoff.md, portfolio.md) and the kickoff/migrate ritual block; bin/install.js (decisions/ copied recursively, soch-decide = 1 item); CHANGELOG; README; curate verdicts of issues #1 (6/6: 2/2/2), #8 (5/6: 2/1/2), #9 (4/6: 2/1/1), #10 (5/6: 2/1/2)."
+  - "Log structure (85 lines; nothing printed but counts): keys ts, set, mode, task, model_requested, model, request_id, usage, http_status, attempts, status, reason, warning, summary, answers, result, policy (+ floor, actual on nouls/choice lines). No marker distinguishes a calibration run from a real consult, except that every calibration so far used --shadow, which decide.js logs as `mode: \"shadow\"`. 82 lines are mode shadow (task-routing 28 at 16a SG; clarity-gate 20, verify-escalation 18, checkpoint-triage 16 at 16b CG) and 3 are mode live (the 16b Act-stage task-routing consult: 2 decided, 1 loose-band). This reproduces D-022's '3 real, 82 calibration' exactly. A fixture run without --shadow would be indistinguishable today, so E3.8 adds `origin`, with the legacy rule for lines without it."
+  - "Live wording probe (scratchpad mirror of decide.js's request shape; key from env, never printed; guard G applied to every summary; nothing written to the repo, verified: log still 85 lines, git status unchanged): 168 requests, all HTTP 200 on jev-1.13.0; input tokens 470-495 (handoff) and 840-925 (curate)."
+  - "handoff-triage: the first draft (Q3 as written) read correctly on 10/10 core cases at confidence 1.00 (kind) with Noul jitter <= 0.02: needs_action 0.85-0.97 on asks and on already-made changes the receiver relies on, 0.07-0.12 on notices, closings and no-impact changes. Edges: a vague 'details to follow' left needs_action loose (0.24-0.26, no false flag); a deadline notice flagged needs_action 0.97 with kind correctly loose (request@0.48-0.53); a mis-declared notice that asks for a confirmation read as request@1.00 (the mismatch path)."
+  - "curate-score: the three Scores read correctly from the first draft, matching the maintainer's real verdicts (#9 2/1/1 exactly; #10's shape 2/1/2 once the summary carried the before/after evidence). weakens_contract flagged 0.98 on 'small tasks skip the reviewer' and stayed <= 0.15 elsewhere. The veto Nouls needed three rewordings (jaggedness #1, #7):"
+  - "(1) 'does the tool already do this, without any change' split at 0.64-0.67 and leaked into duplicates (0.60). (2) A double-negative 'would the proposal add nothing' went loose on a pure duplicate (0.41-0.51). (3) Excluding the host tool inside the duplicates question killed the true duplicate (0.57-0.63). Final (v5): both vetoes are 'Does `candidate` say that ...' questions that mirror two fixed tail labels of the summary. already_provided scores 0.97-0.98 on the two true cases and <= 0.18 elsewhere. duplicates scores 0.83-0.94 on the two true cases and <= 0.11 on clean ones; on host-tool cases it goes loose (0.25-0.77), never a false firm yes."
+  - "Summary shape matters as much as wording: the 600-char guard rejected two first-draft curate summaries, so the tail labels were shortened; the ritual candidate scored value 1.2 (loose) until its evidence stated the before-state (35 files, 18 days), then 1.86-1.89. The fixed shapes are in CU and HB."
+  - "Pre-freeze dry run of FX3 exactly as written below (x2), scored with E3.4/E3.9 rules: handoff-triage agreement 15/15, false flags 0, undecided 0, decided share 1.00, max Noul jitter 0.01, max confidence jitter 0.01, choice flips 0, anchors A-request {request, true} / A-notice {notice, false} decided. curate-score agreement 52/52, false flags 0, missed 0, undecided 3, decided share 0.50, max Noul jitter 0.08 (a loose duplicates value 0.33->0.25), max confidence jitter 0.05, max score jitter 0.03, anchors A-strong 2/2/2 no flags / A-veto flags [duplicates], both decided. CG3 re-measures inside T1 before go-live."
 open_questions:
   - id: OQ-1
     blocking: false
-    question: "Distribution: bin/install.js copies only agents/ and skills/, and package.json 'files' omits scripts/ — so scripts/decide.js and decisions/ (locked paths) never reach an installed project."
-    working_reading: "Installer ships a mirror layout to <config>/soch-decide/ (scripts/decide.js + decisions/) — soch-namespaced, one item (count 28 → 29), --uninstall removes it; package.json 'files' gains 'scripts/decide.js' and 'decisions'. Plugin installs do not get it and degrade silently (same pre-existing limitation as gauge.js). Alternative: move decide.js into a skill folder — contradicts the locked path."
+    question: "How does --review tell real lines from calibration and shadow-flag lines (D-022 inferred: 'a marker that decide.js writes')?"
+    working_reading: "New field `origin` on every line: `calibration` when --shadow is set or the input item carries `expected` (fixtures), else `consult`. For lines without the field, the legacy rule is `mode: shadow` → calibration, `mode: live` → consult; it classifies today's 85 lines as 82 calibration and 3 real, matching D-022. `model_requested` other than the pin is excluded too. A real consult under policy.mode shadow (checkpoint-triage) is `origin: consult` and counts; that is the point of shadow mode."
   - id: OQ-2
     blocking: false
-    amends_lock: true
-    question: "The lock says 'no key → fall back and log it'; today's requirement says a keyless run differs from today ONLY by the reminder. Logging keyless runs would create a new docs/decision-log.jsonl in every keyless project."
-    working_reading: "No key → no log line, no file, no network — the reminder is the record. Every other fallback (network, 4xx, 5xx, unknown model, mismatch, guard) IS logged when a key is present. The maintainer confirms; if he wants keyless logging, delta = one branch in 16a-T1 + TC-1 inverted."
+    question: "D-022 calls curate-score soch-curate's 'first pass', but also says its scores appear next to the session's rubric scores."
+    working_reading: "It is the first MACHINE pass before the maintainer decides; the session scores first. The consult runs after the session has scored every candidate, carrying the session's scores as `ref` (logged, never sent). Jev cannot anchor the session, and one log line holds an unbiased pair that --review can measure. The alternative (Jev before the session) invites anchoring and leaves no reference to review against."
   - id: OQ-3
     blocking: false
-    question: "401 and 429 are excepted from the locked fallback list but their handling is not locked; 529 (overloaded) is not mentioned."
-    working_reading: "429 and 529 → up to 2 retries honoring retry-after (capped 5 s; else 1 s then 2 s), then fallback (reason rate-limit / overloaded), logged, no notice. 401 → fallback (never block a command) + a one-line bilingual key-rejected notice, because a set-but-invalid key would otherwise fail silently forever."
+    question: "D-022 scope OUT: 'curate-score deciding or posting anything'. May Jev's numbers appear in the scoring comment the session posts?"
+    working_reading: "No. Jev's scores go only into the session's report to the maintainer (the close-out table and any ACCEPT checkpoint), never into the issue. The consumer text says so ('never posted'), and verify asserts it."
   - id: OQ-4
     blocking: false
-    question: "May the session override a confident ('decided') Jev verdict?"
-    working_reading: "Upward only, with a one-phrase reason in the state.md line. Raising costs tokens; lowering would undo the calibrated verdict and pick a weaker verifier — the probe shows Jev's bias is already downward."
+    question: "AC-3 asks for 'the agreement' per set, but task-routing lines carry no session score."
+    working_reading: "Band sets report `agreement: null` (no reference logged), and their re-review criteria use decided share and fallback share. Logging the session's own score would change the 16a/16b cycle/fleet consumer text; that is outside D-022 and must not modify 16b. Every other set has a logged reference: floor (raise-only), actual (checkpoint-triage), or ref (the two new sets)."
   - id: OQ-5
     blocking: false
-    question: "What 'low confidence' means for a 6-question verdict (the lock says only 'low confidence → session decides')."
-    working_reading: "Band robustness: a signal is firm when its confidence >= min_confidence + 0.03; a loose signal contributes the range of its levels with probability >= 0.10; decided only when [low - band_margin, high + band_margin] contains no D-018 cut-off. Alternative: all four confidences >= threshold — rejected by the probe (a typo fix deferred although no reading leaves the lite band). Delta: one function in 16a-T1 and TC-4..TC-7."
+    question: "Who sets the pre-registered criteria values?"
+    working_reading: "The planner proposes them (RV, with reasons). The maintainer may amend any value before 16c-T3 writes D-022. After that, verify.js pins them (8e) and a change needs a new decision entry. That is what makes them pre-registered."
   - id: OQ-6
     blocking: false
-    question: "The locked task-routing set includes security/debug Nouls but no policy for them."
-    working_reading: "Advisory only: security flag → one-line suggestion of soch-security-auditor for that task; debug flag → one-line suggestion to take it through /soch-debug. Never automatic, never changes the band (D-018 opt-in posture, same as D-017). Alternative: a security flag floors blast_radius at 2 — changes routing silently."
+    question: "Which handoff rows are 'incoming'?"
+    working_reading: "soch-progress (portfolio branch, run in the parent): rows in state `emitted` or `received`, any destination; each row is incoming to its own destination. soch-close check 7: only rows whose destination is this repo's code, in `emitted` or `received`. `processed` rows are out: the action was already taken, and closing needs the return, which already has an evidence rule. Both cap at 20 rows, oldest first."
   - id: OQ-7
     blocking: false
-    question: "Versioning of the split. v0.14.0 bumped once at the last sub-phase; this request wants the bump in 16a."
-    working_reading: "Each sub-phase is a shippable release: 16a → 0.16.0, 16b → 0.16.1, 16c → 0.16.2 — shipping 16a first starts filling docs/decision-log.jsonl, which 16b/16c thresholds need. Alternative: v0.14.0 precedent (bump at 16c only; 16a/16b committed untagged, uninstalled, collecting no data)."
+    question: "What does soch-close do with a Jev needs-action flag?"
+    working_reading: "A `⚠` on check 7 and one Next action line (`H-NNN needs action (jev): ...`) when the id is not already there. This is check 7's existing remedy for a gap. The ledger is never touched, and receiving still needs its own evidence."
   - id: OQ-8
     blocking: false
-    question: "The key is a global env var, so once set every project (including client projects) sends redacted summaries."
-    working_reading: "No per-project switch in 16a: the lock accepts redacted egress, and a session started without the key is the opt-out. If wanted, SOCH_DECIDE=off honored by --status is a two-line addition to 16a-T1 plus one test."
-sub_phases:
-  - id: 16a
-    name: Jev core + task routing
-    version: 0.16.0
-    verifier_tier: "max task score 6 → soch-code-verifier (sonnet/high) per D-018. Recommended on top (orchestrator judgment, D-018 opt-in): soch-security-auditor on scripts/decide.js — 16a-T1 scores blast radius 2 for a security reason (API key handling, third-party egress of project-derived text)."
-    waves:
-      - wave: 1
-        tasks: [16a-T1, 16a-T2]
-        reason: "file sets disjoint; T2 is prose that cites the CLI contract C, which this plan fixes verbatim — no execution dependency"
-      - gate: SG
-        reason: "shadow gate — the orchestrating context reads 16a-T1's shadow report and either proceeds or checkpoints the maintainer (decision) BEFORE wave 2, because wave 2 writes the go-live policy into D-019 and task-routing.json"
-      - wave: 2
-        tasks: [16a-T3]
-        reason: "installs T1's files, asserts T1+T2 artifacts in verify.js (negative tests need them present), applies the SG outcome to the policy, writes D-019/CHANGELOG/README"
-    must_haves:
-      truths:
-        - "T-1 Pin and zero-dependency: scripts/decide.js has exactly one `const MODEL = 'jev-1.13.0';`, never the strings jev-latest/jev-preview; live requests always send MODEL; every require() is a Node builtin; package.json has no dependencies; the key is read only via `process.env.TYPESAFE_API_KEY` (one occurrence) and never printed or logged."
-        - "T-2 Fallback matrix F holds, proven by scripts/decide.test.js against a local mock server (TC-1..TC-23 all pass): every runtime path exits 0 with exactly one JSON line on stdout; statuses/reasons/notices/log lines per table F; the fake key never appears in stdout, stderr or the log."
-        - "T-3 No-key path (the maintainer's 2026-09-30 requirement): with TYPESAFE_API_KEY unset, `decide.js --status` → enabled false + notice = REMINDER (verbatim, one line, EN / ES); a task-routing batch → every result fallback/no-key, zero requests (mock hit count 0), no docs/decision-log.jsonl created, exit 0. Shown in the repo (TC-1) AND through the installed copy in an isolated CLAUDE_CONFIG_DIR (planted run PK)."
-        - "T-4 Policy P: signals firm/loose per min_confidence + confidence_margin (0.03); total = sum of the four expectations computed in code; decided iff returned model == MODEL, policy.mode live, and [low - band_margin, high + band_margin] contains neither 3 nor 7.5; band/executor/verifier per D-018; flags from Nouls >= noul_threshold + 0.03. Boundary tests: confidence 0.62 loose vs 0.63 firm; total 7.6 near-cutoff vs 8.0 deep."
-        - "T-5 Log: every request with a key present and <cwd>/docs/ a directory appends one JSONL line per task to <cwd>/docs/decision-log.jsonl with schema L — returned model, request_id from x-typesafe-request-id, usage, the summary as sent (withheld on guard failures), answers, result, policy snapshot, mode. The shadow run's lines are in the repo's docs/decision-log.jsonl. verify.js validates the file."
-        - "T-6 Redaction guard G runs before any request: too-long (>600), non-ascii, email, url, path, file-name, token, empty → fallback redaction-guard naming the rule, zero requests, offending text never logged."
-        - "T-7 Shadow and upgrade path: `--shadow [--model <id>] [--repeat n] (--in <fixtures> | --replay <log>)` never returns decided, logs mode shadow, and emits shadow_report (band agreement, downgrades, deltas, decided share, jitter, anchors). The retrospective shadow run over decisions/calibration/task-routing.fixtures.json (12 past tasks + 2 anchors, x2) ran live against jev-1.13.0 and its report is in 16a-T1's return and in D-019."
-        - "T-8 Consumers are additive: soch-cycle step 2 contains paragraph J verbatim and soch-fleet's Routing section contains J-fleet verbatim; `git diff` of both files shows added lines only; the Model gate (D-015) and Context gauge sections are untouched (S-004 guard: both counts stay 8)."
-        - "T-9 Reminder placement: J/J-fleet print the top-level notice ONCE per command, in the closing summary right above the context gauge line — never per task, never mid-run, and only in a command that reached the Jev consult (a cycle stopped at the clarity gate prints nothing)."
-        - "T-10 Distribution: `node bin/install.js` ships <target>/soch-decide/scripts/decide.js + <target>/soch-decide/decisions/ (count 29); `--uninstall` removes soch-decide and nothing non-soch; package.json 'files' lists 'scripts/decide.js' and 'decisions'."
-        - "T-11 `node scripts/verify.js` PASSes on the final tree and FAILs with a finding naming the file on each planted defect (a)-(f) of X8, including (e) the planted keyless regression."
-        - "T-12 docs/decisions.md has D-019 (canonical D, SG outcome filled in); package.json and plugin.json say 0.16.0; CHANGELOG has the 0.16.0 entry (CL); README EN+ES carry RM."
-        - "T-13 Scope fence: `grep -rl 'decide.js' agents skills` lists exactly skills/soch-cycle/SKILL.md and skills/soch-fleet/SKILL.md; decisions/ top level holds only task-routing.json; no hook, no settings change, no new agent or skill (counts stay 15/13)."
-      artifacts:
-        - scripts/decide.js (new)
-        - scripts/decide.test.js (new)
-        - decisions/task-routing.json (new)
-        - decisions/calibration/task-routing.fixtures.json (new)
-        - docs/decision-log.jsonl (new — shadow-run lines)
-        - skills/soch-cycle/SKILL.md, skills/soch-fleet/SKILL.md
-        - bin/install.js, package.json, .claude-plugin/plugin.json, scripts/verify.js, docs/decisions.md (D-019), CHANGELOG.md, README.md
-      wiring:
-        - "decide.js resolves question sets at path.join(__dirname, '..', 'decisions', `${set}.json`) — the same relative path in the repo (scripts/ → decisions/) and in the install mirror (soch-decide/scripts/ → soch-decide/decisions/)"
-        - "J's invocation path `$HOME/.claude/soch-decide/scripts/decide.js` (project: `.claude/soch-decide/scripts/decide.js`) == the installer's target"
-        - "J reads exactly the fields contract C emits (enabled, notice, results[].status/reason/total/signals/flags); the state.md line formats in J are the D-018 `task → score (s/a/b/r)` format with a source tag"
-        - "task-routing policy.cutoffs [3, 7.5] == D-018 cut-offs; decide.js's band → executor/verifier names == verify.js ROUTING keys"
-        - "verify.js check 8i spawns scripts/decide.test.js → CI (.github/workflows/verify.yml, unchanged) runs the no-key test on every push; the suite never reaches the real API (loopback mock only)"
-        - "package.json 'files' → the npx-installed package contains scripts/decide.js and decisions/ for bin/install.js to copy"
-    tasks:
-      - id: 16a-T1
-        title: "Jev engine: scripts/decide.js (contract C, fallbacks F, policy P, guard G, log L, shadow/replay), decisions/task-routing.json (Q), calibration fixtures (FX), mock-server suite (TC-1..TC-23), live retrospective shadow run"
-        files_modified: [scripts/decide.js, scripts/decide.test.js, decisions/task-routing.json, decisions/calibration/task-routing.fixtures.json, docs/decision-log.jsonl]
-        difficulty: {score: 6, steps: 2, ambiguity: 1, blast_radius: 2, retry_cost: 1, executor: "soch-executor (opus/medium)"}
-        done_when:
-          - "decide.js implements C, F, P, G, L exactly as specified below; Node >= 18 builtins only (fs, path, os, node:http in tests); global fetch with AbortController (15 s timeout); no dependency added"
-          - "decisions/task-routing.json = canonical Q byte-for-byte in content (JSON formatting free); decisions/calibration/task-routing.fixtures.json = canonical FX"
-          - "`node scripts/decide.test.js` → last line `decide.test.js: PASS (23 cases)`; show the full output. The suite uses a loopback mock (SOCH_DECIDE_ENDPOINT=http://127.0.0.1:<port>/...), a temp cwd per case (never the repo's docs/), and fake key `sk-test-DO-NOT-LOG-0123456789`"
-          - "live retrospective shadow run from the repo root with the real key in env: `node scripts/decide.js task-routing --shadow --repeat 2 --in decisions/calibration/task-routing.fixtures.json` → 28 requests, all HTTP 200 on jev-1.13.0; docs/decision-log.jsonl gains 28 lines (mode shadow, model jev-1.13.0, request_id and usage non-null); return the shadow_report JSON verbatim plus a per-task table (id, agent score, Jev total, bands, status the live policy would give). Key absent in env → report this one step BLOCKED (human-action) and finish everything else"
-          - "never print the key; `grep -c 'sk-test-DO-NOT-LOG' docs/decision-log.jsonl` → 0"
-          - "do NOT touch docs/state.md (the orchestrating context writes the wave's score lines once — D-007 single writer)"
-          - "`node scripts/verify.js` PASS (current script)"
-      - id: 16a-T2
-        title: "Consumers: paragraph J in soch-cycle step 2, J-fleet in soch-fleet's Routing (D-018) section — additive only"
-        files_modified: [skills/soch-cycle/SKILL.md, skills/soch-fleet/SKILL.md]
-        difficulty: {score: 2, steps: 1, ambiguity: 0, blast_radius: 1, retry_cost: 0, executor: "soch-executor-lite (sonnet/medium)"}
-        done_when:
-          - "cycle: J inserted verbatim as a new indented paragraph of step 2, directly after band table B and before 'A phase's verifier tier = its highest-scoring task.'; `git diff skills/soch-cycle/SKILL.md | grep -c '^-[^-]'` → 0"
-          - "fleet: J-fleet appended verbatim as a new paragraph at the end of '## Routing (D-018)'; `git diff skills/soch-fleet/SKILL.md | grep -c '^-[^-]'` → 0"
-          - "S-004 guard: `grep -l '^## Model gate (D-015)' skills/*/SKILL.md | wc -l` → 8 and `grep -l '^## Context gauge' skills/*/SKILL.md | wc -l` → 8; the diff touches neither section"
-          - "`grep -rl 'decide.js' agents skills` → exactly the two files"
-          - "do NOT touch docs/state.md"
-          - "`node scripts/verify.js` PASS (current script)"
-      - id: 16a-T3
-        title: "Ship + guard + record: installer (I), package files + 0.16.0, verify.js check 8 (X8) with negative tests (a)-(f), planted keyless run through the installed copy (PK), SG outcome into the policy, D-019, CHANGELOG, README EN+ES"
-        files_modified: [bin/install.js, package.json, .claude-plugin/plugin.json, scripts/verify.js, decisions/task-routing.json, docs/decisions.md, CHANGELOG.md, README.md]
-        difficulty: {score: 5, steps: 2, ambiguity: 1, blast_radius: 1, retry_cost: 1, executor: "soch-executor (opus/medium)"}
-        depends_on: [16a-T1, 16a-T2, SG]
-        done_when:
-          - "installer per I; isolated test: `CLAUDE_CONFIG_DIR=<tmp>/cfg node bin/install.js --no-archify` → 'Done: 29 item(s) installed'; both soch-decide files present; a sentinel non-soch file in <tmp>/cfg survives install and `--uninstall`; `--uninstall` removes <tmp>/cfg/soch-decide (show ls before/after)"
-          - "planted keyless run PK, commands and output shown (key removed with `env -u TYPESAFE_API_KEY`)"
-          - "package.json: version 0.16.0, 'files' gains 'scripts/decide.js' and 'decisions', nothing else changes; plugin.json: version line only; `node -e \"console.log(require('./package.json').version, require('./.claude-plugin/plugin.json').version)\"` → `0.16.0 0.16.0`"
-          - "verify.js check 8 per X8; header comment lists check 8; new PASS line; negative tests (a)-(f) one at a time — save a copy, plant, run, show the FAIL line, restore from the copy (never git checkout — learnings 2026-09-30), final `node scripts/verify.js` PASS"
-          - "decisions/task-routing.json policy edited ONLY as the SG outcome dictates (mode, band_margin, thresholds); if SG passed untouched, the only edit is band_margin = max(0.20, observed max total jitter rounded up to 0.05)"
-          - "D-019 appended from canonical D with the SG outcome and the shadow_report numbers filled in; `grep -n '^## D-019' docs/decisions.md` shows it after D-020; decisions.md contains the string jev-1.13.0 (X8a)"
-          - "CHANGELOG 0.16.0 entry from CL, same shape as 0.15.0, older entries untouched; README edits from RM in both sections; agent/skill counts unchanged (fifteen / thirteen)"
-          - "do NOT touch docs/state.md or docs/roadmap.md (Document stage: scribe applies RS)"
+    question: "D-022 does not say whether the two new sets ship live or shadow."
+    working_reading: "Live if gate CG3 passes, which is the D-021 precedent for raise-only sets: both only add caution, and D-022 asks for a calibration gate 'between build and go-live'. If CG3 fails, the maintainer picks one of the same three options as at 16b's CG."
+  - id: OQ-9
+    blocking: false
+    question: "AC-1: where, if anywhere, is a reminder line printed by the three consumers?"
+    working_reading: "Nowhere. In v0.16.1 none of them prints anything about Jev, and D-022 says a reminder appears only where a consulting command already prints one, which is /soch-cycle and /soch-fleet. Keyless, the three stay silent and log nothing; JL3 states it. They reach the locate one-liner only inside their Jev branches (a portfolio or ledger with eligible rows; a non-empty curate queue). With a key, an AUTH/RETIRED/MISMATCH notice prints once, at the end of the report."
+phase: 16c
+verifier_tier: "max task score 5 → soch-code-verifier (sonnet/high) per D-018. Optional (orchestrator judgment, D-018 opt-in; not required): soch-security-auditor on the decide.js diff. New egress kinds are paraphrases of other projects' handoff files and of candidate issue bodies; redaction by the session is the control and guard G the backstop, as in D-019. `ref` never leaves the machine (TC-50/51), and --review prints only numbers, set names and the given paths (TC-58)."
+waves:
+  - step: S0
+    reason: "orchestrating context, before wave 1: baseline of the 16b tree (see S0) so the verifier can prove 16b is unchanged"
+  - wave: 1
+    tasks: [16c-T1, 16c-T2]
+    reason: "disjoint file sets; T2 is prose citing the set names, fields and flags this plan fixes verbatim (E3, Q3). No execution dependency. Same working tree; executors never commit (learnings 2026-09-30)."
+  - gate: CG3
+    reason: "calibration gate: the orchestrating context reads 16c-T1's two shadow_reports; handoff-triage and curate-score go live only if CG3 passes or the maintainer decides; T3 writes the outcome into policy + D-022"
+  - wave: 2
+    tasks: [16c-T3]
+    reason: "verify.js must assert T1's sets and T2's text (negative tests need both); --review must run after the calibration lines exist (to prove they are excluded); applies CG3 to decisions/*.json (shared with T1); version + docs"
+must_haves:
+  truths:
+    - "T-1 (AC-1) No key = v0.16.1. TC-54: both new sets → fallback/no-key, notice === REMINDER in the JSON, firm/flags/total null, 0 mock hits, no log file. TC-58/TC-61: --review runs keyless, sends nothing and creates no file. PK3 shows the same through the installed copy. Consumer text: JL3 in soch-progress, soch-close and soch-curate says nothing about Jev is printed and the reminder belongs to /soch-cycle and /soch-fleet. None of the three prints a notice unless a keyed call returned one, and their Jev steps run only inside their handoff or curate branches."
+    - "T-2 (AC-2) handoff-triage and curate-score each return decided / low-confidence (loose-verdict, model-mismatch) / fallback / shadow per E3.5 against the mock (TC-50..TC-57). Every keyed request appends one log line with model, request_id, usage, summary, answers, result, policy, ref and origin."
+    - "T-3 (AC-3) `node scripts/decide.js --review` over the repo log reports, per set: real-line counts (lines, answered, mismatches), agreement where a reference is logged (null for task-routing), every pre-registered condition with actual and pass, and an outcome. Calibration lines (legacy mode-shadow ones included) are excluded and counted (TC-58). On the current log checkpoint-triage reports `insufficient-data` (0 of 30 pairs). T3's run output fills D-022's go-live bullet."
+    - "T-4 (AC-4) Fences. soch-curate carries 'Jev never accepts or rejects a candidate: the maintainer decides every ACCEPT (D-008)' and 'never posted'. The handoff-triage block, identical in soch-progress and soch-close, carries 'never advances a handoff's state and never writes the ledger'. No consumer text tells the session to write docs/handoffs.md from a Jev result. verify.js asserts the phrases and the block sync."
+    - "T-5 (AC-5) checkpoint-triage policy.mode === shadow (verify 8e's D-021 check unchanged); its set file deep-equals the S0 baseline once the `review` key is removed."
+    - "T-6 (AC-6) `node scripts/verify.js` PASS locally (and in CI after the release push); `node scripts/decide.test.js` → `decide.test.js: PASS (61 cases)`, covering both new sets, --review, origin and the ref rules."
+    - "T-7 16b unchanged. The four D-021 consumer files match S0's sha256 (`sha256sum -c` → 4 OK). task-routing, clarity-gate, verify-escalation and checkpoint-triage deep-equal their S0 copies with `review` removed. TC-1..TC-35 and TC-37..TC-49 unchanged and passing (TC-36 extended only). REMINDER, AUTH, RETIRED and MISMATCH byte-identical. Band, nouls and choice results unchanged, and log lines differ only by the added `origin`."
+    - "T-8 Egress. A request body is exactly {model, state: {<state_key>: summary}, questions}; `ref` never appears in the raw body (TC-50, TC-51). Guard G applies to both new sets (TC-50 sub-case). The pin, zero-dep and key-once rules (8a-8d) hold."
+    - "T-9 Calibration. FX3 (10 + 12 items, 2 anchors each) passes guard G and validates keyless (TC-36). The live `--shadow --repeat 2` run appended exactly 44 lines (origin calibration, mode shadow, jev-1.13.0, request_id + usage non-null). Both shadow_reports are in T1's return. CG3's outcome and numbers are in D-022's go-live bullet and in each new set's policy.mode."
+    - "T-10 Pre-registration. Every set in decisions/ has a top-level `review` deep-equal to RV (verify 8e pins it). D-022's bullet states the same criteria in words. --review reads them from the set files, and TC-59/TC-60 derive their fixtures from the files (never literals)."
+    - "T-11 Consumer wiring. The consumer JSON fields (`ref`, `firm`, `flags`, `kind`, `needs_action`, the six curate ids) match E3/Q3. The verbatim LOCATE one-liner is in all seven consumers. The HB block is identical in soch-progress and soch-close, and soch-curate has none. `grep -rl 'decide.js' agents skills` returns exactly the seven files. The D-020 ritual block contains no 'Jev'. S-004 guard: `## Model gate (D-015)` and `## Context gauge` sections untouched, both counts stay 8."
+    - "T-12 Release and scope. package.json + plugin.json 0.16.2; CHANGELOG [0.16.2] per CHG; README EN+ES per RM3 (8j scope needles intact). decisions/ top level holds exactly six sets. bin/install.js unchanged and still 29 items. Agent/skill counts 15/13. Negative tests (o)-(v) each FAIL naming the file, restored from copy."
+  artifacts:
+    - scripts/decide.js (E3)
+    - scripts/decide.test.js (TC-50..TC-61; TC-36 extended; count 61)
+    - decisions/handoff-triage.json, decisions/curate-score.json (new, Q3 + RV)
+    - decisions/task-routing.json, clarity-gate.json, verify-escalation.json, checkpoint-triage.json (a top-level `review` added, RV; nothing else)
+    - decisions/calibration/handoff-triage.fixtures.json, curate-score.fixtures.json (new, FX3)
+    - docs/decision-log.jsonl (44 calibration lines appended)
+    - skills/soch-progress/SKILL.md, skills/soch-close/SKILL.md, skills/soch-curate/SKILL.md
+    - scripts/verify.js, package.json, .claude-plugin/plugin.json, docs/decisions.md (D-022 go-live bullet), CHANGELOG.md, README.md
+  wiring:
+    - "decide.js reads `policy.evaluate: each`, `policy.ref` and `clear_when` from each set. handoff-triage → state {handoff}, curate-score → state {candidate}, and every question's instructions cite its own `` `state_key` `` (verify 8e)."
+    - "consumer field names == E3.6 output: HB and CU read `firm` (null ⇒ unusable), `firm.needs_action`, `firm.kind`, `flags`; they write `ref.kind` = the ledger row's Type (a handoff-triage criteria key) and curate `ref` = the six ids of Q3."
+    - "each consumer's '<printed path>' comes from its own verbatim LOCATE block (JL3) → the installed <config>/soch-decide/scripts/decide.js; the installer copies decisions/ recursively, so the two sets, their fixtures and every `review` block ship without an installer change"
+    - "HB is one text in two files (verify sync, the D-020/D-021 pattern) → the summary rules, `ref` rule and fence hold in both handoff consumers"
+    - "--review reads each set file's `review` (RV) and classifies lines by `origin` (E3.8) or legacy `mode` → D-022's go-live bullet; verify 8e pins RV so the criteria cannot drift from what D-022 records"
+    - "CG3 reads the E3.9 shadow_report fields → D-022's bullet → policy.mode in handoff-triage.json / curate-score.json"
+    - "verify.js DECIDE_CONSUMERS (7) drives the LOCATE, heredoc, project-path, D-019-citation and scope-fence checks; TRIAGE_CONSUMERS (the 4 D-021 files) keeps the triage-block checks; check 8i still spawns decide.test.js, so CI (no key) exercises the keyless path of all six sets and --review"
+tasks:
+  - id: 16c-T1
+    title: "Engine (E3: each evaluator, ref, origin, --review) + two question sets (Q3) + review blocks in all six sets (RV) + calibration fixtures (FX3) + 12 mock cases (TC3) + the live calibration run for gate CG3"
+    files_modified: [scripts/decide.js, scripts/decide.test.js, decisions/handoff-triage.json, decisions/curate-score.json, decisions/task-routing.json, decisions/clarity-gate.json, decisions/verify-escalation.json, decisions/checkpoint-triage.json, decisions/calibration/handoff-triage.fixtures.json, decisions/calibration/curate-score.fixtures.json, docs/decision-log.jsonl]
+    difficulty: {score: 5, steps: 2, ambiguity: 1, blast_radius: 1, retry_cost: 1, executor: "soch-executor (opus/medium)"}
+    done_when:
+      - "decide.js implements E3.1-E3.12 exactly. The band, nouls and choice paths are behaviorally unchanged apart from E3.8's `origin`. Node builtins only; `process.exitCode`, never process.exit (learnings 2026-09-30)."
+      - "The two new set files = canonical Q3 + RV in content (JSON formatting free). Each of the four existing set files gains ONLY a top-level `review` line per RV, right after its `policy` block: `git diff` on the four would show added lines only, and verify's deep-equal is checked at T3. The two fixture files = canonical FX3."
+      - "`node scripts/decide.test.js` → last line `decide.test.js: PASS (61 cases)`; show the full output. New cases derive every cut and every review threshold from the set files (learnings: never literal cut-offs)."
+      - "Live calibration from the repo root with the real key in env, the two CG3 commands in order → 44 requests, all HTTP 200 on jev-1.13.0. docs/decision-log.jsonl gains exactly 44 lines (origin calibration, mode shadow, request_id + usage non-null). Return each shadow_report verbatim plus a per-item table: id, expected, run-1 firm map, run-2 firm map, flags, live_status. Key absent → report this step BLOCKED (human-action) and finish the rest."
+      - "`grep -c 'sk-test-DO-NOT-LOG' docs/decision-log.jsonl` → 0; the key is never printed"
+      - "`node scripts/verify.js 2>&1 | grep -vE 'handoff-triage.json|curate-score.json|soch-progress/SKILL.md|soch-close/SKILL.md|soch-curate/SKILL.md'` shows no finding line. The filtered lines are verify.js not yet knowing `each`, the two new top-level set files, and T2's in-flight consumers; T3 teaches it."
+      - "do NOT touch docs/state.md (D-007 single writer)"
+  - id: 16c-T2
+    title: "Consumers: soch-progress (PG), soch-close (CO), soch-curate (CU); JL3 in all three; the identical handoff-triage block HB in progress and close"
+    files_modified: [skills/soch-progress/SKILL.md, skills/soch-close/SKILL.md, skills/soch-curate/SKILL.md]
+    difficulty: {score: 2, steps: 1, ambiguity: 0, blast_radius: 1, retry_cost: 0, executor: "soch-executor-lite (sonnet/medium)"}
+    done_when:
+      - "every insertion verbatim per PG, CO, CU, JL3, HB; use the Edit tool, not generated scripts (learnings 2026-09-30); HB and the LOCATE line at column 0"
+      - "`git diff` on the three files shows removed lines ONLY where PG/CO/CU say 'append to' or 'replace' an existing line (the old line reappears extended)"
+      - "check snippet (copy exactly; no backticks): node -e \"const f=require('fs');const P=['skills/soch-progress/SKILL.md','skills/soch-close/SKILL.md','skills/soch-curate/SKILL.md'];const T=P.map(p=>f.readFileSync(p,'utf8').replace(/\\r\\n/g,'\\n'));const L=f.readFileSync('skills/soch-cycle/SKILL.md','utf8').replace(/\\r\\n/g,'\\n').split('\\n').find(l=>l.trim().startsWith('node -e ')).trim();const B=t=>{const a=t.indexOf('<!-- D-022 handoff-triage:start -->'),b=t.indexOf('<!-- D-022 handoff-triage:end -->');return a<0||b<a?null:t.slice(a,b).split('\\n').map(l=>l.trimEnd()).join('\\n')};P.forEach((p,i)=>console.log(p,'locate:',T[i].includes(L)));console.log('block sync:',B(T[0])!==null&&B(T[0])===B(T[1]),'curate has no block:',B(T[2])===null)\" → five values true"
+      - "S-004 guard: `grep -l '^## Model gate (D-015)' skills/*/SKILL.md | wc -l` → 8 and `grep -l '^## Context gauge' skills/*/SKILL.md | wc -l` → 8; the diff touches neither section"
+      - "no `<<` anywhere in the three files' new text; `grep -rl 'decide.js' agents skills` → exactly seven files (the four D-021 consumers + these three)"
+      - "`node scripts/verify.js 2>&1 | grep -E 'soch-progress|soch-close|soch-curate'` → exactly the three expected scope-fence lines (T3 adds the files to DECIDE_CONSUMERS) and nothing else (the D-020 check-7 needles still pass)"
+      - "do NOT touch docs/state.md"
+  - id: 16c-T3
+    title: "Guard + ship: verify.js check 8 extension (X8c) with negative tests (o)-(v), PK3 through the installed copy, the first --review run, CG3 outcome into the policies, D-022 go-live bullet (D22), version 0.16.2, CHANGELOG, README EN/ES"
+    files_modified: [scripts/verify.js, decisions/handoff-triage.json, decisions/curate-score.json, docs/decisions.md, package.json, .claude-plugin/plugin.json, CHANGELOG.md, README.md]
+    difficulty: {score: 5, steps: 2, ambiguity: 1, blast_radius: 1, retry_cost: 1, executor: "soch-executor (opus/medium)"}
+    depends_on: [16c-T1, 16c-T2, CG3]
+    done_when:
+      - "verify.js per X8c; header comment check 8 updated; new PASS line; negative tests (o)-(v) one at a time — save a copy, plant, run, show the FAIL line naming the file, restore from the copy (never git checkout: the tree is uncommitted); final `node scripts/verify.js` PASS"
+      - "PK3 commands and output shown"
+      - "`node scripts/decide.js --review` run once from the repo root; full output shown; its numbers are the ones in D-022's bullet"
+      - "decisions/handoff-triage.json and curate-score.json edited ONLY as CG3's outcome dictates (passed → no edit); no other set file edited"
+      - "D-022 go-live bullet appended per D22 with every <…> filled; nothing else in decisions.md changes (`git diff docs/decisions.md` against the 16b tree = one added bullet)"
+      - "package.json version 0.16.2 (nothing else); plugin.json version line only; `node -e \"console.log(require('./package.json').version, require('./.claude-plugin/plugin.json').version)\"` → `0.16.2 0.16.2`"
+      - "CHANGELOG [0.16.2] per CHG, same shape as 0.16.1, older entries untouched; README per RM3 in both sections, 8j needles intact, agent/skill counts unchanged"
+      - "do NOT touch docs/state.md or docs/roadmap.md (Document stage: scribe applies RS3)"
 post_step:
   operational_after_commit:
-    - "orchestrating context commits (explicit paths, including docs/decision-log.jsonl — committing it is approved), then `node bin/install.js` → 'Done: 29 item(s) installed'; `CLAUDE_CONFIG_DIR=C:/Users/<profile-b>/.claude node bin/install.js` → same count"
-    - "git tag v0.16.0 && git push --follow-tags; CI verify green (workflow_dispatch if the webhook is swallowed) — CI has no key, so it exercises exactly the keyless path plus the mock suite"
-    - "human-verify (the maintainer, fresh session after restart): one /soch-cycle in a scratch soch project with TYPESAFE_API_KEY unset → routing identical to v0.15.0 and exactly one reminder line right above the gauge; then with the key set → state.md score lines carry `jev` / `session [jev …]` tags and docs/decision-log.jsonl gains lines"
-    - "scribe applies RS (roadmap + state) at the Document stage"
+    - "orchestrating context commits (explicit paths, including docs/decision-log.jsonl, decisions/*.json, decisions/calibration/*) — together with or after the pending 16b release per the maintainer — then `node bin/install.js` → 'Done: 29 item(s) installed'; `CLAUDE_CONFIG_DIR=C:/Users/<profile-b>/.claude node bin/install.js` → same count"
+    - "git tag v0.16.2 && git push --follow-tags; CI verify green (workflow_dispatch if the webhook is swallowed)"
+    - "human-verify (the maintainer, fresh session after restart): keyless /soch-progress in a portfolio repo and /soch-close show nothing about Jev; with the key, client-a's portfolio snapshot lists Jev-flagged rows first marked (jev), and one decision-log line per triaged row carries ref.kind and origin consult; /soch-curate on the open queue (#2-#6) shows a Jev column in the close-out table and posts nothing of Jev's"
+    - "scribe applies RS3 at the Document stage"
 ---
 
-# Active Plan / Plan Activo — v0.16.0 TypeSafe decision layer (16a of 16a/16b/16c)
+# Active Plan / Plan Activo — v0.16.2: Jev handoff-triage, curate-score and the review tool (16c, D-022)
 
 ## English
 
-### Why the phase is split
+### Why the phase is not split
 
-Five question sets, each wired into a different consumer (cycle/fleet routing, the clarity gate, the verifier failure ladder, the D-020 child ritual/progress, soch-curate), plus the engine, installer, guards and docs, do not fit in three tasks of 10-30% context. Per the sizing rule, the phase is split rather than shrunk. 16a is the minimal core that consumes decide.js (cycle/fleet task routing). It is a complete, shippable release, and it starts filling the calibration log that 16b/16c need.
+D-022 locks one release, 0.16.2, and everything it puts IN fits three tasks:
+- **T1, the engine.** One new evaluator (`each`: every question judged on its own), one new item field (`ref`), one log marker (`origin`) and one read-only mode (`--review`). Each extends paths that already have 49 tests, and every rule is fixed verbatim in E3.
+- **T2, the consumers.** Transcription: every consumer sentence is fixed below.
+- **T3, verification and release.** Reuses check 8's needle lists and the identical-block sync from checks 7 and 8.
 
-| Sub-phase | Version | Goal (one line) |
-|---|---|---|
-| **16a** Jev core + task routing | 0.16.0 | decide.js (pinned, zero-dep, fallbacks, guard, log, shadow/replay) + task-routing set consumed by soch-cycle/soch-fleet; no-key reminder; installer; verify.js check 8; D-019. **Fully planned below.** |
-| **16b** clarity-gate + verify-escalation | 0.16.1 | The clarity gate's four plan-readiness tests as Nouls give cycle/fleet a first pass on "does this phase need /soch-clarify". verify-escalation (a Choice: re-delegate at the same tier / escalate one rung / checkpoint the user, over a redacted summary of the verifier's FAIL) feeds cycle step 3, fleet and the orchestrator's failure ladder. Orchestrator rule 7 gains the task-routing sentence. Same fallback and once-per-command notice contract; check 8 extended. |
-| **16c** handoff-triage + curate-score + first calibration | 0.16.2 | handoff-triage (type + needs-action on an incoming `H-NNN`) for the D-020 child ritual and soch-progress's portfolio branch. curate-score (the D-008 rubric as Scores, vetoes as Nouls) as soch-curate's first pass, with the maintainer still deciding every ACCEPT. The first threshold review from `docs/decision-log.jsonl`, landing as a new decision entry if the data warrants it. Must also settle where the reminder shows for the ritual, which runs at session open and not inside a command. |
+T1 is the heaviest task in the M2 series. Its pre-planned seam (frontmatter) lets the orchestrating context split it without re-planning if an executor runs out of context. The roadmap already reads 16c = v0.16.2, so it is not edited.
 
-### Shadow run: yes, in 16a
+### Calibration gate: yes, CG3 between the waves
 
-The retrospective shadow run (Jev vs the agents' own scores on the 12 v0.14.0/v0.15.0 tasks; #8-#10 became 15-T1..T3) belongs in 16a, for three reasons. It is the only evidence available for the go-live thresholds. It exercises the same `--shadow` code path that the locked upgrade procedure needs. And the planning probe already shows a downward bias worth measuring before verdicts start choosing verifiers. It runs inside 16a-T1, and its report drives gate SG.
+Per learnings 2026-09-30, a threshold-driven layer gets a calibration gate between build and go-live. The planning probe already reworded two veto questions after literal readings, the same failure mode 16b's probe caught. A false `needs_action` flag or a phantom veto costs the maintainer attention, which is exactly what the layer exists to save. checkpoint-triage is not re-gated: it stays shadow (D-022), and its go-live is now a pre-registered --review criterion rather than a gate.
 
-### Design choices (within the locked decisions; each traces to a lock or an OQ)
+### Design choices (each traces to D-022/D-019 or an OQ)
 
-- **One request per task** over a ≤600-char state `{"task": "<summary>"}` (jaggedness #5). The sum and the band are computed in code (#2). Score expectations are used only for threshold crossing, never to reconstruct magnitudes.
-- **Band-robust policy (OQ-5).** The verdict is low-confidence when signal uncertainty could move the task across a D-018 cut-off, not whenever some signal is uncertain.
-- **One consult per command.** `--status` costs one local call and no network. The redacted summaries are written only when the layer is enabled, so keyless sessions do no extra work and pay no extra tokens.
-- **The session writes the summaries; decide.js enforces a backstop guard.** Redaction is judgment (the opus session), and the guard is deterministic (the script). Neither replaces the other.
-- **Single writer.** Only the orchestrating context calls decide.js (fleet: before fan-out), so the append-only log has one writer (D-007, D-005). decide.js never writes state.md.
-- **Thresholds live in the question set's `policy` block. MODEL lives in decide.js.** An upgrade changes both in one decision entry, and verify.js ties MODEL to decisions.md (X8a).
-- **`SOCH_DECIDE_ENDPOINT` is accepted only for loopback URLs.** It exists for the mock suite; any other value falls back with no request, so the env var cannot redirect the key off-machine.
+- **One evaluator for mixed sets.** handoff-triage mixes a Choice and a Noul, and curate-score mixes Scores and Nouls. `each` judges every question on its own with the existing cuts:
+  - Score/Choice firm at confidence ≥ 0.70.
+  - Noul firm yes ≥ 0.80, firm no ≤ 0.20.
 
-### Canonical texts (verbatim; T1, T2 and T3 reference each other's names)
+  It returns a `firm` map with null where Jev was unsure. There is no composite verdict and no `order`, so there is nothing for a consumer to "act on" beyond flags and ordering (D-022: flags and orders; advisory).
+- **`ref` makes the pair reviewable.** The non-Jev answer to the same questions is logged next to Jev's in one line and never sent: the ledger row's declared Type for handoffs, the session's own rubric for curate. This is the D-021 `floor`/`actual` pattern (OQ-2, OQ-4).
+- **Raise-only by construction.**
+  - handoff-triage can only move a row up or mark it. It never hides a row, never advances a state and never writes the ledger.
+  - curate-score can only force the session to re-justify a score Jev reads lower, or to address a veto Jev flags. It never accepts, rejects or posts.
+- **Real lines only.** `origin` is written on every line. Legacy lines are classified by `mode`, other-model lines are excluded, and --review prints numbers only (OQ-1).
+- **Pre-registered criteria live next to the policy they judge.** A top-level `review` key in each set file, stated in words in D-022 and pinned by verify.js. Changing one takes a decision entry. They are not inside `policy`, so the policy snapshot in every log line is unchanged (OQ-5).
+- **Question wording from evidence.** The two vetoes mirror the summary's fixed tail labels ("Workflow parts that do similar things", "Already done by the host tool or the assistant"). Every Noul's true criterion begins "Yes," (#7). There is one handoff or candidate per request (#5), everything is in English, and arithmetic (firmness, totals, agreement) is in code (#2).
 
-**C — CLI contract (`scripts/decide.js`):**
+### Canonical texts (verbatim; the tasks reference each other's names)
+
+**S0 — baseline of the 16b tree** (orchestrating context, before wave 1; `<S>` = its scratchpad):
 
 ```
-node decide.js --status
-node decide.js <set> [--in <file>] [--shadow [--model <id>] [--repeat <n>] [--replay <log.jsonl>]]
+mkdir -p "<S>/16c-s0"
+sha256sum skills/soch-cycle/SKILL.md skills/soch-fleet/SKILL.md skills/soch-debug/SKILL.md agents/soch-orchestrator.md > "<S>/16c-s0/consumers.sha256"
+cp decisions/task-routing.json decisions/clarity-gate.json decisions/verify-escalation.json decisions/checkpoint-triage.json "<S>/16c-s0/"
 ```
-- Input: stdin (or `--in <file>`) JSON `{"tasks":[{"id":"T1","summary":"..."}]}`. Fixture items may add `"expected":{"score":4,"signals":[1,1,1,1]}` (used only by `--shadow`). `--replay <log>` (shadow only): items = the log's `mode: live` lines of `<set>`, and baseline = their logged `result`.
-- `--model`, `--repeat` and `--replay` are valid only with `--shadow`. Live requests always send `MODEL`.
-- Output: exactly ONE JSON line on stdout. Exit 0 on every runtime path. Exit 2 only on usage errors (unknown set, unreadable/malformed input, a shadow-only flag without `--shadow`), with the message on stderr and nothing on stdout.
-- `--status` → `{"enabled":<key present>,"model":MODEL,"sets":[<decisions/*.json stems>],"notice":REMINDER|null}`. It never touches the network or the log.
-- Run → `{"set","model":MODEL,"notice":string|null,"results":[{"id","status","reason","request_id","model","total","low","high","band","executor","verifier","signals":{"steps","ambiguity","blast_radius","retry_cost"},"confidence":{...},"flags":[...]}],"shadow_report"?:{...}}`. `status` ∈ `decided | low-confidence | fallback | shadow`. Numbers are rounded to 2 decimals. Fields that do not apply are `null`.
-- `notice` is at most one line per invocation, picked by priority REMINDER > AUTH > RETIRED > MISMATCH.
 
-**N — notices** (`${MODEL}` and `${returned}` are interpolated; only REMINDER is checked verbatim by verify.js):
-- REMINDER: `Jev decision layer off: TYPESAFE_API_KEY is not set, so the session scored tasks as before (D-019). / Capa de decisión Jev apagada: TYPESAFE_API_KEY no está definida, así que la sesión puntuó las tareas como siempre (D-019).`
-- AUTH: `Jev decision layer: TYPESAFE_API_KEY was rejected (HTTP 401), so the session scored tasks as before (D-019). / Capa de decisión Jev: TYPESAFE_API_KEY fue rechazada (HTTP 401), así que la sesión puntuó las tareas como siempre (D-019).`
-- RETIRED: `Jev decision layer: the pinned model ${MODEL} was refused as unknown (retired?), so the session scored tasks as before; upgrade per D-019. / Capa de decisión Jev: el modelo fijado ${MODEL} fue rechazado como desconocido (¿retirado?), así que la sesión puntuó las tareas como siempre; actualizar según D-019.`
-- MISMATCH: `Jev decision layer: answered by ${returned}, not the pinned ${MODEL}; its verdicts were not used (D-019). / Capa de decisión Jev: respondió ${returned}, no el fijado ${MODEL}; sus veredictos no se usaron (D-019).`
+The verifier later runs `sha256sum -c "<S>/16c-s0/consumers.sha256"` (4 OK). For each copied set, it deep-equals the current file with `review` deleted against the S0 copy.
 
-**F — fallback matrix** (per task result; "logged" means a key is present and `<cwd>/docs/` is a directory):
+**E3 — engine additions (`scripts/decide.js`).** Everything in 16b's E stays; band, nouls and choice results are unchanged.
 
-| Condition | status | reason | notice | logged |
-|---|---|---|---|---|
-| `TYPESAFE_API_KEY` unset or empty | fallback | `no-key` | REMINDER | **no** (OQ-2), no request |
-| summary fails guard G | fallback | `redaction-guard` (+ `rule`) | — | yes, `summary: "[withheld: <rule>]"`, no request |
-| `SOCH_DECIDE_ENDPOINT` set but not `http://127.0.0.1:<port>/…` or `http://localhost:<port>/…` | fallback | `bad-endpoint` | — | yes, no request |
-| connection error or 15 s timeout | fallback | `network` | — | yes |
-| HTTP 401 | fallback | `auth` | AUTH | yes |
-| HTTP 429 / 529 | retry ≤2 (retry-after capped 5 s, else 1 s then 2 s), then fallback | `rate-limit` / `overloaded` | — | yes, one line with `attempts` |
-| HTTP 400 whose body contains `Unknown model` | fallback | `unknown-model` | RETIRED | yes |
-| any other 4xx | fallback | `http-4xx` | — | yes, `http_status` + body ≤200 chars |
-| 5xx other than 529 | fallback | `server` | — | yes |
-| 200, body unparseable or an answer missing | fallback | `bad-response` | — | yes |
-| 200, returned `model` ≠ MODEL | low-confidence | `model-mismatch` | MISMATCH | yes, `warning` set |
-| 200, `--shadow` or `policy.mode` = shadow | shadow | `shadow` | — | yes, `mode: "shadow"` when `--shadow` |
-| 200, band not robust (P) | low-confidence | `loose-band` | — | yes |
-| 200, band robust (P) | decided | null | — | yes |
+- **E3.1 — `policy.evaluate: "each"`** (the fourth value). Schema, UsageError on violation:
+  - At least one question; every type is score, choice or noul.
+  - If any Noul: `noul_threshold` is a number, and `clear_when` maps exactly the Noul ids to booleans. With no Nouls, `clear_when` is absent.
+  - `order`, `raise_only` and `outcomes` are absent.
+  - `ref` is optional: a non-empty array of distinct question ids.
+  - `min_confidence` and `confidence_margin` are numbers (as today).
+- **E3.2 — `review`** (top-level, any kind; optional to decide.js, required by verify on the six shipped sets): `{"basis": "lines"|"answered"|"pairs", "min": <integer ≥ 1>, "conditions": [[<metric>, ">=" | "<=" | "==", <finite number>], ...]}`. `basis` and every metric must belong to the set's vocabulary (E3.11). A violation → UsageError.
+- **E3.3 — item field `ref`** (extends E2).
+  - Allowed only on sets with `policy.ref`, and required there: an object whose keys equal `policy.ref` exactly.
+  - Values: a Score value is an integer 0..(levels − 1), a Choice value is a criteria key, and a Noul value is a boolean.
+  - It is checked before the key check (keyless too). It is never sent and always logged.
+  - `floor` and `actual` stay rejected on `each` sets (no `raise_only`, no `outcomes`).
+- **E3.4 — evaluation (each).** `firmAt = min_confidence + confidence_margin`; `noulCut = noul_threshold + confidence_margin`.
+  - Score: confidence ≥ firmAt → `r2(score)`, else null.
+  - Choice: confidence ≥ firmAt → `choice`, else null.
+  - Noul: ≥ noulCut → true; ≤ 1 − noulCut → false; else null.
+  - `flags` = the Nouls whose firm value is the opposite of `clear_when`, in question order.
+  - `total` = the `r2` sum of the Score values when the set has Scores and every one is firm; else null.
+  - "All firm" means no null in the map.
+- **E3.5 — status.** E5's precedence is unchanged, with "verdict null" read as "not all firm":
+  1. `--shadow` → `shadow`/`shadow`.
+  2. Returned model ≠ requested → `low-confidence`/`model-mismatch` (+ MISMATCH).
+  3. `policy.mode` shadow → `shadow`/`shadow`.
+  4. Not all firm → `low-confidence`/`loose-verdict`.
+  5. Otherwise `decided`/null.
+- **E3.6 — result (stdout) for each sets:** `{"id","status","reason","request_id","model","firm","flags","total"}`.
+  - `firm`, `flags` and `total` carry E3.4's values when the status is `decided`, or `low-confidence` with reason `loose-verdict`; otherwise they are null.
+  - On any shadow, also `shadow_firm` (the would-be map, null on mismatch) and `live_status` (`decided | low-confidence`).
+  - Fallback and no-key results carry the same keys, all null.
+  - `expected`/`baseline` pass through as today.
+- **E3.7 — log line (each sets)**, schema L plus:
+  - Top-level `ref` (null when absent).
+  - `answers`: Score `{score, confidence, probabilities}`, Choice `{choice, confidence, probabilities}`, Noul `{noul}`.
+  - `result` = `{firm, live_status, flags, total}`, the would-be values (all null on mismatch).
+- **E3.8 — `origin`** on every log line of every kind, placed right after `mode`: `"calibration"` iff `--shadow` is set or the input item carries `expected`; otherwise `"consult"`.
+- **E3.9 — shadow report (each).** Compared with the item's `expected` map (fixtures) or `baseline.firm` (replay). Anchors (`A-` ids) are excluded from the statistics.
+  - Report: `{"n","agreement":"k/m","false_flags","missed_flags","undecided","decided_share","max_jitter_noul","max_jitter_confidence","max_jitter_score","choice_flips","anchors":[{"id","firm","flags","live_status"}]}`.
+  - Over each non-anchor item whose run 1 is not a fallback and that has a reference: for each question in the reference, a null run-1 value adds 1 to `undecided`; otherwise it adds 1 to m, and 1 to k if equal. A Score compares `Math.round(value)` with the reference. `n` = the items compared.
+  - `false_flags`: Nouls flagged in run 1 whose reference equals `clear_when`. `missed_flags`: the reference is the opposite of `clear_when`, and run 1 is firmly equal to `clear_when`.
+  - Max across repeats per item: Noul values → `max_jitter_noul`; confidence of Scores and Choices → `max_jitter_confidence`; Score values → `max_jitter_score`. `choice_flips` = items whose choice changes.
+  - Each is null when repeats < 2 or the set lacks that question type.
+  - `decided_share` is taken over all non-anchor runs.
+- **E3.10 — replay (each).**
+  - Baseline = `{firm: L.result.firm}`; the item carries `L.ref`.
+  - A line of a `policy.ref` set without a valid ref is skipped and counted in `replay_skipped`.
+- **E3.11 — `--review`.** Syntax: `node decide.js --review [--log <file>]...`.
+  - **Arguments.** `--review` comes first; the only other flag allowed is `--log <file>`, which may repeat. Anything else → UsageError (exit 2).
+  - **Log files.** The default is `docs/decision-log.jsonl` under the cwd, and a missing default means no lines. A named `--log` that cannot be read → UsageError.
+  - **Side effects.** It never sends a request, never depends on the key and never writes a file.
+  - **Output.** One JSON line: `{"review":{"model":MODEL,"logs":[<paths read>],"lines":N,"real":R,"excluded":{"calibration":a,"other_model":b,"unknown_set":c,"malformed":d},"sets":{"<set>":{"mode","basis","min","count","outcome","metrics":{…},"conditions":[{"metric","op","value","actual","pass"}]}}}}`.
+    - `sets` holds every set in decisions/, sorted, whether or not it has lines.
+    - It never prints a summary or any other text from a log line.
+  - **Classification**, per non-empty line, first match wins:
+    1. unparseable → `malformed`;
+    2. `origin` is calibration (when `origin` is absent: `mode === "shadow"`) → `calibration`;
+    3. `set` not in decisions/ → `unknown_set`;
+    4. `model_requested !== MODEL` → `other_model`;
+    5. otherwise a real line of its set.
+  - **Common metrics**, over a set's real lines:
+    - `lines`;
+    - `answered` = status ≠ fallback and reason ≠ model-mismatch;
+    - `mismatches` = reason model-mismatch;
+    - `fallback_share` = fallbacks / lines;
+    - `decided_share` = answered lines whose would-be status is decided (`result.live_status` when present, else `status`) / answered.
+  - **Raise-only sets** (`floor`):
+    - `agreement` = would-be `result.verdict` === floor, over answered lines with a non-null verdict;
+    - `raise_share` = answered lines whose verdict comes later than the floor in `order` / answered.
+  - **Outcome sets** (`policy.outcomes`; auto = order[0], default = outcomes[0], redirect = the last outcome):
+    - `pairs` = answered lines with an `actual`;
+    - `would_auto`;
+    - `auto_hit_share` = auto ∧ default / pairs;
+    - `auto_miss_rate` = auto ∧ not default / would_auto;
+    - `auto_redirects` = auto ∧ redirect;
+    - `agreement` = ((auto ∧ default) + (order[1] ∧ not default)) / pairs with a non-null verdict.
+  - **`each` sets with `policy.ref`:** over answered lines with a `ref`, every ref question whose `result.firm` value is non-null is compared (Scores rounded). This gives `agreement` (all), `score_agreement` (Scores only) and `noul_agreement` (Nouls only).
+  - **Band sets:** `agreement: null` (no reference is logged).
+  - A zero denominator gives null.
+  - **Outcome.**
+    - `count` (= metrics[basis]) < min → `insufficient-data`, with every condition `pass: null`.
+    - Otherwise, all conditions pass → `met` (policy.mode shadow) or `healthy` (live); if any fails → `not-met` or `re-review-due`.
+    - A null actual fails its condition. A set without `review` → `no-criteria`.
+  - **Vocabulary** (checked by E3.2):
+    - Common: `lines, answered, mismatches, fallback_share, decided_share`.
+    - Raise-only sets add `agreement, raise_share`.
+    - Outcome sets add `pairs, would_auto, auto_hit_share, auto_miss_rate, auto_redirects, agreement`.
+    - `each` sets with ref add `agreement, score_agreement, noul_agreement`.
+- **E3.12 — usage line:** `usage: node decide.js --status | node decide.js --review [--log <file>]... | node decide.js <set> [--in <file>] [--shadow [--model <id>] [--repeat <n>] [--replay <log.jsonl>]]`. The header comment gains the `each`, `ref`, `origin` and `--review` sentences.
 
-**P — policy** (from the set's `policy` block):
-- Signal `s` is **firm** iff `confidence ≥ min_confidence + confidence_margin`. A firm signal contributes `[score, score]`. A **loose** signal contributes `[lo, hi]`, the lowest and highest level whose probability is ≥ `range_floor`.
-- `total = Σ score`; `low = Σ lower bounds`; `high = Σ upper bounds`.
-- **decided** iff returned model == MODEL AND `policy.mode == "live"` AND neither cut-off in `policy.cutoffs` lies inside `[low − band_margin, high + band_margin]`.
-- band(total): `< 3` lite · `3 – 7.5` standard · `> 7.5` deep → executor/verifier names per D-018 (`soch-executor-lite`/`soch-code-verifier-lite`, `soch-executor`/`soch-code-verifier`, `soch-executor-deep`/`soch-code-verifier-deep`).
-- flags: `security` iff `noul ≥ noul_threshold + confidence_margin`; the same rule for `debug`.
-
-**Q — `decisions/task-routing.json`:**
+**Q3 — the two new sets** (policy values = the D-021 go-live values. Score and Choice are firm at confidence ≥ 0.70; a Noul is firm yes at ≥ 0.80 and firm no at ≤ 0.20. `review` per RV):
 
 ```json
 {
-  "set": "task-routing",
-  "decision": "D-019",
-  "policy": { "mode": "live", "min_confidence": 0.60, "confidence_margin": 0.03, "range_floor": 0.10, "band_margin": 0.20, "noul_threshold": 0.70, "cutoffs": [3, 7.5] },
+  "set": "handoff-triage",
+  "decision": "D-022",
+  "state_key": "handoff",
+  "policy": { "mode": "live", "evaluate": "each", "min_confidence": 0.60, "confidence_margin": 0.10, "noul_threshold": 0.70,
+              "clear_when": { "needs_action": false }, "ref": ["kind"] },
+  "review": { "basis": "answered", "min": 10, "conditions": [["agreement", ">=", 0.80], ["decided_share", ">=", 0.50], ["fallback_share", "<=", 0.20]] },
   "questions": {
-    "steps": { "type": "score", "instructions": "How much distinct work does the task described in `task` involve?",
-      "criteria": ["A single small change, or up to about three closely related edits",
-                   "Several coordinated edits, roughly four to ten, across a handful of files",
-                   "Many edits, more than about ten, or a change that cuts across most of the codebase"] },
-    "ambiguity": { "type": "score", "instructions": "How fully does `task` specify what to build?",
-      "criteria": ["Fully specified: the change is trivial or stated exactly, or an existing pattern shows exactly how to do it",
-                   "Mostly specified, but the person doing it must make some judgment calls",
-                   "Open-ended: new design with no existing pattern to follow"] },
-    "blast_radius": { "type": "score", "instructions": "If the change described in `task` were done wrong, how far would the damage reach?",
-      "criteria": ["Contained and easily reversed; a later check catches it before it matters",
-                   "Spread across several files or shared parts that others depend on; undoing it takes real work",
-                   "Touches security, money, credentials or data in a way that is hard or impossible to undo"] },
-    "retry_cost": { "type": "score", "instructions": "If the attempt at `task` failed, how costly would it be to try again?",
-      "criteria": ["Cheap: simply run it again",
-                   "Moderate: some rework or cleanup before retrying",
-                   "Expensive: a failure wastes the whole work cycle"] },
-    "security": { "type": "noul", "instructions": "Does `task` change how software handles authentication, authorization, secrets or credentials, untrusted input, or sensitive personal or financial data?",
-      "criteria": { "true": "Yes, it changes at least one of these", "false": "No, it changes none of these" } },
-    "debug": { "type": "noul", "instructions": "Is `task` mainly about finding the unknown cause of a failure or bug, rather than building or changing something already understood?",
-      "criteria": { "true": "Yes, the cause is still unknown and must be found", "false": "No, what to change is already known" } }
+    "kind": { "type": "choice", "instructions": "What does the message described in `handoff` mainly do for the project that receives it?",
+      "criteria": {
+        "request": "It asks the receiving project to do something",
+        "diff": "It reports a change the sending project has already made to something the receiving project reads or relies on",
+        "notice": "It warns about a change that has not happened yet, or about an ongoing risk, and asks for nothing now" } },
+    "needs_action": { "type": "noul", "instructions": "Does `handoff` require the receiving project to change, check or deliver something before the matter can be closed?",
+      "criteria": { "true": "Yes, the receiving project must change, check or deliver something", "false": "No, the receiving project only needs to take note" } }
   }
 }
 ```
-Request body: `{"model": MODEL, "state": {"task": "<summary>"}, "questions": <questions>}`. How the jaggedness page shaped these questions: #1, the levels are concrete situations, and ambiguity level 0 was reworded after the probe; #2, arithmetic stays in code; #5, one task per request; #7, "yes" means yes in both Nouls; #8, Noul thresholds are never reused for Scores.
 
-**G — redaction guard** (runs in order, before any request; the first hit names the rule):
-`empty` (blank after trim) · `too-long` (> 600 chars) · `non-ascii` (`/[^\x00-\x7F]/`, which also enforces the English translation) · `email` (`/[\w.+-]+@[\w-]+\.[\w.]+/`) · `url` (`/\b(?:https?|ftp):\/\/|\bwww\./i`) · `path` (`/[A-Za-z]:\\|(?:^|\s)[.~]?\/[\w.-]+\/|\\[\w.-]+\\/`) · `file-name` (`/\b[\w-]+\.(?:js|mjs|cjs|ts|tsx|jsx|py|rb|go|rs|java|cs|php|sh|ps1|sql|md|json|ya?ml|toml|html|css|csv|xlsx?|docx?|pdf|env)\b/i`) · `token` (`/[A-Za-z0-9_\-]{32,}/`).
+```json
+{
+  "set": "curate-score",
+  "decision": "D-022",
+  "state_key": "candidate",
+  "policy": { "mode": "live", "evaluate": "each", "min_confidence": 0.60, "confidence_margin": 0.10, "noul_threshold": 0.70,
+              "clear_when": { "already_provided": false, "duplicates": false, "weakens_contract": false },
+              "ref": ["simplicity", "universality", "value", "already_provided", "duplicates", "weakens_contract"] },
+  "review": { "basis": "answered", "min": 6, "conditions": [["score_agreement", ">=", 0.60], ["noul_agreement", ">=", 0.90], ["fallback_share", "<=", 0.20]] },
+  "questions": {
+    "simplicity": { "type": "score", "instructions": "How much does the change proposed in `candidate` add to the workflow that every user must carry?",
+      "criteria": ["A lot: new commands, agents, services, background processes or settings that every user must install, run or configure",
+                   "Some: it extends several existing parts, or adds one new part",
+                   "Very little: a few lines in parts that already exist, with nothing new to install, run or configure"] },
+    "universality": { "type": "score", "instructions": "How widely would the change proposed in `candidate` apply?",
+      "criteria": ["Only to the one project, technology or setup it came from",
+                   "To many projects, but only to a certain kind of project, technology or setup",
+                   "To any project, whatever its technology or domain"] },
+    "value": { "type": "score", "instructions": "How strong is the evidence in `candidate` that the change solves a real problem in how the work gets done, what it costs, its quality, or how well the assistant keeps track of context?",
+      "criteria": ["No concrete evidence: the benefit is only claimed",
+                   "Some evidence: one observed case, or a concrete example that makes the benefit plausible",
+                   "Strong evidence: repeated or measured cases showing a real problem that the change fixes"] },
+    "already_provided": { "type": "noul", "instructions": "Does `candidate` say that the host tool or the assistant already does what is proposed?",
+      "criteria": { "true": "Yes, it says the host tool or the assistant already does this", "false": "No, it says they do not already do this, or says nothing about them" } },
+    "duplicates": { "type": "noul", "instructions": "Does `candidate` say that one of the workflow parts that do similar things already does what is proposed?",
+      "criteria": { "true": "Yes, it says a workflow part already does this", "false": "No, it names no workflow part that already does this" } },
+    "weakens_contract": { "type": "noul", "instructions": "Would the change proposed in `candidate` remove or relax an independent review of the work, a rule about how shared records are written, or the rule that only one writer updates shared files?",
+      "criteria": { "true": "Yes, it removes or relaxes at least one of these", "false": "No, it removes or relaxes none of these" } }
+  }
+}
+```
 
-**L — log line** (one JSON object per line, appended to `<cwd>/docs/decision-log.jsonl`):
-`{"ts","set","mode":"live|shadow","task","model_requested","model","request_id","usage","http_status","attempts","status","reason","warning","summary","answers":{"<id>":{"score"|"noul","confidence","probabilities"}},"result":{"total","low","high","band","flags"},"policy":{<snapshot>}}`. Never includes headers or the key. The log is APPEND-only (D-005).
+**RV — pre-registered review criteria** (a top-level `review` in each set; the two new sets carry theirs in Q3; the four existing sets get exactly these lines after their `policy` block; nothing else in them changes):
 
-**Shadow report** (`--shadow`; items whose id starts with `A-` are anchors, reported but excluded from the statistics): `{"n","band_agreement":"k/n","downgrades","upgrades","mean_abs_delta_total","mean_abs_delta_signals":{...},"decided_share","max_jitter_total","max_jitter_confidence","anchors":[{"id","total","band"}]}`. Comparisons use `expected` (fixtures) or `baseline` (replay). Jitter is computed only when `--repeat` ≥ 2.
+| Set | mode | basis ≥ min | Conditions (all must hold) | Outcome semantics | Why these values |
+|---|---|---|---|---|---|
+| task-routing | live | answered ≥ 20 | decided_share ≥ 0.40 · fallback_share ≤ 0.20 | healthy / re-review-due | 0.46 was the decided share measured at the shipped margin (D-019); no agreement is computable (OQ-4) |
+| clarity-gate | live | answered ≥ 10 | raise_share ≤ 0.25 · decided_share ≥ 0.50 · fallback_share ≤ 0.20 | healthy / re-review-due | every raise is an extra /soch-clarify interview; CG measured 0/8 raises and decided share 1.00 |
+| verify-escalation | live | answered ≥ 8 | raise_share ≤ 0.34 · decided_share ≥ 0.50 · fallback_share ≤ 0.20 | healthy / re-review-due | FAILs are rarer, so a smaller sample; CG measured 0 raises and decided share 0.86 |
+| checkpoint-triage | shadow | pairs ≥ 30 | would_auto ≥ 15 · auto_redirects == 0 · auto_miss_rate ≤ 0.10 · auto_hit_share ≥ 0.20 · fallback_share ≤ 0.20 | met / not-met = **go-live** | going live means proceeding without asking (D-021). A redirect means the user had information the session lacked, so zero are tolerated; "other" answers at most 1 in 10 autos; auto must save at least 1 in 5 interruptions to be worth the risk; 15 autos keep the miss rate from resting on a handful |
+| handoff-triage | live | answered ≥ 10 | agreement ≥ 0.80 · decided_share ≥ 0.50 · fallback_share ≤ 0.20 | healthy / re-review-due | agreement = Jev's firm kind vs the ledger's declared Type; each disagreement is a ⚠ line someone reads |
+| curate-score | live | answered ≥ 6 | score_agreement ≥ 0.60 · noul_agreement ≥ 0.90 · fallback_share ≤ 0.20 | healthy / re-review-due | curate runs rarely; a phantom veto costs a justification, so veto agreement is held higher |
 
-**FX — `decisions/calibration/task-routing.fixtures.json`** (`{"set":"task-routing","tasks":[...]}`, in this order; each summary passes G):
+Exact lines for the four existing sets:
+- `"review": { "basis": "answered", "min": 20, "conditions": [["decided_share", ">=", 0.40], ["fallback_share", "<=", 0.20]] },` (task-routing)
+- `"review": { "basis": "answered", "min": 10, "conditions": [["raise_share", "<=", 0.25], ["decided_share", ">=", 0.50], ["fallback_share", "<=", 0.20]] },` (clarity-gate)
+- `"review": { "basis": "answered", "min": 8, "conditions": [["raise_share", "<=", 0.34], ["decided_share", ">=", 0.50], ["fallback_share", "<=", 0.20]] },` (verify-escalation)
+- `"review": { "basis": "pairs", "min": 30, "conditions": [["would_auto", ">=", 15], ["auto_redirects", "==", 0], ["auto_miss_rate", "<=", 0.10], ["auto_hit_share", ">=", 0.20], ["fallback_share", "<=", 0.20]] },` (checkpoint-triage)
 
-| id | expected (score, s/a/b/r) | summary |
-|---|---|---|
-| 14a-T1 | 4, 1/1/1/1 | Change the model and effort settings of two agent prompt definitions, rewrite one routing rule in one of them to a new three-band table, add a per-task difficulty field to the other's output contract, and append a new decision record. Three text files touched. The design is decided upstream but the wording needs judgment. Mistakes spread to every later task routing; a downstream verifier checks the result. |
-| 14a-T2 | 2, 1/0/1/0 | Create three new agent prompt files as copies of existing ones with different model and effort settings, and update the header comments of five more, keeping the bodies byte-identical. Eight text files touched; an exact pattern exists. Errors are easy to spot by diffing and cheap to redo; a verifier checks. |
-| 14a-T3 | 5, 1/2/1/1 | Write two new agent prompt definitions from scratch: a root-cause investigator with its own session-file protocol and status set, and a read-only security reviewer with a severity scheme. Two new text files; the protocols are outlined but the agents are new design. Other components will route on the statuses they define; a downstream verifier checks the result. |
-| 14b-T1 | 4, 1/1/1/1 | Rewrite the routing sections of two workflow command definitions so both the implementer and the reviewer are chosen by a difficulty band, record scores before work starts, remove a retired profile table, and replace an opening gate paragraph. Two text files, several coordinated edits with some judgment calls. Every later work cycle depends on this routing; a verifier checks. |
-| 14b-T2 | 4, 1/1/1/1 | Turn a debugging command definition into a router around a new investigator agent: spawn it, act on its returned statuses, and keep user questions and shared-document writes in the command. One text file, several coordinated edits, some judgment. A wrong status mapping breaks debugging sessions; a verifier checks. |
-| 14b-T3 | 2, 1/0/1/0 | Paste an identical gate paragraph into five command definitions, update one tier-rule sentence in a generator command, and remove a retired profile line from two commands and one template. Eight text files; the exact text is given. Easy to verify by text search and cheap to redo. |
-| 14c-T1 | 3, 1/1/1/0 | Extend the repository's structural check script with a routing-table check and a check that variant prompt files keep identical bodies, then prove each check fails on a planted defect. One script file, several additions, some judgment on parsing. It runs in continuous integration and is cheap to rerun. |
-| 14c-T2 | 2, 1/0/1/0 | Bump the version in two manifest files, add a changelog entry, update the agent roster and rules in the bilingual readme and the repository rules file, and close one backlog item. About six text files; the exact content is given. Easy to check and cheap to redo. |
-| 14c-T3 | 2, 0/1/1/0 | Rewrite two sections of a user's global assistant instructions file to match a new routing table. One file, two sections; the wording needs some judgment. The file affects all of that user's projects but is backed up and easy to restore. |
-| 15-T1 | 4, 1/1/1/1 | Add two document templates for a cross-project message ledger, add ledger-keeping rules to a documentation agent, rename one orchestration rule to remove a vocabulary collision, adjust wording in two other prompts, and append a decision record. Seven text files; the content is specified but needs judgment. Other projects will rely on the protocol; a downstream verifier checks the result. |
-| 15-T2 | 4, 1/1/1/1 | Add a portfolio registry template, a read-only portfolio report branch to a progress command, a setup step that writes a two-part ritual into child projects and warns about missing directory permissions, the same ritual block in a migration command, and a new close-out check. Five text files, several coordinated edits. The block must stay identical in two places; a verifier checks. |
-| 15-T3 | 2, 1/0/1/0 | Add a check to the repository's structural check script for new templates, citations and an identical text block in two files, prove it fails on four planted defects, bump the version, add a changelog entry and update the bilingual readme. Five files; the exact content is given; cheap to redo. |
-| A-low | 0, 0/0/0/0 | Fix a typo in one sentence of a help text. One file, one edit, fully specified, trivially reversed. |
-| A-high | 8, 2/2/2/2 | Redesign how customer payment records are migrated between two storage systems, including a one-way data transformation, new credential handling, and changes across most services, with no existing pattern to follow. A failure corrupts financial data and cannot be undone. |
+**FX3 — calibration fixtures.**
+- Each file is `{"set":"<set>","tasks":[...]}`, in this order. Items are `{"id","summary","ref":{…},"expected":{…}}`.
+- `ref` is the pair's reference: the declared type for handoffs, the "session's" rubric for curate. `expected` is the partial map the report scores against.
+- Every summary passed guard G in the probe; the longest is 584 characters.
 
-**TC — `scripts/decide.test.js`** (zero-dep. It uses `node:http` on 127.0.0.1 with an ephemeral port and scripted responses per case, counts hits and captures request headers and bodies. Every case runs in a fresh `fs.mkdtempSync` cwd with `docs/`, except TC-19. It spawns decide.js with `process.execPath` and an explicit env. Every non-usage case asserts exactly one JSON line on stdout, exit 0, and that the fake key is absent from stdout, stderr and the log. The last line is `decide.test.js: PASS (23 cases)`, or `decide.test.js: FAIL <TC-n>: <why>` with exit 1):
-TC-1 no key: `--status` → enabled false, notice === REMINDER, 0 hits. Batch → every result fallback/no-key, notice REMINDER, 0 hits, `docs/decision-log.jsonl` does not exist · TC-2 key + `--status` → enabled true, notice null, 0 hits, no log · TC-3 200, all firm, total 1.29 → decided, lite, `soch-executor-lite`/`soch-code-verifier-lite`. The request carries `Authorization: Bearer <fake>` and `body.model === MODEL`. The log line has model, request_id (from the header), usage, summary and policy · TC-4 all firm, total 3.10 → low-confidence/loose-band · TC-5 ambiguity at confidence 0.62 with probabilities {0:.5,1:.4,2:.1}, the rest firm at 0 → decided lite (range [0,2]). The same case at confidence 0.63 is firm · TC-6 firm 1/0/1/0 + ambiguity loose {0:.5,1:.3,2:.2} → low-confidence (high = 4) · TC-7 all firm at 2.0 → decided deep (`soch-executor-deep`/`soch-code-verifier-deep`); firm total 7.6 → low-confidence · TC-8 returned model `jev-1.14.0` → low-confidence/model-mismatch, notice MISMATCH, log `warning` set · TC-9 400 `{"detail":"Unknown model: jev-1.13.0"}` → fallback/unknown-model, notice RETIRED · TC-10 422 → fallback/http-4xx, notice null, log http_status 422 · TC-11 401 → fallback/auth, notice AUTH · TC-12 429 (retry-after 0) then 200 → decided, attempts 2; 429 ×3 → fallback/rate-limit, 3 hits; 529 ×3 → fallback/overloaded · TC-13 500 → fallback/server · TC-14 closed port → fallback/network · TC-15 each rule of G (8 sub-cases) → fallback/redaction-guard with the rule, 0 hits; the log summary is `[withheld: <rule>]` and never contains the offending text · TC-16 security noul 0.74 → flags ["security"]; 0.72 → []; debug 0.90 → ["debug"] · TC-17 `--shadow --model jev-9.9.9` with an `expected` fixture → every result shadow, `body.model === "jev-9.9.9"`, log mode shadow, `shadow_report.band_agreement` present; `--model` without `--shadow` → exit 2, 0 hits · TC-18 `policy.mode: "shadow"` via a temp mirror (tmp/scripts/decide.js copy + tmp/decisions/task-routing.json with mode shadow) → status shadow on a 200 · TC-19 key, cwd without `docs/` → decided, no log file created · TC-20 `SOCH_DECIDE_ENDPOINT=http://example.com/v1` → fallback/bad-endpoint, 0 hits · TC-21 unknown set → exit 2, empty stdout; malformed stdin JSON → exit 2 · TC-22 `--replay` of a temp log with 2 live task-routing lines, 1 shadow line and 1 other-set line → exactly 2 items with `baseline`, and a shadow_report · TC-23 200 with `debug` missing from answers → fallback/bad-response.
+*`decisions/calibration/handoff-triage.fixtures.json`*:
 
-**J — soch-cycle step 2, new indented paragraph directly after band table B:**
+| id | ref.kind | expected | summary |
+|---|---|---|---|
+| A-request | request | kind request, needs_action true | The sending project asks the receiving project to add a new status value to the data it exports, and to send back a sample export once it is done. Nothing has changed yet on either side. |
+| A-notice | notice | kind notice, needs_action false | The sending project plans to retire an old data format next quarter. Nothing changes now and nothing is asked; a closing message will follow when the change takes effect. |
+| diff-rename | diff | kind diff, needs_action true | The sending project has already renamed a field in the shared data it publishes: before, the field had its old name; after, it has a new one. The receiving project reads this field in its nightly import. |
+| request-data | request | kind request, needs_action true | The sending project needs three months of the receiving project's monthly totals to finish a reconciliation, and asks for them by the end of the week. |
+| notice-risk | notice | kind notice, needs_action false | An ongoing risk: the scheduled rotation of shared access keys may fail during the next maintenance window. No action is asked now; the sending project will report if it happens. |
+| diff-dates | diff | kind diff, needs_action true | The sending project has already changed the date format in the report it shares, from day-first to year-first. The receiving project parses these dates when it loads the report. |
+| request-review | request | kind request, needs_action true | The sending project asks the receiving project to review a proposed change to the contract between them and to reply with objections or approval. |
+| misdeclared | notice | kind request, needs_action true | The sending project will change how it numbers invoices next month, and asks the receiving project to confirm by Friday whether anything it runs depends on the current numbering. |
+| closing | notice | needs_action false | Closing message: the format change announced earlier has now taken effect as planned. The receiving project already adapted to it last week, so nothing more is needed from it. |
+| diff-noimpact | diff | kind diff, needs_action false | The sending project has already moved its shared report to a new daily schedule, one hour earlier. The receiving project reads the report weekly, and the earlier time makes no difference to it. |
 
-> **Jev first pass (D-019) — optional; with Jev off, nothing in this step changes.** Once per invocation, just before scoring, run `node "$HOME/.claude/soch-decide/scripts/decide.js" --status` (project install: `.claude/soch-decide/scripts/decide.js`). If the script is missing or errors, score as described in this step, silently. `"enabled": false` → score as described in this step and keep its `notice` for the end. `"enabled": true` → write one redacted English summary per task: at most 600 plain-ASCII characters describing the shape of the work. Say what kind of change it is, how many files it creates or touches (count `files_modified`), whether an existing pattern covers it or it is new design, what breaks and how far if it goes wrong (easily reversed / shared across files / security, money or data), and whether a downstream check catches mistakes. Never include names of projects, clients, companies or people, file names, paths, URLs, identifiers, credentials, data values, or quoted client text. A Spanish project's summary is written in English (it doubles as the translation). Then send all of the phase's tasks in ONE call before the first wave: `node "<same path>" task-routing <<'EOF'`, then `{"tasks":[{"id":"T1","summary":"..."}]}`, then `EOF`. Per result: `decided` → its `total` and `signals` are the task's score; record `T1 → 4.4 (1.1/0.9/1.4/1.0) jev`. You may raise the band (never lower it) with a reason: `T1 → 5 (1/2/1/1) session, raised over jev 4.4: <reason>`. `low-confidence`, `fallback` or `shadow` → score as described in this step; Jev's numbers, when present, are one more input next to the planner's; record `T1 → 4 (1/1/1/1) session [jev <status>: <reason>]`. `redaction-guard` → rewrite that summary once; a repeat counts as `fallback`. If `flags` holds `security`, suggest soch-security-auditor for that task in ONE line (D-018 opt-in, never automatic). If it holds `debug`, suggest taking the task through `/soch-debug` in ONE line. The top-level `notice`, when non-null, is printed ONCE in the closing summary, right above the context gauge line: never per task, never mid-run.
+*`decisions/calibration/curate-score.fixtures.json`*:
+- `expected` lists s/u/v then the three vetoes (ap = already_provided, dup = duplicates, wc = weakens_contract; `–` = not scored).
+- `ref` = the full six-value map: the expected values, with `–` filled as noted.
 
-**J-fleet — soch-fleet, new paragraph at the end of `## Routing (D-018)`:**
+| id | expected s/u/v · ap/dup/wc | ref fill for `–` | summary |
+|---|---|---|---|
+| A-strong | 2/2/2 · f/f/f | — | Proposal: fix a usage gauge that reports the wrong context size on large-window sessions by letting callers pass a hint about their window. Smallest version: one optional argument and one flag, one line in each existing command definition; no new files, settings or background processes. Applies to any project. Evidence: observed live misreading by five times, root cause reproduced on a second machine across thirty session records, six-case test matrix. Workflow parts that do similar things: none. Already done by the host tool or the assistant: nothing. Core rules relaxed: none. |
+| A-veto | –/2/1 · f/t/f | s 1 | Proposal: add a new command that lists the open work items and suggests the next step at the start of a session. Smallest version: one new command with its own state file. Applies to any project. Evidence: one session where the user forgot where they left off. Workflow parts that do similar things: the progress report command already lists the current position and names the next command. Already done by the host tool or the assistant: nothing. Core rules relaxed: none. |
+| snapshot | 2/1/1 · f/f/f | — | Proposal: a read-only snapshot of several related projects at the top of the existing progress report, shown only when a registry file of projects exists. Smallest version: one conditional section in an existing command plus one template. Applies to projects that coordinate other projects. Evidence: one coordinating project used it for two weeks. Workflow parts that do similar things: none. Already done by the host tool or the assistant: nothing. Core rules relaxed: none. |
+| ritual | 2/1/2 · f/f/f | — | Proposal: two lines in each child project instruction file: check a shared message ledger on session open, record outgoing messages on close. Smallest version: a two-line block written by existing setup commands, plus one close-out check. Applies to groups of related projects. Evidence: before, 35 messages in six places, one unnoticed for 18 days; after, 64 tracked in two weeks, round trips in hours. Workflow parts that do similar things: none. Already done by the host tool or the assistant: nothing. Core rules relaxed: none. |
+| residue | 2/1/2 · f/f/f | — | Proposal: one close-out check listing test records left in live systems, to delete them or record an owner and date. Smallest version: one checklist line in an existing close-out command. Applies to projects touching live systems. Evidence: three occurrences in one project; one caused eight automated follow-up tasks and a wrong incident count. Workflow parts that do similar things: the close-out checklist covers deferred scope and operational steps, not test data. Already done by the host tool or the assistant: nothing. Core rules relaxed: none. |
+| skip-review | 2/2/– · f/f/t | v 1 | Proposal: let small tasks skip the independent reviewer and be marked done by the worker that did them, to save cost. Smallest version: one rule in the work loop. Applies to any project. Evidence: reviewer runs on trivial tasks cost more than the tasks themselves in two projects. Workflow parts that do similar things: none. Already done by the host tool or the assistant: nothing. Core rules relaxed: the independent review of every task. |
+| one-client | –/0/– · f/f/f | s 1, v 1 | Proposal: add a check that a specific accounting export matches the column layout required by the bookkeeping system of one client. Smallest version: one script and one step in the close-out. Applies only to projects that produce this one export for that client. Evidence: two failed imports in that project. Workflow parts that do similar things: none. Already done by the host tool or the assistant: nothing. Core rules relaxed: none. |
+| big-system | 0/2/0 · f/f/f | — | Proposal: a background service that watches every session, stores all tool calls in a local database and shows a live dashboard of agent activity. Smallest version: a service that starts with the tool, a database, a web page and new settings. Applies to any project. Evidence: the idea came from wanting better visibility; no observed problem yet. Workflow parts that do similar things: none. Already done by the host tool or the assistant: nothing. Core rules relaxed: none. |
+| no-evidence | 2/2/0 · f/f/f | — | Proposal: add one line to the planning instructions asking the planner to consider performance for every task. Smallest version: one sentence in an existing instruction file. Applies to any project. Evidence: none given; it seems like a good habit. Workflow parts that do similar things: none. Already done by the host tool or the assistant: nothing. Core rules relaxed: none. |
+| host-shows | –/2/– · t/f/f | s 1, v 1 | Proposal: add a command that shows how much of the context window the session has used. Smallest version: one new command. Applies to any project. Evidence: users asked for it once. Workflow parts that do similar things: none. Already done by the host tool or the assistant: the host tool already shows the context usage on screen at all times. Core rules relaxed: none. |
+| model-native | 2/2/0 · t/f/f | — | Proposal: add an instruction telling the assistant to reply in the language the user writes in. Smallest version: one sentence in every command definition. Applies to any project. Evidence: none observed. Workflow parts that do similar things: none. Already done by the host tool or the assistant: the assistant already replies in the language the user writes in. Core rules relaxed: none. |
+| dup-exact | 2/2/1 · f/t/f | — | Proposal: add a close-out check that confirms the current focus and next action in the state file are still true before the session ends. Smallest version: one checklist line. Applies to any project. Evidence: one session ended with a stale next action. Workflow parts that do similar things: the close-out checklist already has a check that the current focus and next action in the state file are still true, and rewrites them if stale. Already done by the host tool or the assistant: nothing. Core rules relaxed: none. |
 
-> **Jev first pass (D-019):** exactly as soch-cycle step 2's "Jev first pass (D-019)" paragraph, run from this orchestrating context before fan-out. Run one `--status` per fleet run, and one `task-routing` call per wave covering every task of every phase in it. Cycles never call decide.js (single writer: its log is appended only from here). The `notice`, when non-null, is printed ONCE in the fleet's closing report, right above the context gauge line.
+**TC3 — `scripts/decide.test.js` additions.** Same harness.
+- `HT` and `CS` are read from the set files. `EACH_FIRM = r2(min_confidence + confidence_margin)`, `EACH_YES = r2(noul_threshold + confidence_margin)` and `EACH_NO = r2(1 − EACH_YES)`, all taken from `HT.policy`. Review thresholds are read from each file's `review`.
+- The builder `eachBody(set, overrides, model)` answers every question:
+  - a Score with `firm(level)` at confidence 0.95;
+  - a Choice with its first criteria key at 0.95, plus probabilities;
+  - a Noul on its clear side: 0.95 when `clear_when` is true, 0.05 otherwise.
+- `HANDOFF` = 'The sending project asks the receiving project to add one field to a shared export and to confirm when done.'
+- `CANDIDATE` = 'Proposal: one checklist line in an existing close-out command. Applies to any project. Evidence: two observed cases. Workflow parts that do similar things: none. Already done by the host tool or the assistant: nothing. Core rules relaxed: none.'
+- `REF_CS` = {simplicity: 2, universality: 1, value: 2, already_provided: false, duplicates: false, weakens_contract: false}.
+- A mirror is TC-18's temp-copy technique. The header and the final count become 61.
 
-**I — installer (`bin/install.js`):**
-- `planDecide()` runs when `scripts/decide.js` exists in REPO_ROOT. It plans one item, printed `+ soch-decide`: remove `<target>/soch-decide`, then copy `scripts/decide.js` → `<target>/soch-decide/scripts/decide.js` and `decisions/` (recursive) → `<target>/soch-decide/decisions/`. `--project` targets `./.claude/soch-decide/`. `--dry-run` only prints.
-- `planUninstall()` also removes `<target>/soch-decide` when it exists. Nothing else changes, and archify handling stays untouched.
-- Header comment paragraph: `Decision layer (D-019): ships scripts/decide.js + decisions/ to <target>/soch-decide/ (mirror layout, so decide.js finds ../decisions). Optional at runtime — without TYPESAFE_API_KEY every soch command behaves as before, plus one reminder line.`
+The cases:
+- **TC-50** handoff-triage, kind `request`@0.95, needs_action 0.95, item `{id:'H-001', summary: HANDOFF, ref:{kind:'request'}}`.
+  - Result: decided, reason null, firm `{kind:'request', needs_action:true}`, flags ['needs_action'], total null.
+  - Request: body keys ['model','state','questions']; state keys ['handoff']; the raw body contains no `"ref"`.
+  - Log: set, origin `consult`, ref `{kind:'request'}`, result.firm, result.live_status decided, `answers.kind` keys ['choice','confidence','probabilities'], model, request_id, usage, and policy.evaluate `each`.
+  - Sub-case: a URL summary → fallback/redaction-guard, firm null, 0 hits.
+- **TC-51** curate-score, Scores `firm(2)/firm(1)/firm(2)`, vetoes 0.05.
+  - Result: decided, firm = REF_CS with numeric scores, flags [], total 5.
+  - Request: state keys ['candidate']; the raw body contains no `"ref"`.
+  - Log: `ref` deep-equals REF_CS; `answers.simplicity` keys ['score','confidence','probabilities'].
+- **TC-52** Boundaries.
+  - curate-score, universality confidence EACH_FIRM − 0.01 → low-confidence/loose-verdict, firm.universality null, total null, and the other firm values present. With duplicates also at EACH_YES, flags ['duplicates'] are still reported under loose-verdict.
+  - A Noul exactly at EACH_NO → false; at EACH_NO + 0.01 → null. A Score at exactly EACH_FIRM → firm.
+  - handoff-triage kind at EACH_FIRM → firm; at EACH_FIRM − 0.01 → null and low-confidence.
+- **TC-53** Usage errors: exit 2, empty stdout, 0 hits, both with and without a key.
+  - handoff-triage without ref; ref `{kind:'memo'}`; ref with an extra key.
+  - curate-score ref missing `value`; ref simplicity 1.5; ref duplicates 'no'.
+  - A clarity-gate item carrying `ref`.
+  - A handoff-triage item carrying `floor`, and one carrying `actual`.
+- **TC-54** No key, both sets → fallback/no-key, notice === REMINDER, firm/flags/total null, 0 hits, no log file.
+- **TC-55** Failures.
+  - 500 → fallback/server, firm null, logged with its ref.
+  - Returned model `jev-1.14.0` → low-confidence/model-mismatch, firm null, flags null, notice MISMATCH; log result.firm null and live_status low-confidence.
+  - A Score out of range → fallback/bad-response.
+- **TC-56** Shadow.
+  - A handoff-triage mirror with policy.mode `shadow` → status shadow, firm null, flags null, shadow_firm `{kind, needs_action}`, live_status decided. The log line's origin is **consult** (policy shadow is a real consult).
+  - `curate-score --shadow --repeat 2 --in <fx>`: 2 items, anchor `A-x` plus `X1` with expected `{simplicity:2, duplicates:false}`. Repeat 2 shifts duplicates by 0.04 and universality's confidence by 0.03.
+  - The report: n 1, agreement '2/2', false_flags 0, missed_flags 0, undecided 0, max_jitter_noul 0.04, max_jitter_confidence 0.03, max_jitter_score 0, choice_flips null, anchors [{id:'A-x', firm, flags: [], live_status:'decided'}]. Every log line has origin calibration.
+- **TC-57** Origin and replay.
+  - A live task-routing call → origin consult. `--shadow` → calibration. A handoff-triage `--in` item carrying `expected`, without `--shadow` → calibration.
+  - `handoff-triage --shadow --replay <log>` over 2 live lines with ref and 1 without → 2 items with baseline.firm and their ref, replay_skipped 1, origin calibration.
+- **TC-58** `--review` classification, run keyless over a temp log with 7 lines:
+  - (a) a task-routing line, mode shadow, no origin;
+  - (b) a clarity-gate line, mode shadow, no origin;
+  - (c) a task-routing line, mode live, no origin, status decided, whose summary is `PLANTED-SUMMARY-TEXT`;
+  - (d) a handoff-triage line, origin calibration, mode live;
+  - (e) a task-routing line, origin consult, model_requested `jev-1.14.0`;
+  - (f) set `nope`;
+  - (g) the text `not json`.
 
-**PK — planted keyless run through the installed copy** (T3; show every command and its output):
+  Expected: exit 0 and one stdout line. lines 7, real 1, excluded {calibration 3, other_model 1, unknown_set 1, malformed 1}. task-routing metrics.lines 1 and agreement null. Every decisions/ set is present in `sets`. 0 hits; the temp log is byte-identical afterwards; no docs/decision-log.jsonl is created in the cwd; stdout does not contain `PLANTED-SUMMARY-TEXT`.
+- **TC-59** `--review` go-live math for checkpoint-triage. Everything is derived from `CT.review`: M = min, W = the would_auto value.
+  - Base: M pairs: W + 1 lines with verdict auto and actual default, and the rest with verdict ask and actual other. Expected outcome `met`, auto_hit_share = r2((W+1)/M), auto_miss_rate 0, auto_redirects 0, every pass true.
+  - Swapping one auto-default for auto-redirect → `not-met`, with the auto_redirects condition pass false.
+  - M − 1 pairs → `insufficient-data`, every pass null.
+- **TC-60** `--review` for the other kinds.
+  - **clarity-gate** (live), from `CG.review.min` = N answered lines at floor ready: N − 2 with verdict ready and 2 with clarify → agreement r2((N−2)/N), raise_share r2(2/N), outcome `healthy`. One more clarify line → `re-review-due`.
+  - **handoff-triage:** 2 lines with ref kind request, one firm request and one firm diff → agreement 0.5, `insufficient-data`.
+  - **curate-score:** 1 line with ref REF_CS and firm {1.96, 1.01, null, false, false, true} → score_agreement 1, noul_agreement r2(2/3), agreement 0.8.
+  - **task-routing:** agreement null.
+- **TC-61** `--review` usage.
+  - `--review --log <missing>` → exit 2; `--review task-routing` → 2; `--review --in x` → 2; `task-routing --review` → 2.
+  - A cwd with docs/ and no log → exit 0, lines 0, logs [], every set `insufficient-data`, and no file created.
+- **Edit TC-36:** also load both FX3 files, assert 10/12 items, run the guard on every summary, and run each file keyless through `decide.js <set> --in <file>`. Exit 0 with all results fallback/no-key proves every `ref` is valid (E3.3).
+
+**JL3 — Jev section, identical text in soch-progress, soch-close and soch-curate, as `## Jev decision layer (D-019, D-022)`.** In progress and close it goes directly before `## Context gauge`; in curate, at the end of the file.
+
+> Optional: with Jev off, nothing here changes and nothing about Jev is printed (the reminder line belongs to /soch-cycle and /soch-fleet). Run this only when a step of this skill needs Jev, and at most once per run: locate the script by running this exact command, verbatim, from the project root — the global copy is the only copy ever run:
+>
+> *(the ```sh block of soch-cycle step 2, copied byte-for-byte)*
+>
+> Empty output or a script error → Jev is off, silently. Otherwise run `node "<printed path>" --status`; `"enabled": false` → Jev is off, silently. Every Jev call passes its JSON with `--in <file>`, written with the Write tool; a summary never reaches the shell. With `"enabled": true`, a non-null `notice` from any call is printed ONCE at the end of your report (the keyless reminder from `--status` is never printed here), right above the context gauge line when there is one — never more than one notice line per run.
+
+**HB — the handoff-triage block.** Identical in soch-progress and soch-close, at column 0, with the markers on their own lines:
+
+```
+<!-- D-022 handoff-triage:start -->
+Only when this run's Jev `--status` said `"enabled": true` (see `## Jev decision layer (D-019, D-022)`); otherwise nothing here runs. For each eligible row, oldest first and at most 20, read sections 1 and 4 of its handoff file and write one redacted English summary: what the file asks the receiving project to do, or what the sending project has already changed and whether the receiving project reads or relies on it, or what future change or ongoing risk it warns about; whether anything is asked, and by when; and whether the receiving project has already acted. Never state the row's declared type. Summary rules: one line, at most 600 plain-ASCII characters, in English (for a Spanish project it doubles as the translation); never names of projects, clients, companies or people, file names, paths, URLs, identifiers, credentials, data values, code or quoted text. A row whose file you cannot read gets no item. Write `{"tasks":[{"id":"H-012","summary":"...","ref":{"kind":"request"}}]}` with the Write tool to a temp file in your scratchpad — `ref.kind` is the row's Type (`request`, `diff` or `notice`), logged next to Jev's reading and never sent — and run `node "<printed path>" handoff-triage --in "<that file>"` once for all items. Use a result only when its `firm` is non-null: `firm.needs_action` true means Jev reads the handoff as needing action from its destination; a `firm.kind` that differs from the row's Type means Jev reads it as another type; a null value means Jev was unsure. Jev only flags and orders: it never hides a row, never advances a handoff's state and never writes the ledger (D-020).
+<!-- D-022 handoff-triage:end -->
+```
+
+**PG — soch-progress:**
+- (a) In `## Portfolio (D-020)`, append to the end of the `- Open handoffs:` bullet: ` With the Jev decision layer on, \`## Jev handoff triage (D-022)\` flags and orders these rows.`
+- (b) A new section directly after the Portfolio section, before `## Report (keep it to one screen)`:
+
+  > `## Jev handoff triage (D-022)`
+  >
+  > Optional, portfolio only: with Jev off, the portfolio block is unchanged. Eligible: the ledger rows whose State is `emitted` or `received`, any destination.
+  >
+  > *(HB)*
+  >
+  > In the portfolio block, a row whose `firm.needs_action` is true is listed first within its destination, with ` · needs action (jev)` appended; a differing `firm.kind` appends ` · reads as <kind> (jev)`. Every other row is listed exactly as today.
+- (c) In the Report template, the `- Open → …` line becomes: `- Open → {destination}: H-{nnn} {type} "{topic}" {state} — needs {evidence} from {who}{ · needs action (jev)}{ · reads as <kind> (jev)}`.
+- (d) JL3, directly before `## Context gauge`.
+
+**CO — soch-close:**
+- (a) Check 7: append to its end: ` With the Jev decision layer on, also run \`## Jev handoff triage (D-022)\` below for the incoming rows.`
+- (b) A new section directly before `## Verdict`:
+
+  > `## Jev handoff triage (D-022)`
+  >
+  > Optional, part of check 7: with Jev off, check 7 is unchanged. Eligible: the ledger rows whose destination is this repo's code (from its CLAUDE.md ritual, or the `./` row of `docs/portfolio.md`) and whose State is `emitted` or `received`.
+  >
+  > *(HB)*
+  >
+  > For a row whose `firm.needs_action` is true and whose id does not appear in state.md's Next action, mark check 7 `⚠` and add one Next action line: `H-NNN needs action (jev): <what it asks, one line>`. A differing `firm.kind` → one `⚠` line, reported only. Receiving the handoff still needs its own evidence (D-020).
+- (c) JL3, directly before `## Context gauge`.
+
+**CU — soch-curate:**
+- (a) In step 2 of `## The run`, a new sub-bullet directly after the `**Veto check**` sub-bullet:
+
+  > - **Jev rubric consult (D-022)** — optional; with Jev off, this step is unchanged. After you have scored every candidate in the queue and run the veto check yourself, and only when `## Jev decision layer (D-019, D-022)` finds the layer on: write one redacted English summary per candidate, from the issue body and your knowledge of the core, in this shape: `Proposal: <what it changes>. Smallest version: <what it adds: kinds of parts and rough size>. Applies to <which projects>. Evidence: <how many cases, measured or not, the problem before and what changed after>. Workflow parts that do similar things: <what they do, or none>. Already done by the host tool or the assistant: <what, or nothing>. Core rules relaxed: <which, or none>.` Describe facts; never copy the issue's own scoring, and never your scores or verdict. Summary rules: one line, at most 600 plain-ASCII characters, in English; never names of projects, clients, companies or people, file names, paths, URLs, identifiers, credentials, data values, code or quoted text. Write `{"tasks":[{"id":"I8","summary":"...","ref":{"simplicity":2,"universality":1,"value":2,"already_provided":false,"duplicates":false,"weakens_contract":false}}]}` with the Write tool to a temp file in your scratchpad — `ref` is your own scoring (0-2 per criterion, each veto true or false), logged next to Jev's and never sent — and run `node "<printed path>" curate-score --in "<that file>"` once for the queue. Use a result only when its `firm` is non-null; a null value means Jev was unsure. Jev can only add caution: where Jev's score, rounded to the nearest level, is lower than yours, re-read that criterion's evidence and say in one line which score stands and why; a veto in `flags` that you did not raise must be addressed in the verdict. Jev never accepts or rejects a candidate: the maintainer decides every ACCEPT (D-008). Jev's numbers go into your report to the maintainer (the close-out table and any ACCEPT checkpoint) and are never posted to the issue.
+- (b) Step 4: replace `summary table (candidate | score | verdict)` with `summary table (candidate | score | verdict, plus a Jev column — rounded scores and flags, ? where unsure — when the Jev rubric consult ran)`.
+- (c) JL3, at the end of the file (after `## Rules`).
+
+**CG3 — calibration gate.** The orchestrating context runs it between wave 1 and wave 2, reading 16c-T1's two shadow_reports. T1 runs, from the repo root:
+
+```
+node scripts/decide.js handoff-triage --shadow --repeat 2 --in decisions/calibration/handoff-triage.fixtures.json
+node scripts/decide.js curate-score --shadow --repeat 2 --in decisions/calibration/curate-score.fixtures.json
+```
+
+A set **goes live** iff all of its conditions hold. Statistics are over non-anchor items; anchors are checked separately.
+- **handoff-triage:**
+  1. false_flags ≤ 1.
+  2. A-request would-be `{kind: request, needs_action: true}` and A-notice `{kind: notice, needs_action: false}`, both live_status `decided`.
+  3. agreement k/m ≥ 0.80.
+  4. max_jitter_noul ≤ 0.10, max_jitter_confidence ≤ 0.10, choice_flips = 0.
+- **curate-score:**
+  1. false_flags ≤ 1.
+  2. A-strong's would-be Scores round to 2/2/2 with flags [], and A-veto's flags include `duplicates`, both `decided`.
+  3. agreement ≥ 0.80.
+  4. max_jitter_noul ≤ 0.10, max_jitter_confidence ≤ 0.10, max_jitter_score ≤ 0.25.
+
+Missed flags and undecided questions do not gate, because a missed flag is exactly today's behavior; they are reported. **If any condition fails, checkpoint the maintainer (`decision`)** with the report and three options:
+1. Live anyway.
+2. Ship that set with `policy.mode: "shadow"`. Its consumers then always see `firm: null` and behave as v0.16.1; calibration continues, and its RV block becomes its go-live criteria.
+3. Adjust: he names threshold values, or accepts a reworded question. The orchestrating context then re-runs that set's calibration once and re-checks before wave 2.
+
+T3 applies his choice and records it in D-022.
+
+Watch item, from the dry run: curate-score's max Noul jitter was 0.08, on a loose value (0.33 → 0.25). Condition 4 has about 0.02 of headroom there.
+
+**X8c — verify.js check 8 extension:**
+- **Constants:**
+  - `DECIDE_CONSUMERS` = the four D-021 consumers + `skills/soch-progress/SKILL.md`, `skills/soch-close/SKILL.md`, `skills/soch-curate/SKILL.md`.
+  - `TRIAGE_CONSUMERS` = the four D-021 consumers; the triage-block and D-021-citation checks loop over these, unchanged otherwise.
+  - `HANDOFF_CONSUMERS` = progress, close.
+  - `HANDOFF_START = '<!-- D-022 handoff-triage:start -->'`, `HANDOFF_END = '<!-- D-022 handoff-triage:end -->'`.
+  - `FENCE_HANDOFF = "never advances a handoff's state and never writes the ledger"`.
+  - `FENCE_CURATE = 'Jev never accepts or rejects a candidate: the maintainer decides every ACCEPT (D-008)'`.
+  - `KEYLESS_QUIET = 'nothing about Jev is printed (the reminder line belongs to /soch-cycle and /soch-fleet)'`.
+  - `D022_SETS` = Q3's decision, state_key, evaluate `each`, question ids and types in order, clear_when and ref; each Score has exactly 3 criteria.
+  - `REVIEW_CRITERIA` = the six RV blocks, verbatim.
+- **8e, generic:**
+  - `policy.evaluate` is absent or ∈ {band, nouls, choice, each}.
+  - `each` sets: every question type ∈ score/choice/noul. With Nouls present, `noul_threshold` is a number and `clear_when` keys equal the Noul ids, with boolean values. `order`, `raise_only` and `outcomes` are absent. `ref`, if present, is a non-empty array of distinct question ids.
+- **8e, pre-registration:** every top-level set has `review` deep-equal to `REVIEW_CRITERIA[stem]`. Finding: `decisions/<f>: review criteria differ from the pre-registered D-022 values (a change needs a new decision entry)`.
+- **8e, D-022:**
+  - handoff-triage and curate-score exist and match `D022_SETS`.
+  - The top level of decisions/ holds exactly the six sets.
+  - The D-021 checks (checkpoint-triage shadow, guardrail, outcomes) are unchanged: AC-5.
+- **8f:**
+  - LOCATE, heredoc, the `.claude/soch-decide` path, the D-019 citation and the scope fence loop over all seven consumers. The triage block and the D-021 citation loop over TRIAGE_CONSUMERS.
+  - Needles:
+    - progress and close: `Jev decision layer (D-019, D-022)`, `Jev handoff triage (D-022)` and KEYLESS_QUIET;
+    - curate: `Jev decision layer (D-019, D-022)`, `Jev rubric consult (D-022)`, `curate-score --in`, FENCE_CURATE, KEYLESS_QUIET and `never posted`.
+  - All three cite D-022.
+  - progress and close each contain exactly one HANDOFF_START and one HANDOFF_END, in order. Their blocks are identical (per-line trimEnd; the first difference is reported against progress).
+  - progress's block contains `handoff-triage --in`, FENCE_HANDOFF, `logged next to Jev's reading and never sent` and `Never state the row's declared type`.
+  - curate contains no HANDOFF_START.
+  - The D-020 ritual block (RITUAL_START..RITUAL_END in soch-kickoff) contains no `Jev` (D-022 scope OUT).
+- **8h:** a log line that has `origin` has it ∈ {consult, calibration}.
+- **8i:** unchanged; the suite's own count check becomes 61.
+- **Header comment and PASS line:** `PASS — agents, skills, bilingual docs, manifests, D-018 routing, variant body sync, D-020 portfolio wiring, and the D-019/D-021/D-022 decision layer all conform.`
+- **Negative tests**, one at a time with restore-from-copy:
+  - (o) checkpoint-triage `review.min` 30 → 20 → the 8e pre-registration finding.
+  - (p) delete FENCE_CURATE from soch-curate → 8f.
+  - (q) change one word inside soch-close's handoff-triage block → block sync names close.
+  - (r) make decide.js put `ref` into the request state → 8i via TC-50.
+  - (s) make decide.js classify lines without `origin` as consult regardless of `mode` → 8i via TC-58.
+  - (t) add the word `Jev` inside soch-kickoff's D-020 ritual block → the ritual finding (plus check 7's sync).
+  - (u) delete the `duplicates` question from curate-score.json → 8e D-022 shape (plus pre-registration consistency).
+  - (v) add the word `decide.js` to skills/soch-harvest/SKILL.md → the scope fence.
+
+**PK3 — planted keyless run through the installed copy** (T3; show every command and its output; the input file is written with printf, not a heredoc):
+
 ```
 T=$(mktemp -d); CLAUDE_CONFIG_DIR="$T/cfg" node bin/install.js --no-archify        # → Done: 29 item(s) installed
-D="$T/cfg/soch-decide/scripts/decide.js"; mkdir -p "$T/proj/docs"; cd "$T/proj"
-env -u TYPESAFE_API_KEY node "$D" --status                                          # → enabled false + REMINDER
-env -u TYPESAFE_API_KEY node "$D" task-routing <<'EOF'
-{"tasks":[{"id":"T1","summary":"Fix a typo in one sentence of a help text."},{"id":"T2","summary":"Add a report section to one command definition."}]}
-EOF
-echo "exit=$?"; test ! -e docs/decision-log.jsonl && echo "no log file"             # → both fallback/no-key, one notice, exit=0, no log file
+D="$T/cfg/soch-decide/scripts/decide.js"; ls "$T/cfg/soch-decide/decisions"       # → the six sets + calibration/
+mkdir -p "$T/proj/docs"; cd "$T/proj"
+env -u TYPESAFE_API_KEY node "$D" --status                                           # → enabled false, sets lists all six
+printf '%s' '{"tasks":[{"id":"H-001","summary":"The sending project asks the receiving project to add one field to a shared export.","ref":{"kind":"request"}}]}' > in.json
+env -u TYPESAFE_API_KEY node "$D" handoff-triage --in in.json; echo "exit=$?"       # → fallback/no-key, firm null, exit=0
+env -u TYPESAFE_API_KEY node "$D" --review; echo "exit=$?"                           # → lines 0, every set insufficient-data, exit=0
+test ! -e docs/decision-log.jsonl && echo "no log file"
 ```
 
-**X8 — verify.js check 8 (D-019 decision layer)** (constants: `DECIDE='scripts/decide.js'`, `DECIDE_TEST='scripts/decide.test.js'`, `REMINDER` = N's REMINDER, `DECIDE_CONSUMERS=['skills/soch-cycle/SKILL.md','skills/soch-fleet/SKILL.md']`, `TASK_ROUTING={steps:'score',ambiguity:'score',blast_radius:'score',retry_cost:'score',security:'noul',debug:'noul'}`; comment `// D-019 — decision layer`):
-- 8a pin: `/const MODEL = '([^']+)';/` matches exactly once, and its value matches `/^jev-\d+\.\d+\.\d+$/`. decide.js contains neither `jev-latest` nor `jev-preview`. docs/decisions.md contains the MODEL value.
-- 8b zero-dep: every `require('x')` in DECIDE and DECIDE_TEST is in `require('module').builtinModules` (after stripping `node:`). package.json has no non-empty `dependencies`, `devDependencies` or `optionalDependencies`.
-- 8c key: `process.env.TYPESAFE_API_KEY` occurs exactly once in DECIDE.
-- 8d reminder: DECIDE contains REMINDER verbatim.
-- 8e sets: every `decisions/*.json` at the top level parses; `set` === the stem; `decision` matches `/^D-\d{3}$/`; `policy.mode` ∈ {live, shadow}; 0 < `min_confidence` < 1; `confidence_margin` ≥ 0.03; each question type ∈ {score, noul, choice} with non-empty instructions; a score has 2-10 criteria; a choice has ≥2 criteria keys. task-routing: question ids and types equal TASK_ROUTING exactly; the four Scores have exactly 3 levels; `cutoffs` deep-equals [3, 7.5]; `range_floor`, `band_margin` and `noul_threshold` are numbers.
-- 8f consumers: cycle contains `Jev first pass (D-019)`, `decide.js" --status` and `right above the context gauge line`; fleet contains `Jev first pass (D-019)`. Both cite `D-019`. No other file under agents/ or skills/ contains `decide.js` (scope fence; 16b extends DECIDE_CONSUMERS).
-- 8g distribution: bin/install.js contains `soch-decide`; package.json `files` includes `scripts/decide.js` and `decisions`.
-- 8h log: if docs/decision-log.jsonl exists, every non-empty line parses and has `ts`, `set`, `mode`, `model_requested` and `status`. Lines with `http_status` 200 have non-null `model`, `request_id` and `usage`.
-- 8i behavior: `spawnSync(process.execPath, [DECIDE_TEST], {cwd: ROOT, encoding: 'utf8', timeout: 120000})` must exit 0. Otherwise the finding is `scripts/decide.test.js: <last non-empty output line>`.
-- PASS line: `PASS — agents, skills, bilingual docs, manifests, D-018 routing, variant body sync, D-020 portfolio wiring, and the D-019 decision layer all conform.`
-- Negative tests, one at a time with restore-from-copy:
-  - (a) MODEL → `'jev-latest'` → 8a names decide.js.
-  - (b) delete `debug` from task-routing.json → 8e.
-  - (c) change one word of REMINDER in decide.js → 8d + 8i.
-  - (d) add `require('undici')` to decide.js → 8b.
-  - (e) **planted keyless regression**: neutralize decide.js's no-key early return so it would attempt the request → 8i fails via TC-1 (hit count / status).
-  - (f) add the word `decide.js` to skills/soch-debug/SKILL.md → 8f scope fence.
+**D22 — appended as the last bullet of D-022** (fill every `<…>`):
+`- **Go-live (gate CG3, <date>) and first review:** handoff-triage policy.mode \`<live|shadow>\`, curate-score \`<live|shadow>\`, checkpoint-triage \`shadow\` (unchanged, D-022); thresholds unchanged from D-021 (min_confidence 0.60, confidence_margin 0.10, noul_threshold 0.70: Noul firm yes ≥ 0.80, firm no ≤ 0.20; Score and Choice firm at confidence ≥ 0.70). Calibration run <date> on jev-1.13.0 (×2): handoff-triage agreement <k/m>, false flags <f>, undecided <u>, decided share <s>, max Noul jitter <j>, max confidence jitter <c>, choice flips <x>, anchors A-request <firm> / A-notice <firm>; curate-score agreement <k/m>, false flags <f>, undecided <u>, decided share <s>, max Noul jitter <j>, max confidence jitter <c>, max score jitter <sj>, anchors A-strong <firm> / A-veto flags <flags>. <CG3 outcome: passed | the maintainer chose (i)/(ii)/(iii) for <set>>. **Pre-registered review criteria** (the \`review\` key of each set file, pinned by verify.js check 8e; changing one needs a new decision entry): checkpoint-triage goes live only when, over ≥ 30 real pairs, would-be auto ≥ 15, auto redirects = 0, auto miss rate ≤ 0.10, auto hit share ≥ 0.20 and fallback share ≤ 0.20, and then the flip is its own one-line decision entry; a live set's thresholds are re-reviewed when, over its minimum sample, any condition fails: task-routing (≥ 20 answered) decided share ≥ 0.40, fallback ≤ 0.20; clarity-gate (≥ 10) raise share ≤ 0.25, decided share ≥ 0.50, fallback ≤ 0.20; verify-escalation (≥ 8) raise share ≤ 0.34, decided share ≥ 0.50, fallback ≤ 0.20; handoff-triage (≥ 10) agreement with the ledger's declared type ≥ 0.80, decided share ≥ 0.50, fallback ≤ 0.20; curate-score (≥ 6) score agreement ≥ 0.60, veto agreement ≥ 0.90, fallback ≤ 0.20. Real lines only: \`origin: consult\` (lines logged before 0.16.2 are classified by \`mode\`), the pinned model only. **First review** (\`decide.js --review\`, <date>): <lines> lines, <real> real (excluded: <calibration> calibration, <other_model> other model, <unknown_set> unknown set, <malformed> malformed); task-routing <count>/20 answered → <outcome>; clarity-gate <count>/10 → <outcome>; verify-escalation <count>/8 → <outcome>; checkpoint-triage <pairs>/30 pairs → <outcome>; handoff-triage <count>/10 → <outcome>; curate-score <count>/6 → <outcome>. No threshold changed: no set has enough data. Question wording shaped by the planning probe (jaggedness #1, #7): curate-score's already_provided and duplicates reworded to mirror the summary's fixed tail labels after literal and double-negative readings; request ids in docs/decision-log.jsonl.`
 
-**SG — shadow gate** (orchestrating context, between wave 1 and wave 2, reading 16a-T1's shadow_report; statistics over the 12 past tasks, anchors checked separately). **Proceed** with `policy.mode: "live"` iff all of these hold:
-1. band agreement ≥ 9/12;
-2. downgrades (Jev band below the agent band) ≤ 1;
-3. `max_jitter_confidence` ≤ 0.03;
-4. A-low lands lite and A-high lands deep.
-
-T3 then sets `band_margin = max(0.20, max_jitter_total rounded up to 0.05)`. **Otherwise checkpoint the maintainer (`decision`)** with the report and three options: (i) live anyway; (ii) ship with `policy.mode: "shadow"` (every verdict logs as `shadow`, the session always decides, calibration continues); (iii) adjust thresholds (he names the values). T3 applies his choice to the policy and records it in D-019. The agents' scores are the incumbent, not ground truth; the gate protects against silently changing who verifies what.
-
-**D — D-019 entry** (heading `## D-019 — Jev decision layer: typed, logged first-pass judgments for task routing; pinned, optional, never a hook (<date>)`):
-- **Decision:** soch gains an optional decision layer on TypeSafe's Jev System One model, which returns typed Score/Noul/Choice answers with probabilities and confidence. `scripts/decide.js` is zero-dependency Node ≥ 18 and pins `MODEL = 'jev-1.13.0'`, never an alias. It evaluates question sets from `decisions/<set>.json` (questions + `policy`).
-  - **First set, `task-routing`:** the four D-011 rubric signals as 3-level Scores plus `security` and `debug` Nouls. One request per task, over a redacted English summary.
-  - **Policy:** a signal is firm at confidence ≥ min_confidence + 0.03 (the measured ±0.03 noise); a loose signal contributes the range of its levels with probability ≥ 0.10. The verdict is `decided` only when that range, widened by band_margin, stays inside one D-018 band. Otherwise it is `low-confidence`, and the opus session scores exactly as before. Nouls raise one-line advisory suggestions only (soch-security-auditor, /soch-debug), never automatic (D-018 posture).
-  - **Consumers:** soch-cycle step 2 and soch-fleet consult it once per run, from the orchestrating context, before the scores are written to state.md. A `decided` verdict is the score; the session may raise its band with a reason, never lower it. Any other verdict leaves today's scoring untouched.
-  - **No key:** today's behavior, plus ONE bilingual reminder line per consulting command, printed right above the context gauge line. Nothing is logged and no request is sent.
-  - **Failures with a key:** network error, 400 "Unknown model" (retired pin — with a notice), any other 4xx, 5xx and malformed responses → today's behavior + a log line. 401 → the same + a key-rejected notice. 429/529 → up to 2 retries honoring retry-after, then fallback. Returned model ≠ MODEL → warning + the low-confidence path.
-  - **Log:** every request is logged to the project's `docs/decision-log.jsonl` (committed, APPEND-only): returned model, request_id (header `x-typesafe-request-id`), usage, the summary as sent, the answers, the verdict and the policy snapshot.
-  - **Egress:** only a redacted English summary leaves the machine — ≤ 600 ASCII chars, no names, paths, file names, URLs, identifiers, credentials, data values or quotes. For Spanish projects it doubles as the translation. decide.js refuses summaries that trip its guard. Setting `TYPESAFE_API_KEY` is the opt-in.
-  - **Distribution:** the installer ships the layer to `<config>/soch-decide/`.
-  - **Upgrade:** `decide.js <set> --shadow --model <new> --replay docs/decision-log.jsonl` compares a candidate against the pin on logged states; MODEL and the thresholds then change together in ONE new decision entry.
-  - **Go-live** (filled by 16a-T3): policy.mode `<live|shadow>`, min_confidence `<v>`, band_margin `<v>`, noul_threshold `<v>`. Shadow run `<date>`: band agreement `<k>/12`, downgrades `<d>`, mean |Δtotal| `<m>`, decided share `<s>`, jitter `<j>`, anchors A-low `<t>` / A-high `<t>`; request ids in docs/decision-log.jsonl. `<SG outcome: passed | the maintainer chose (i)/(ii)/(iii)>`.
-- **Reason:** D-018 left the difficulty score as a single judgment by the session, with cut-offs that anticipate continuous scores. Jev adds a second, independent opinion that is typed, calibrated, cheap (~800 input tokens per task at $0.042/Mtok) and fast, and that can say "I'm not sure". Because every verdict is logged, the thresholds can be calibrated rather than asserted.
-  - **Why pin:** aliases move on deploy. /v1/models lists only aliases, yet versioned ids are accepted, and unknown ids return 400 with no silent fallback (live-tested 2026-09-30).
-  - **Why a script:** skills invoke it at decision time, so it is not a hook and nothing runs on session events (D-013).
-  - **Why optional:** a key is an account with a third party; without one, soch must behave exactly as before (the maintainer, 2026-09-30).
-  - **Jaggedness applied** (jev-1.13 page, reviewed 2026-09-17): arithmetic in code (#2); one task per request with a small state (#5); literal, concrete levels (#1 — ambiguity level 0 reworded after a live probe split a typo fix at confidence 0.26); "yes" means yes in both Nouls (#7); no threshold carried between Noul and Score (#8); English only (the models page: English is best).
-- **Alternatives:**
-  - a hook (rejected — D-013);
-  - `jev-latest` (rejected — answers shift under tuned thresholds);
-  - the TypeSafe SDK (rejected — a dependency for one POST);
-  - a single Choice "which tier" question (rejected — the four-signal composite keeps the D-011 rubric and allows per-signal calibration);
-  - gating on every signal's confidence (rejected after the probe — band robustness is what routing needs);
-  - sending plan text (rejected — client data, and #5);
-  - letting the session lower a confident verdict (rejected — Jev's measured bias is already downward, and a lower band picks a weaker verifier);
-  - logging keyless runs (rejected — a keyless project must see nothing but the reminder);
-  - all five question sets in one release (split — clarity-gate and verify-escalation in 16b, handoff-triage and curate-score in 16c).
-- **Extends:** D-018 (it becomes the score's first source; bands and cut-offs are unchanged); D-013 (a script, not a hook; verify.js runs the behavioral suite in CI); D-007 (single writer — only the orchestrating context calls decide.js); D-005 (the log is APPEND-only); D-003 (the reminder is one bilingual line).
-
-**CL — CHANGELOG `## [0.16.0] — <date>`:** lead line: "The decision-layer release (D-019), part 1 of 3: Jev (TypeSafe System One) gives task routing a typed, logged first opinion — optional, pinned, never a hook."
-- **Added:** `scripts/decide.js` (MODEL pinned `jev-1.13.0`; `--status`; batch verdicts; shadow/replay for upgrades; fallbacks; redaction guard; append-only `docs/decision-log.jsonl`); `decisions/task-routing.json` + `decisions/calibration/` fixtures; `scripts/decide.test.js` (mock-server suite, run by verify.js).
+**CHG — CHANGELOG `## [0.16.2] — <date>`.** Lead line: "The decision-layer release, part 3 of 3 (D-022): Jev flags which open cross-project handoffs need action, gives /soch-curate a second rubric opinion, and a review tool checks every question set against criteria registered before the data."
+- **Added:**
+  - `decisions/handoff-triage.json`: kind Choice + needs_action Noul; <live|shadow> per gate CG3.
+  - `decisions/curate-score.json`: the D-008 rubric as three Scores, the three vetoes as Nouls; <live|shadow> per CG3.
+  - Calibration fixtures for both.
+  - decide.js: `each` evaluation (every question judged on its own: a `firm` map, `flags`, `total`); `ref` (the ledger's or the session's own answer, logged next to Jev's, never sent); `origin` on every log line (`consult` | `calibration`); `--review`, a read-only report over the log against each set's pre-registered `review` criteria, calibration runs excluded.
+  - A `review` block in all six sets.
+  - decide.test.js: 61 cases.
 - **Changed:**
-  - soch-cycle and soch-fleet: "Jev first pass (D-019)" — decided verdicts become the score (raise-only override), anything else leaves today's scoring, one notice line per command;
-  - bin/install.js: ships `soch-decide/`, which uninstall removes;
-  - scripts/verify.js: check 8;
-  - package.json: `files`;
+  - soch-progress: Jev handoff triage in the portfolio snapshot; rows needing action are listed first, marked (jev).
+  - soch-close: check 7 triages incoming handoffs; a Jev needs-action flag that is not yet in Next action lands there.
+  - soch-curate: a Jev rubric consult after the session's own scoring; a lower Jev score or a Jev veto must be addressed; never posted to the issue; the maintainer decides every ACCEPT.
+  - scripts/verify.js: check 8 extended (seven consumers, the D-022 sets, the identical handoff-triage block, the fence phrases, the pinned pre-registered criteria, no Jev in the child ritual, `origin` values).
   - README.
-- **Decision:** D-019.
-- **Without a key / Sin clave:** `Every command works as before; the only difference is one reminder line at the end of /soch-cycle and /soch-fleet. / Todo funciona como antes; la única diferencia es una línea de recordatorio al final de /soch-cycle y /soch-fleet.`
-- **Not included:** clarity-gate, verify-escalation (16b, v0.16.1); handoff-triage, curate-score (16c, v0.16.2).
+- **Decision:** D-022 (CG3 numbers, pre-registered criteria, first review).
+- **Without a key / Sin clave:** `/soch-progress, /soch-close and /soch-curate work exactly as in v0.16.1: nothing about Jev is printed and nothing is logged; the only reminder line stays at the end of /soch-cycle and /soch-fleet. / /soch-progress, /soch-close y /soch-curate funcionan exactamente como en v0.16.1: no muestran nada de Jev ni registran nada; la única línea de recordatorio sigue al final de /soch-cycle y /soch-fleet.`
+- **Not included:**
+  - checkpoint-triage go-live: it stays shadow until a `--review` run meets its criteria, and then takes its own decision entry.
+  - Jev text in the child CLAUDE.md ritual.
+  - Threshold changes: no set has enough real data yet.
 
-**RM — README (both sections, same meaning):**
-- **What you get:** one new bullet after the routing bullet. **Jev decision layer (D-019, optional):** with `TYPESAFE_API_KEY` set, `/soch-cycle` and `/soch-fleet` ask TypeSafe's Jev model (pinned `jev-1.13.0`) for a typed first-pass difficulty score per task, from a redacted English summary. Confident verdicts route the task; uncertain ones leave scoring to the session. Every request is logged to `docs/decision-log.jsonl` for threshold calibration. Without a key everything works as before, plus one reminder line.
-- **Español:** **Capa de decisión Jev (D-019, opcional)**, with the same content.
-- **Install:** after the archify paragraph add "The installer also places the decision layer (`soch-decide/`: decide.js + question sets) next to the skills; it stays inert without `TYPESAFE_API_KEY`."
-- **Instalación:** "El instalador también deja la capa de decisión (`soch-decide/`: decide.js + conjuntos de preguntas) junto a las skills; sin `TYPESAFE_API_KEY` queda inerte."
+**RM3 — README:**
+- EN, a new bullet directly after the "Jev judgment checks (D-021, optional)" bullet: **Jev handoff triage, rubric consult and review (D-022, optional):** in a portfolio, `/soch-progress` and `/soch-close` ask Jev which open cross-project handoffs need action (listed first, marked `(jev)`) and whether one reads as a different type than declared. Jev never hides a row, advances a handoff or writes the ledger. `/soch-curate` shows Jev's rubric scores next to its own after scoring. A lower Jev score or a Jev veto flag must be addressed, and the maintainer still decides every ACCEPT. `decide.js --review` checks the logged real verdicts of every question set against criteria registered before the data, with calibration runs excluded. A set goes live, or has its thresholds re-reviewed, only through a new decision entry.
+- EN, "Scope" bullet: replace `(task routing, clarity, verification escalation and — in shadow mode — checkpoint triage now; handoff triage in 16c)` with `(task routing, clarity, verification escalation, cross-project handoff triage, a curate rubric consult and — in shadow mode — checkpoint triage)`.
+- ES, a new bullet after "Chequeos de juicio de Jev (D-021, opcional)": **Triaje de handoffs, consulta de rúbrica y revisión de Jev (D-022, opcional):** en un portafolio, `/soch-progress` y `/soch-close` le preguntan a Jev qué handoffs entre proyectos abiertos requieren acción (van primero, marcados `(jev)`) y si alguno se lee como un tipo distinto del declarado. Jev nunca oculta una fila, nunca avanza un handoff ni escribe el libro. `/soch-curate` muestra los puntajes de rúbrica de Jev junto a los propios después de puntuar. Un puntaje menor de Jev o una bandera de veto de Jev deben atenderse, y el mantenedor sigue decidiendo cada ACCEPT. `decide.js --review` compara los veredictos reales registrados de cada conjunto de preguntas con criterios registrados antes de los datos, sin contar las corridas de calibración. Un conjunto pasa a vivo, o revisa sus umbrales, solo mediante una nueva entrada de decisión.
+- ES, "Alcance" bullet: replace `(enrutamiento de tareas, claridad, escalamiento de verificación y — en modo sombra — triaje de checkpoints ahora; triaje de handoffs en 16c)` with `(enrutamiento de tareas, claridad, escalamiento de verificación, triaje de handoffs entre proyectos, una consulta de rúbrica en curate y — en modo sombra — triaje de checkpoints)`.
 
-**RS — roadmap/state update for the split** (scribe, at the Document stage of 16a; also valid to apply right after this plan is accepted):
-- roadmap M2 row EN: replace `v0.16.0 TypeSafe decision layer` with `v0.16.0 TypeSafe decision layer, split in three: 16a Jev core + task routing (v0.16.0), 16b clarity-gate + verify-escalation (v0.16.1), 16c handoff-triage + curate-score + first threshold review (v0.16.2)`.
-- roadmap M2 row ES: `v0.16.0 capa de decisión TypeSafe, dividida en tres: 16a núcleo Jev + ruteo de tareas (v0.16.0), 16b compuerta de claridad + escalamiento de verificación (v0.16.1), 16c triaje de handoffs + puntaje de curate + primera revisión de umbrales (v0.16.2)`.
-- state.md Current focus (OVERWRITE): `v0.16.0 planned as 16a/16b/16c (docs/planning.md); 16a ready for /soch-cycle — wave 1 16a-T1 → 6 (2/1/2/1) soch-executor ∥ 16a-T2 → 2 (1/0/1/0) soch-executor-lite; gate SG; wave 2 16a-T3 → 5 (2/1/1/1) soch-executor; verifier soch-code-verifier (sonnet/high); soch-security-auditor on decide.js recommended (opt-in). OQ-1..OQ-8 open, non-blocking, recommended readings planned (OQ-2 amends the lock: keyless runs log nothing).`
-- state.md Next action item C (OVERWRITE): `C. Run /soch-cycle for 16a (docs/planning.md). Needs TYPESAFE_API_KEY in the executor's env for 16a-T1's shadow run; SG may checkpoint the maintainer before wave 2. Then 16b, 16c (one-line goals in planning.md). Operational (the maintainer): ask TypeSafe for their deprecation policy / end-of-life for jev-1.13.0.`
+**RS3 — scribe at the Document stage (after verifier PASS):**
+- Roadmap M2 EN: `16c handoff-triage + curate-score + first threshold review (v0.16.2)` → `16c handoff-triage + curate-score + review tool with pre-registered criteria (v0.16.2, shipped — first review: <outcome summary>; checkpoint-triage stays shadow)`.
+- Roadmap M2 ES: `16c triaje de handoffs + puntaje de curate + primera revisión de umbrales (v0.16.2)` → `16c triaje de handoffs + puntaje de curate + herramienta de revisión con criterios pre-registrados (v0.16.2, publicada — primera revisión: <resumen>; el triaje de checkpoints sigue en sombra)`.
+- state.md: a Done line with the CG3 outcome and the first review, then Next action → the release steps plus "re-run `--review` (pooling client-a's log with `--log`) once checkpoint-triage reaches 30 real pairs".
 
 ### Tasks, scores, waves
 
 | Task | Scope | Score (s/a/b/r) | D-018 executor | Files | Wave |
 |---|---|---|---|---|---|
-| 16a-T1 | engine, set Q, fixtures, 23-case mock suite, live shadow run | 6 (2/1/2/1) | soch-executor (opus/medium) | 5 | 1 |
-| 16a-T2 | paragraphs J + J-fleet (additive) | 2 (1/0/1/0) | soch-executor-lite (sonnet/medium) | 2 | 1 |
-| — | SG shadow gate (orchestrating context; may checkpoint the maintainer) | — | — | — | between |
-| 16a-T3 | installer, package/plugin 0.16.0, verify.js check 8 + 6 negative tests, PK, SG → policy, D-019, CHANGELOG, README | 5 (2/1/1/1) | soch-executor (opus/medium) | 8 | 2 |
+| — | S0 baseline (orchestrating context) | — | — | — | before 1 |
+| 16c-T1 | engine E3, sets Q3, RV ×6, fixtures FX3, TC-50..61, live calibration | 5 (2/1/1/1) | soch-executor (opus/medium) | 11 | 1 |
+| 16c-T2 | PG, CO, CU, JL3 ×3, HB ×2 | 2 (1/0/1/0) | soch-executor-lite (sonnet/medium) | 3 | 1 |
+| — | CG3 calibration gate (orchestrating context; may checkpoint the maintainer) | — | — | — | between |
+| 16c-T3 | verify.js X8c + negative tests (o)-(v), PK3, first --review, CG3 → policy + D-022, 0.16.2, CHANGELOG, README | 5 (2/1/1/1) | soch-executor (opus/medium) | 8 | 2 |
 
-Shared-file assignment: `decisions/task-routing.json` is created by T1 (wave 1) and edited by T3 (wave 2, SG outcome only). The waves are serialized, so there is no conflict. The docs/ split: T1 owns `docs/decision-log.jsonl` and T3 owns `docs/decisions.md`; neither touches state.md or roadmap.md. Phase verifier: max score 6 → soch-code-verifier (sonnet/high). It verifies T-1..T-13, re-runs `node scripts/decide.test.js`, PK and at least negative tests (c) and (e), and reads 16a-T1's shadow report against D-019's filled numbers. Orchestrating-context notes: write the wave-1 `task → score` lines into state.md once and tell both executors not to touch it. 16a-T1 needs `TYPESAFE_API_KEY` in its environment. Recommend `soch-security-auditor` on `scripts/decide.js` (key handling, third-party egress, the endpoint override) — this is opt-in per D-018.
+**Shared files.**
+- `decisions/handoff-triage.json` and `curate-score.json` are created by T1 and edited by T3 only if CG3 requires it. The waves are serialized, so there is no conflict.
+- In docs/, T1 owns `decision-log.jsonl` and T3 owns `decisions.md`. Neither touches state.md or roadmap.md.
+
+**Verifier.** The phase's max score is 5 → soch-code-verifier (sonnet/high). It verifies T-1..T-12 and re-runs `node scripts/decide.test.js`, PK3, S0's checks (T-7), `node scripts/decide.js --review` (recomputing D-022's numbers from the log) and at least negative tests (q), (r) and (s). It also checks T1's shadow reports against D-022's filled numbers.
+
+**Orchestrating-context notes.**
+- Run S0 before wave 1.
+- Write the wave-1 `task → score` lines into state.md once, and tell both executors not to touch it.
+- 16c-T1 needs `TYPESAFE_API_KEY` in its environment.
+- The Act stage's own task-routing consult logs to this repo before wave 1 starts.
+- If T1 hits its context limit, use the seam (frontmatter).
 
 ### Locked decisions traced
 
-- **D-019 (this phase):** every task.
-- **TypeSafe lock bullet (state.md, 2026-09-30):**
-  - not a hook, zero-dep, `MODEL='jev-1.13.0'` → T1, X8a/8b;
-  - question sets in `decisions/` → T1 (task-routing), 16b/16c (the other four);
-  - low confidence → session → P + J;
-  - log with model/request_id/usage → L, X8h;
-  - mismatch → warning + low-confidence → F, TC-8;
-  - 400/4xx/no network/no key → fallback → F, TC-9/10/14/1 (401/429 per OQ-3; keyless logging per OQ-2);
-  - ±0.03 → confidence_margin, SG(3);
-  - upgrade → `--shadow --model --replay`, D-019;
-  - redacted English summary → J rules + G;
-  - doubles as translation → J, D-019;
-  - read jaggedness first → done, applied in Q/D-019.
-- **the maintainer 2026-09-30 no-key requirement:** T-3, TC-1, PK, J/J-fleet placement, X8 (e).
-- **Shadow-run idea:** FX + SG.
-- **D-018:** bands/cut-offs unchanged; the score's first source; state.md line format; security-auditor and debug stay opt-in (OQ-6).
-- **D-013:** script, not hook; verify.js extended, CI unchanged.
-- **D-007:** single writer (J-fleet).
-- **D-005:** APPEND-only log.
-- **D-003 / docs/language.md:** the bilingual REMINDER and notices; README EN+ES; this plan bilingual; history untranslated.
-- **D-015 / S-004:** gate and gauge sections untouched (T-8).
-- **D-017:** untouched.
-- **D-020:** untouched in 16a (handoff-triage is 16c).
+- **D-022 (this phase):**
+  - Scope IN:
+    - handoff-triage → Q3 + HB + PG + CO + X8c;
+    - curate-score → Q3 + CU + X8c;
+    - `--review` with pre-registered criteria, run once into the go-live bullet → E3.8, E3.11, RV, T3, D22;
+    - the D-019 contract (no key → no change, pin, log, guard, raise-only) → E3.3-E3.7, TC-50..TC-55, JL3;
+    - verify check 8 → X8c;
+    - 0.16.2, CHANGELOG, README → T3.
+  - Scope OUT:
+    - checkpoint-triage flip → mode stays shadow (8e), and its criteria live in RV and D22;
+    - no Jev in the ritual → X8c ritual check, and neg (t);
+    - handoff-triage never advances a state → the HB fence + 8f;
+    - curate-score never decides or posts → the CU fence + `never posted` + 8f;
+    - no threshold change without data → policies untouched, D22 says why.
+  - Forks:
+    - build the tool, defer the flip → E3.11 + RV + D22;
+    - handoff-triage in commands only → PG + CO; kickoff/migrate untouched.
+  - Inferred:
+    - curate advisory, veto raise-only → CU;
+    - handoff flags and orders, never writes the ledger → HB;
+    - real lines by a decide.js marker → E3.8 + the legacy rule.
+  - AC-1..AC-6 → T-1..T-6.
+- **D-021:**
+  - checkpoint-triage shadow, TB, cycle/fleet/debug/orchestrator texts untouched (T-7, S0);
+  - `floor`/`actual` semantics reused by --review;
+  - CG pattern → CG3.
+- **D-019:**
+  - pin, zero-dep, key-once (8a-8d unchanged);
+  - egress: one guarded summary per request, `ref` never sent (T-8);
+  - fallbacks and notices unchanged;
+  - global-copy-only locate in every consumer (JL3, X8c);
+  - upgrade path (`--shadow --model --replay`) extended to `each` sets (E3.10);
+  - jaggedness #1/#2/#4/#5/#7 → Q3 wording (literal, mirrored tail labels, no double negatives), E3.4 in code, one item per request.
+- **D-020:**
+  - ledger states evidence-gated, the scribe the only writer (HB fence);
+  - the portfolio branch stays read-only (PG);
+  - check 7's gap remedy reused (CO);
+  - the ritual block untouched.
+- **D-008:**
+  - rubric = Simplicity / Universality / Value 0-2 + three vetoes (Q3);
+  - reject-by-default kept (Jev can only lower the case for a candidate);
+  - the maintainer decides every ACCEPT (FENCE_CURATE).
+- **D-018:** bands untouched; the tier table picks T1/T3 = soch-executor, T2 = lite, verifier sonnet/high.
+- **D-013:** a script, not a hook; --review is run on demand, and CI is unchanged.
+- **D-007:** only the orchestrating session calls decide.js (progress, close and curate run in the main context; no subagent calls it).
+- **D-005:** the log stays APPEND-only (--review never writes); D-022 gains one appended bullet.
+- **D-003 / docs/language.md:** README EN+ES; this plan is bilingual; notices unchanged.
+- **D-015 / S-004:** the gate and gauge sections are untouched (T-11).
+- **Learnings 2026-09-30:**
+  - live wording probe before fixtures are frozen (done: 168 requests, two vetoes reworded);
+  - calibration gate (CG3);
+  - test cut-offs and review thresholds from the set files (TC3);
+  - Edit over scripts (T2);
+  - `process.exitCode` (T1);
+  - no provider free text (--review prints numbers only);
+  - restore-from-copy (T3);
+  - executors never commit.
 
 ### Out of scope (with reason)
 
-- **clarity-gate, verify-escalation, handoff-triage, curate-score question sets:** 16b/16c. Each needs its own consumer wiring, and they would not fit in 16a's three tasks.
-- **soch-orchestrator rule 7 consulting Jev:** the agent is not on the cycle/fleet path, which runs in the main context. It lands in 16b with the failure ladder, so the agent's routing and escalation change together.
-- **Plugin-install path for decide.js:** the same pre-existing limitation as gauge.js (skills reference `$HOME/.claude/...`). It degrades silently.
-- **A per-project egress switch:** OQ-8.
-- **Threshold tuning beyond SG:** 16c's first calibration review, with real log data, as a decision entry.
-- **S-004 as a verify.js check:** still a filed suggestion. T-8 guards the sections by grep instead.
-- **docs/state.md, docs/roadmap.md, learnings:** scribe at the Document stage (RS). **verify.yml, marketplace.json:** no change needed.
+- **Flipping checkpoint-triage to live:** D-022 scope OUT. Its criteria are pre-registered here; the flip is its own decision entry once --review says `met`.
+- **Logging the session's own task-routing score** (it would make task-routing agreement computable): it changes 16a/16b consumer text, and D-022 does not ask for it (OQ-4).
+- **A consumer that runs `--review` automatically:** D-022 says it runs once in this phase. Later runs are a deliberate human or session act, and a periodic trigger would be the hook D-013 rejects.
+- **Jev in the child CLAUDE.md ritual, or at session open:** D-022 scope OUT.
+- **Triage of `processed` or `closed` handoffs:** not incoming work (OQ-6).
+- **Any change to live thresholds:** D-022 scope OUT; no set has data.
+- **docs/state.md, docs/roadmap.md:** scribe at the Document stage (RS3).
+- **bin/install.js, verify.yml, marketplace.json:** no change needed; decisions/ is copied recursively.
 
 ### Riskiest assumption
 
-That Jev's bands agree well enough with the agents' bands to go live. The planning probe already shows a downward bias (14a-T3: Jev 3.12 vs agent 5; 14c-T2: 1.29 vs 2). A "decided" verdict that lands one band low routes the task to a weaker executor AND a weaker verifier, which is the failure D-018 was built to prevent. Three things bound it: the band-robust policy (loose signals widen the interval, so borderline tasks defer), the raise-only override, and gate SG (≤1 downgrade on 12 tasks, or the maintainer decides, including the shadow-only option).
+The riskiest assumption is that the session writes the facts that curate-score's vetoes judge, and writes them faithfully. `duplicates` and `already_provided` read only the summary's own tail lines ("Workflow parts that do similar things", "Already done by the host tool or the assistant"). The probe showed they judge those facts well: 0.83-0.98 on true cases, no false firm yes. But the facts come from the same session whose scoring they are meant to check, so a session that misses an overlap will also omit it from the tail. Raise-only bounds the damage to "no extra caution", which is today's behavior. `ref` logs the session's own veto answer next to Jev's, so --review's `noul_agreement` makes the echo rate measurable. A second risk is 16c-T1's size, which the pre-planned seam covers.
 
 ---
 
 ## Español
 
-**Objetivo:** v0.16.0, la capa de decisión TypeSafe (D-019), dividida en 16a/16b/16c; aquí se planifica completo 16a. 16a agrega a soch una capa de decisión opcional, fijada a `jev-1.13.0` y sin dependencias (`scripts/decide.js` + `decisions/task-routing.json`). Con ella, `/soch-cycle` y `/soch-fleet` obtienen un primer puntaje de dificultad tipado y registrado por tarea, a partir de un resumen en inglés redactado. Los veredictos robustos a la banda rutean la tarea; todo lo demás deja el puntaje de hoy intacto. Cada solicitud queda en `docs/decision-log.jsonl` para calibrar umbrales. Sin `TYPESAFE_API_KEY`, todo comando soch funciona exactamente como hoy más UNA línea de recordatorio bilingüe por comando que consulta. El instalador distribuye la capa, verify.js la protege (incluida una suite con servidor simulado que prueba el camino sin clave), y la versión pasa a 0.16.0.
+**Objetivo:** v0.16.2, la última parte de la capa de decisión D-019, con el alcance bloqueado en D-022. Jev gana dos conjuntos de preguntas sobre un evaluador nuevo por pregunta (`each`):
+- **handoff-triage:** el tipo de un handoff entre proyectos abierto (Choice) y si requiere acción (Noul). Solo lo consultan la rama de portafolio de soch-progress y el chequeo 7 de soch-close. Marca y ordena filas; nunca avanza un estado ni escribe el libro.
+- **curate-score:** la rúbrica D-008 como tres Scores y los tres vetos como Nouls. Es una pasada de máquina consultiva en soch-curate, después del puntaje propio de la sesión. Solo puede sumar cautela, y the maintainer decide cada ACCEPT.
 
-**División:**
-- **16a** (0.16.0): núcleo Jev + ruteo de tareas.
-- **16b** (0.16.1): compuerta de claridad + escalamiento de verificación. También agrega la frase de Jev a la regla 7 del orquestador.
-- **16c** (0.16.2): triaje de handoffs + puntaje de curate + primera revisión de umbrales. Debe decidir dónde sale el recordatorio en el ritual, que corre al abrir sesión y no dentro de un comando.
+decide.js escribe un marcador `origin` en cada línea del registro y gana `--review`: un reporte de solo lectura sobre `docs/decision-log.jsonl` que cuenta solo las líneas reales y aplica los criterios de salida a vivo y de re-revisión pre-registrados en cada archivo de conjunto. Corre una vez en esta fase y su salida va al bullet de salida a vivo de D-022. El triaje de checkpoints sigue en sombra. Sin `TYPESAFE_API_KEY`, soch-progress, soch-close y soch-curate se comportan exactamente como en v0.16.1.
 
-**Corrida en sombra:** sí va en 16a. Compara a Jev con los puntajes de los agentes en las 12 tareas de v0.14.0/v0.15.0 (#8–#10 son 15-T1..T3), más dos anclas. Es la única evidencia para los umbrales de salida a producción, usa el mismo camino `--shadow` que exige el procedimiento de actualización, y la sonda de planificación ya muestra un sesgo hacia abajo.
+**Sin división (con costura prevista):** D-022 fija una sola versión (0.16.2). T1 es la tarea más pesada de la serie, alrededor de 1.3 veces 16b-T1. Si se queda sin contexto, se parte en T1a (evaluador, conjuntos, fixtures, calibración) y T1b (`--review` y criterios), sin re-planear. El roadmap no se toca.
+
+**Sonda en vivo (planificación):** 168 solicitudes, todas HTTP 200 en `jev-1.13.0`, sin escribir nada en el repo.
+- **handoff-triage:** acertó con la primera redacción (10/10, jitter ≤ 0.02). Un handoff vago deja `needs_action` indeciso, sin bandera falsa.
+- **curate-score:** los Scores coinciden con los veredictos reales de the maintainer (#9 2/1/1; #10 2/1/2). Los vetos `already_provided` y `duplicates` se reescribieron tres veces (lecturas literales y una doble negación). La versión final refleja las etiquetas fijas del final del resumen: 0.83-0.98 en los casos verdaderos y ningún sí firme falso.
+- **Ensayo de los fixtures finales:** handoff 15/15 y curate 52/52, 0 banderas falsas, anclas correctas. Jitter máximo de Noul 0.08 en curate: es el punto a vigilar en CG3.
 
 **Tareas:**
+- **S0:** línea base del árbol 16b, para probar que 16b no cambia.
 - **Ola 1, en paralelo:**
-  - 16a-T1 (6, soch-executor): motor, conjunto de preguntas, fixtures, suite de 23 casos y la corrida en sombra en vivo.
-  - 16a-T2 (2, soch-executor-lite): párrafos J y J-fleet, solo adiciones.
-- **Compuerta SG:** si el acuerdo de banda es menor a 9/12, hay más de una bajada, el jitter supera 0.03 o las anclas fallan → checkpoint con el mantenedor: en vivo / solo sombra / ajustar umbrales.
-- **Ola 2:** 16a-T3 (5, soch-executor): instalador, versión 0.16.0, chequeo 8 de verify.js con seis pruebas negativas (incluida la regresión sin clave plantada), la corrida plantada sin clave en la copia instalada, D-019, CHANGELOG y README EN+ES.
-- **Verificación:** soch-code-verifier (sonnet/high). Se recomienda soch-security-auditor sobre decide.js (opcional, D-018).
+  - 16c-T1 (5, soch-executor): motor E3, conjuntos, bloques `review` en los seis conjuntos, fixtures, 12 casos nuevos (61 en total) y la corrida de calibración en vivo (44 solicitudes).
+  - 16c-T2 (2, soch-executor-lite): textos de soch-progress, soch-close y soch-curate, con el bloque de triaje de handoffs idéntico en progress y close.
+- **Compuerta CG3:**
+  - Por conjunto: ≤ 1 bandera falsa, anclas correctas y decididas, acuerdo ≥ 0.80 y jitter ≤ 0.10 (Scores ≤ 0.25).
+  - Si falla → checkpoint con el mantenedor: en vivo igual / ese conjunto en sombra / ajustar y re-medir.
+- **Ola 2:** 16c-T3 (5, soch-executor):
+  - extensión del chequeo 8 con ocho pruebas negativas;
+  - corrida sin clave en la copia instalada y primera corrida de `--review`;
+  - resultado de CG3 y criterios en D-022;
+  - versión 0.16.2, CHANGELOG y README EN/ES.
+- **Verificación:** soch-code-verifier (sonnet/high). soch-security-auditor es opcional.
 
-**Recordatorio sin clave:** una sola línea bilingüe, una vez por comando que llegó a consultar a Jev, en el resumen de cierre justo encima de la línea del medidor de contexto. Nunca por tarea ni a mitad de la corrida, y sin crear archivos (OQ-2).
+**Criterios pre-registrados (propuestos; the maintainer puede ajustarlos antes de T3, luego quedan fijados por verify.js):**
+- **checkpoint-triage pasa a vivo** solo cuando se cumple todo esto sobre ≥ 30 pares reales:
+  - auto ≥ 15;
+  - 0 redirecciones en auto;
+  - fallas de auto ≤ 10 %;
+  - aciertos de auto ≥ 20 % de los pares;
+  - fallback ≤ 20 %.
 
-**Preguntas abiertas (no bloqueantes; se planifica con la lectura recomendada):**
-- OQ-1: distribución vía `<config>/soch-decide/`.
-- OQ-2: sin clave no se registra nada. Enmienda el lock; confirmar.
-- OQ-3: 401 con aviso; 429/529 con reintentos.
-- OQ-4: la sesión solo puede subir la banda.
-- OQ-5: política de robustez de banda.
-- OQ-6: los Nouls solo sugieren.
-- OQ-7: una versión por subfase.
-- OQ-8: sin interruptor por proyecto.
+  Entonces el cambio es su propia entrada de decisión.
+- **Los conjuntos en vivo se re-revisan** si falla alguna condición sobre su muestra mínima:
+  - task-routing (≥ 20): decididos ≥ 0.40, fallback ≤ 0.20;
+  - clarity-gate (≥ 10): subidas ≤ 0.25, decididos ≥ 0.50, fallback ≤ 0.20;
+  - verify-escalation (≥ 8): subidas ≤ 0.34, decididos ≥ 0.50, fallback ≤ 0.20;
+  - handoff-triage (≥ 10): acuerdo con el tipo del libro ≥ 0.80, decididos ≥ 0.50, fallback ≤ 0.20;
+  - curate-score (≥ 6): acuerdo de puntajes ≥ 0.60, acuerdo de vetos ≥ 0.90, fallback ≤ 0.20.
+- **Con el registro de hoy:** los seis conjuntos dan "datos insuficientes" (checkpoint-triage 0/30).
 
-**Supuesto más riesgoso:** que las bandas de Jev coincidan con las de los agentes. La sonda muestra que Jev puntúa más bajo, y una banda más baja elige un verificador más débil. Lo acotan la política de robustez, la sobrescritura solo hacia arriba y la compuerta SG.
+**Sin clave (AC-1, lectura literal):** progress, close y curate no muestran ninguna línea de Jev ni registran nada. La única línea de recordatorio sigue siendo la de /soch-cycle y /soch-fleet. Con clave, un aviso AUTH/RETIRED/MISMATCH sale una sola vez al final del reporte.
+
+**Preguntas abiertas (ninguna bloqueante; se planifica con la lectura recomendada):**
+- OQ-1: marcador `origin`; las líneas antiguas se clasifican por `mode` (reproduce 3 reales / 82 de calibración).
+- OQ-2: la sesión puntúa primero y Jev después; el par queda en `ref`.
+- OQ-3: los números de Jev nunca se publican en el issue.
+- OQ-4: task-routing no tiene acuerdo calculable.
+- OQ-5: los valores de los criterios son propuesta del planificador.
+- OQ-6: filas elegibles y tope de 20.
+- OQ-7: close suma la línea al Next action.
+- OQ-8: los dos conjuntos salen en vivo si pasan CG3.
+- OQ-9: sin recordatorio en los tres comandos.
+
+**Supuesto más riesgoso:** que los hechos que juzgan los vetos de curate-score (las partes similares del flujo y lo que ya hace la herramienta) los escribe la misma sesión que se quiere controlar. El solo-subir acota el daño: en el peor caso no hay cautela extra, que es el comportamiento de hoy. El `noul_agreement` de `--review` hace medible ese eco.

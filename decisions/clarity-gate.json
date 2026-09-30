@@ -1,0 +1,19 @@
+{
+  "set": "clarity-gate",
+  "decision": "D-021",
+  "state_key": "phase",
+  "policy": { "mode": "live", "evaluate": "nouls", "min_confidence": 0.60, "confidence_margin": 0.10, "noul_threshold": 0.70,
+              "order": ["ready", "clarify"], "raise_only": true,
+              "clear_when": { "results_missing": false, "scope_open": false, "done_unclear": false, "choice_open": false } },
+  "review": { "basis": "answered", "min": 10, "conditions": [["raise_share", "<=", 0.25], ["decided_share", ">=", 0.50], ["fallback_share", "<=", 0.20]] },
+  "questions": {
+    "results_missing": { "type": "noul", "instructions": "Does `phase` leave out what a user will be able to see or do once the work is finished?",
+      "criteria": { "true": "Yes, it never says what a user will be able to see or do afterwards", "false": "No, it says what a user will be able to see or do afterwards" } },
+    "scope_open": { "type": "noul", "instructions": "Does `phase` leave open which of two or more materially different things should be built?",
+      "criteria": { "true": "Yes, it leaves open which of two or more different things to build", "false": "No, it makes clear which single thing to build" } },
+    "done_unclear": { "type": "noul", "instructions": "Does `phase` leave out a concrete check that shows when the work is done?",
+      "criteria": { "true": "Yes, it gives no concrete check for when the work is done", "false": "No, it gives a concrete check for when the work is done" } },
+    "choice_open": { "type": "noul", "instructions": "Does `phase` depend on a major design choice, such as a data model, a user flow or a connection to another system, that `phase` says is still undecided?",
+      "criteria": { "true": "Yes, a major choice it depends on is still undecided", "false": "No, the major choices it depends on are decided, or it depends on none" } }
+  }
+}

@@ -4,10 +4,28 @@
  * TypeSafe's Jev System One model, over question sets in ../decisions/<set>.json.
  *
  *   node decide.js --status
+ *   node decide.js --review [--log <file>]...
  *   node decide.js <set> [--in <file>] [--shadow [--model <id>] [--repeat <n>] [--replay <log.jsonl>]]
  *
  * Input (stdin or --in): {"tasks":[{"id":"T1","summary":"..."}]}. Output: exactly ONE JSON
  * line on stdout. Exit 0 on every runtime path; exit 2 only on usage errors (stderr).
+ * Per-set evaluation (D-021): policy.evaluate band (default; task-routing) | nouls | choice | each.
+ * nouls/choice items may carry `floor` (required by raise_only sets, ∈ policy.order) and `actual`
+ * (∈ policy.outcomes); both are logged, never sent. Raise-only: `action` is never below `floor`.
+ * `each` (D-022) judges every question on its own: a `firm` map (null where Jev was unsure), the
+ * Nouls off their `clear_when` side as `flags`, and the Score `total`; no composite verdict.
+ * Items of sets with `policy.ref` carry `ref`: the non-Jev answer to those questions (the ledger's
+ * declared type, the session's own rubric), logged next to Jev's and never sent.
+ * Every log line carries `origin`: `calibration` (--shadow, or an input item with `expected`) or
+ * `consult` (a real consult, including one under policy.mode shadow).
+ * --review is read-only: it never sends, never needs the key and never writes. It classifies the
+ * log's lines (by `origin`; legacy lines without it by `mode`, and a legacy live line is real only
+ * for task-routing, the one set that predates `origin`), keeps real lines of the pinned model, and
+ * applies each set's pre-registered top-level `review` criteria. It prints numbers only. `excluded`
+ * counts calibration, other_model, unknown_set, malformed and duplicate lines; `duplicate` = a
+ * well-formed real line whose (set, request_id) was already counted (a repeated line counts once).
+ * --replay rebuilds each item's `baseline` from validated result fields only (numbers and strings
+ * the set enumerates); a replayed result that fails validation gives baseline null.
  *
  * Optional by design: without TYPESAFE_API_KEY nothing is sent, nothing is logged, no file
  * is created — every result falls back (no-key) and the notice is the bilingual REMINDER.
@@ -35,8 +53,8 @@ const SET_DIR = path.join(__dirname, '..', 'decisions');
 const LOG_REL = path.join('docs', 'decision-log.jsonl');
 
 const REMINDER = 'Jev decision layer off: TYPESAFE_API_KEY is not set, so the session scored tasks as before (D-019). / Capa de decisión Jev apagada: TYPESAFE_API_KEY no está definida, así que la sesión puntuó las tareas como siempre (D-019).';
-const AUTH = 'Jev decision layer: TYPESAFE_API_KEY was rejected (HTTP 401), so the session scored tasks as before (D-019). / Capa de decisión Jev: TYPESAFE_API_KEY fue rechazada (HTTP 401), así que la sesión puntuó las tareas como siempre (D-019).';
-const retiredNotice = () => `Jev decision layer: the pinned model ${MODEL} was refused as unknown (retired?), so the session scored tasks as before; upgrade per D-019. / Capa de decisión Jev: el modelo fijado ${MODEL} fue rechazado como desconocido (¿retirado?), así que la sesión puntuó las tareas como siempre; actualizar según D-019.`;
+const AUTH = 'Jev decision layer: TYPESAFE_API_KEY was rejected (HTTP 401), so the session decided as before (D-019). / Capa de decisión Jev: TYPESAFE_API_KEY fue rechazada (HTTP 401), así que la sesión decidió como siempre (D-019).';
+const retiredNotice = () => `Jev decision layer: the pinned model ${MODEL} was refused as unknown (retired?), so the session decided as before; upgrade per D-019. / Capa de decisión Jev: el modelo fijado ${MODEL} fue rechazado como desconocido (¿retirado?), así que la sesión decidió como siempre; actualizar según D-019.`;
 // `returned` is null unless it passed MODEL_RE and the key-overlap check, so an API-controlled string is never echoed unchecked.
 const mismatchNotice = (returned) => `Jev decision layer: answered by ${returned || 'an unrecognized model'}, not the pinned ${MODEL}; its verdicts were not used (D-019). / Capa de decisión Jev: respondió ${returned || 'un modelo no reconocido'}, no el fijado ${MODEL}; sus veredictos no se usaron (D-019).`;
 
@@ -73,6 +91,8 @@ const GUARD = [
 ];
 const KEY = String(process.env.TYPESAFE_API_KEY || '').trim();
 
+const USAGE = 'usage: node decide.js --status | node decide.js --review [--log <file>]... | node decide.js <set> [--in <file>] [--shadow [--model <id>] [--repeat <n>] [--replay <log.jsonl>]]';
+
 class UsageError extends Error {}
 
 // --- helpers ---------------------------------------------------------------
@@ -93,6 +113,13 @@ function sharesKey(s) {
   for (let i = 0; i + KEY_WINDOW <= k.length; i++) if (hay.includes(k.slice(i, i + KEY_WINDOW))) return true;
   return false;
 }
+
+/** Own-property access only. Every lookup whose key or object comes from the API, a log line, a
+ *  fixture, --in or --replay goes through these, so inherited names (toString, constructor,
+ *  valueOf, __proto__...) never resolve through Object.prototype. */
+const own = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
+const ownGet = (o, k) => (own(o, k) ? o[k] : undefined);
+const isMap = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 
 /** An API id-like string: accepted only if it matches `re` and shares nothing key-shaped. */
 const safeId = (v, re) => (typeof v === 'string' && re.test(v) && !sharesKey(v) ? v : null);
@@ -184,21 +211,118 @@ function loadSet(name) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name) || !listSets().includes(name)) throw new UsageError(`unknown set: ${name}`);
   let set;
   try { set = JSON.parse(fs.readFileSync(path.join(SET_DIR, `${name}.json`), 'utf8')); }
-  catch (e) { throw new UsageError(`set ${name} is not valid JSON: ${e.message}`); }
+  // Never echo the parser's message: it quotes the file's text (same as --in).
+  catch { throw new UsageError(`set ${name} is not readable, valid JSON`); }
   if (!set || typeof set.questions !== 'object' || typeof set.policy !== 'object') throw new UsageError(`set ${name} lacks questions/policy`);
+  checkSchema(set, name);
   return set;
 }
 
+/** E1: `state_key` and the per-set evaluator. Absent `policy.evaluate` = band (task-routing, unchanged). */
+const kindOf = (set) => set.policy.evaluate || 'band';
+const stateKey = (set) => set.state_key || 'task';
+
+function checkSchema(set, name) {
+  const p = set.policy;
+  const bad = (why) => { throw new UsageError(`set ${name}: ${why}`); };
+  if (set.state_key !== undefined && !(typeof set.state_key === 'string' && /^[a-z_]{1,32}$/.test(set.state_key))) bad('state_key must match ^[a-z_]{1,32}$');
+  if (p.evaluate !== undefined && !['band', 'nouls', 'choice', 'each'].includes(p.evaluate)) bad('policy.evaluate must be band, nouls, choice or each');
+  const kind = kindOf(set);
+  if (kind === 'each') checkEach(set, bad);
+  else if (kind !== 'band') checkVerdictSet(set, bad);
+  if (set.review !== undefined) checkReview(set, bad);
+}
+
+/** E3.1 — an `each` set: score/choice/noul questions judged one by one; no order, raise_only or outcomes. */
+function checkEach(set, bad) {
+  const p = set.policy;
+  const qs = Object.entries(set.questions);
+  if (!qs.length || !qs.every(([, q]) => q && ['score', 'choice', 'noul'].includes(q.type))) bad('an each set holds score, choice or noul questions');
+  for (const [id, q] of qs) {
+    if (q.type === 'score' && !(Array.isArray(q.criteria) && q.criteria.length >= 2)) bad(`score '${id}' needs >= 2 criteria`);
+    if (q.type === 'choice' && !(q.criteria && typeof q.criteria === 'object' && !Array.isArray(q.criteria) && Object.keys(q.criteria).length >= 2)) bad(`choice '${id}' needs >= 2 criteria keys`);
+  }
+  if (typeof p.min_confidence !== 'number' || typeof p.confidence_margin !== 'number') bad('policy.min_confidence and confidence_margin must be numbers');
+  for (const k of ['order', 'raise_only', 'outcomes']) if (p[k] !== undefined) bad(`policy.${k} is not allowed on an each set`);
+  const noulIds = qs.filter(([, q]) => q.type === 'noul').map(([id]) => id);
+  if (noulIds.length) {
+    if (typeof p.noul_threshold !== 'number') bad('policy.noul_threshold must be a number');
+    const cw = p.clear_when;
+    if (!cw || typeof cw !== 'object' || Array.isArray(cw) || Object.keys(cw).sort().join() !== noulIds.slice().sort().join()
+      || !Object.values(cw).every((v) => typeof v === 'boolean')) bad('policy.clear_when must map every noul id to true|false');
+  } else if (p.clear_when !== undefined) bad('policy.clear_when is allowed only when the set has noul questions');
+  if (p.ref !== undefined && !(Array.isArray(p.ref) && p.ref.length && p.ref.every((q) => typeof q === 'string' && own(set.questions, q))
+    && new Set(p.ref).size === p.ref.length)) bad('policy.ref must be a non-empty array of distinct question ids');
+}
+
+/** E3.11 vocabulary: the metrics --review computes for this set (and that `review` may name). */
+function reviewVocab(set) {
+  const p = set.policy; const kind = kindOf(set);
+  const v = ['lines', 'answered', 'mismatches', 'fallback_share', 'decided_share'];
+  if (kind === 'nouls' || kind === 'choice') {
+    if (p.raise_only === true) v.push('agreement', 'raise_share');
+    if (Array.isArray(p.outcomes)) v.push('pairs', 'would_auto', 'auto_hit_share', 'auto_miss_rate', 'auto_redirects', 'agreement');
+  }
+  if (kind === 'each' && Array.isArray(p.ref)) v.push('agreement', 'score_agreement', 'noul_agreement');
+  return [...new Set(v)];
+}
+
+/** E3.2 — top-level `review` (any kind): {basis, min, conditions: [[metric, op, value], ...]}. */
+function checkReview(set, bad) {
+  const r = set.review;
+  const vocab = reviewVocab(set);
+  if (!r || typeof r !== 'object' || Array.isArray(r)) bad('review must be an object');
+  if (!['lines', 'answered', 'pairs'].includes(r.basis) || !vocab.includes(r.basis)) bad('review.basis must be lines, answered or pairs, and a metric of this set');
+  if (!Number.isInteger(r.min) || r.min < 1) bad('review.min must be an integer >= 1');
+  if (!Array.isArray(r.conditions)) bad('review.conditions must be an array');
+  r.conditions.forEach((c, i) => {
+    if (!Array.isArray(c) || c.length !== 3 || !vocab.includes(c[0]) || !['>=', '<=', '=='].includes(c[1])
+      || typeof c[2] !== 'number' || !Number.isFinite(c[2])) bad(`review.conditions[${i}] must be [<metric of this set>, ">=" | "<=" | "==", <finite number>]`);
+  });
+}
+
+/** The D-021 nouls/choice policy shape. */
+function checkVerdictSet(set, bad) {
+  const p = set.policy;
+  const kind = kindOf(set);
+  const qs = Object.entries(set.questions);
+  if (!Array.isArray(p.order) || p.order.length < 2 || !p.order.every((v) => typeof v === 'string' && v) || new Set(p.order).size !== p.order.length) bad('policy.order must list >= 2 distinct verdict names');
+  if (typeof p.raise_only !== 'boolean') bad('policy.raise_only must be boolean');
+  if (p.outcomes !== undefined && !(Array.isArray(p.outcomes) && p.outcomes.length && p.outcomes.every((v) => typeof v === 'string' && v))) bad('policy.outcomes must be a non-empty array of strings');
+  if (typeof p.min_confidence !== 'number' || typeof p.confidence_margin !== 'number') bad('policy.min_confidence and confidence_margin must be numbers');
+  if (kind === 'nouls') {
+    if (typeof p.noul_threshold !== 'number') bad('policy.noul_threshold must be a number');
+    if (!qs.length || !qs.every(([, q]) => q && q.type === 'noul')) bad('a nouls set holds noul questions only');
+    const cw = p.clear_when;
+    if (!cw || typeof cw !== 'object' || Object.keys(cw).sort().join() !== qs.map(([id]) => id).sort().join()
+      || !Object.values(cw).every((v) => typeof v === 'boolean')) bad('policy.clear_when must map every noul id to true|false');
+  } else {
+    if (qs.length !== 1 || !qs[0][1] || qs[0][1].type !== 'choice') bad('a choice set holds exactly one choice question');
+    const keys = Object.keys(qs[0][1].criteria || {});
+    if (keys.slice().sort().join() !== p.order.slice().sort().join()) bad('the choice criteria keys must equal policy.order');
+  }
+}
+
 function parseArgs(argv) {
-  const o = { status: false, set: null, in: null, shadow: false, model: null, repeat: null, replay: null };
+  const o = { status: false, review: false, logs: [], set: null, in: null, shadow: false, model: null, repeat: null, replay: null };
   if (argv.length === 1 && argv[0] === '--status') { o.status = true; return o; }
   const need = (i, flag) => {
     if (i >= argv.length || argv[i].startsWith('--')) throw new UsageError(`${flag} needs a value`);
     return argv[i];
   };
+  if (argv[0] === '--review') {
+    // E3.11: --review first; the only other flag is --log <file>, which may repeat.
+    o.review = true;
+    for (let i = 1; i < argv.length; i++) {
+      if (argv[i] === '--log') o.logs.push(need(++i, '--log'));
+      else throw new UsageError(`--review takes only --log <file>: ${argv[i]}`);
+    }
+    return o;
+  }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--status') throw new UsageError('--status takes no other arguments');
+    if (a === '--review') throw new UsageError('--review must come first and takes only --log <file>');
     else if (a === '--in') o.in = need(++i, a);
     else if (a === '--shadow') o.shadow = true;
     else if (a === '--model') o.model = need(++i, a);
@@ -219,8 +343,75 @@ function parseArgs(argv) {
   return o;
 }
 
-/** Returns the task items; for --replay, `items.skipped` counts lines dropped for a malformed task id. */
-function readTasks(o, setName) {
+/** E2: `floor` (raise_only sets, required, ∈ order) and `actual` (sets with outcomes, ∈ outcomes).
+ *  Never sent to the API; logged only. Returns an error string or null. */
+function itemFieldsError(t, set) {
+  const p = set.policy; const kind = kindOf(set);
+  const raiseOnly = kind !== 'band' && p.raise_only === true;
+  if (raiseOnly) {
+    if (typeof t.floor !== 'string' || !p.order.includes(t.floor)) return `needs a floor, one of ${p.order.join('|')}`;
+  } else if (t.floor !== undefined) return 'floor is allowed only for raise_only sets';
+  if (t.actual !== undefined) {
+    if (kind === 'band' || !Array.isArray(p.outcomes)) return 'actual is allowed only for sets with policy.outcomes';
+    if (typeof t.actual !== 'string' || !p.outcomes.includes(t.actual)) return `actual must be one of ${p.outcomes.join('|')}`;
+  }
+  return refError(t, set);
+}
+
+/** E3.3: `ref` is required on sets with policy.ref (keys exactly policy.ref) and rejected elsewhere.
+ *  Score → integer 0..levels-1, Choice → a criteria key, Noul → boolean. Never sent; logged only. */
+function refError(t, set) {
+  const ids = kindOf(set) === 'each' && Array.isArray(set.policy.ref) ? set.policy.ref : null;
+  if (!ids) return t.ref !== undefined ? 'ref is allowed only for sets with policy.ref' : null;
+  const r = t.ref;
+  if (!r || typeof r !== 'object' || Array.isArray(r) || Object.keys(r).sort().join() !== ids.slice().sort().join()) {
+    return `needs a ref object with exactly the keys ${ids.join('|')}`;
+  }
+  for (const q of ids) {
+    const Q = set.questions[q]; const v = r[q];
+    if (Q.type === 'score') {
+      const top = Q.criteria.length - 1;
+      if (!Number.isInteger(v) || v < 0 || v > top) return `ref.${q} must be an integer 0..${top}`;
+    } else if (Q.type === 'choice') {
+      if (typeof v !== 'string' || !Object.keys(Q.criteria).includes(v)) return `ref.${q} must be one of ${Object.keys(Q.criteria).join('|')}`;
+    } else if (typeof v !== 'boolean') return `ref.${q} must be true or false`;
+  }
+  return null;
+}
+
+/** The logged copy of a valid ref, in policy.ref order. */
+const refCopy = (r, set) => Object.fromEntries(set.policy.ref.map((q) => [q, r[q]]));
+
+/** The baseline of a replayed line, rebuilt from its `result` fields that resultOk validated, and
+ *  only those: numbers, and strings the set itself enumerates (band names, policy.order, criteria
+ *  keys, question ids). Any other key or text in the replay file is dropped; a result that fails
+ *  validation gives null. band → {total, low, high, band, flags[, signals]}; nouls/choice → {verdict};
+ *  each → {firm}. */
+function replayBaseline(L, set) {
+  const r = ownGet(L, 'result');
+  if (!resultOk(r, set)) return null;
+  const kind = kindOf(set); const qs = set.questions; const qids = Object.keys(qs);
+  const setIds = (f) => (Array.isArray(f) ? f.map((q) => qids.find((x) => x === q)) : null); // the set's own strings
+  if (kind === 'each') return { firm: Object.fromEntries(qids.map((q) => [q, r.firm[q]])) };
+  if (kind !== 'band') return { verdict: none(r.verdict) ? null : set.policy.order.find((x) => x === r.verdict) };
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const b = { total: r.total, low: num(r.low), high: num(r.high), band: bandOf(r.total), flags: setIds(r.flags) };
+  const A = ownGet(L, 'answers');
+  if (isMap(A)) {
+    b.signals = SIGNAL_KEYS.map((k) => {
+      const a = ownGet(A, k); const Q = ownGet(qs, k);
+      const top = Q && Array.isArray(Q.criteria) ? Q.criteria.length - 1 : 2;
+      return isMap(a) && inRange(a.score, 0, top) ? a.score : null;
+    });
+  }
+  return b;
+}
+
+/** Returns the task items; for --replay, `items.skipped` counts lines dropped for a malformed task id
+ *  (and, for raise_only sets, lines without a valid floor — E9). */
+function readTasks(o, set) {
+  const setName = set.set;
+  const kind = kindOf(set);
   if (o.replay !== null) {
     let text;
     try { text = fs.readFileSync(o.replay, 'utf8'); } catch (e) { throw new UsageError(`cannot read ${o.replay}: ${e.message}`); }
@@ -233,11 +424,26 @@ function readTasks(o, setName) {
       if (!L || L.mode !== 'live' || L.set !== setName) return;
       if (typeof L.summary !== 'string' || L.summary.startsWith('[withheld')) return;
       if (typeof L.task !== 'string' || !ID_RE.test(L.task)) { items.skipped++; return; }
-      const baseline = L.result && typeof L.result === 'object' ? { ...L.result } : null;
-      if (baseline && L.answers) {
-        baseline.signals = ['steps', 'ambiguity', 'blast_radius', 'retry_cost'].map((k) => (L.answers[k] ? L.answers[k].score : null));
+      if (kind === 'each') {
+        // E3.10: baseline = the logged would-be firm map; the item carries the logged ref.
+        const it = { id: L.task, summary: L.summary };
+        if (L.ref !== undefined && L.ref !== null) it.ref = L.ref;
+        if (itemFieldsError(it, set)) { items.skipped++; return; }
+        if (it.ref !== undefined) it.ref = refCopy(it.ref, set);
+        it.baseline = replayBaseline(L, set);
+        items.push(it);
+        return;
       }
-      items.push({ id: L.task, summary: L.summary, baseline });
+      if (kind !== 'band') {
+        const it = { id: L.task, summary: L.summary };
+        if (L.floor !== undefined && L.floor !== null) it.floor = L.floor;
+        if (L.actual !== undefined && L.actual !== null) it.actual = L.actual;
+        if (itemFieldsError(it, set)) { items.skipped++; return; }
+        it.baseline = replayBaseline(L, set);
+        items.push(it);
+        return;
+      }
+      items.push({ id: L.task, summary: L.summary, baseline: replayBaseline(L, set) });
     });
     return items;
   }
@@ -250,8 +456,14 @@ function readTasks(o, setName) {
   if (!data || !Array.isArray(data.tasks)) throw new UsageError('input needs {"tasks":[...]}');
   return data.tasks.map((t, i) => {
     if (!t || typeof t.id !== 'string' || !ID_RE.test(t.id) || typeof t.summary !== 'string') throw new UsageError(`tasks[${i}] needs an id matching [A-Za-z0-9_.-]{1,64} and a string summary`);
+    const why = itemFieldsError(t, set);
+    if (why) throw new UsageError(`tasks[${i}] ${why}`);
     const item = { id: t.id, summary: t.summary };
+    if (t.floor !== undefined) item.floor = t.floor;
+    if (t.actual !== undefined) item.actual = t.actual;
+    if (t.ref !== undefined) item.ref = refCopy(t.ref, set);
     if (t.expected && typeof t.expected === 'object') item.expected = t.expected;
+    if (t.expected !== undefined) item.fixture = true; // E3.8: a fixture item logs origin calibration
     return item;
   });
 }
@@ -279,10 +491,10 @@ const inRange = (x, lo, hi) => typeof x === 'number' && Number.isFinite(x) && x 
 
 /** Shape AND range check of every answer; anything else is a malformed response (→ fallback). */
 function validAnswers(body, questions) {
-  if (!body || typeof body !== 'object' || !body.answers || typeof body.answers !== 'object') return false;
+  if (!isMap(body) || !isMap(own(body, 'answers') ? body.answers : null)) return false;
   for (const [qid, q] of Object.entries(questions)) {
-    const a = body.answers[qid];
-    if (!a || typeof a !== 'object') return false;
+    const a = ownGet(body.answers, qid); // own only: an inherited name never stands in for an answer
+    if (!isMap(a)) return false;
     if (q.type === 'score') {
       const top = (Array.isArray(q.criteria) ? q.criteria.length : 3) - 1;
       if (!inRange(a.score, 0, top) || !inRange(a.confidence, 0, 1)) return false;
@@ -298,9 +510,42 @@ function validAnswers(body, questions) {
     } else if (q.type === 'choice') {
       const allowed = q.criteria && typeof q.criteria === 'object' ? Object.keys(q.criteria) : [];
       if (typeof a.choice !== 'string' || !allowed.includes(a.choice) || !inRange(a.confidence, 0, 1)) return false;
+      // E4: probabilities is an object whose keys ⊆ the criteria keys, each value in [0, 1].
+      const p = a.probabilities;
+      if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
+      for (const k of Object.keys(p)) if (!allowed.includes(k) || !inRange(p[k], 0, 1)) return false;
     }
   }
   return true;
+}
+
+/** The validated answers, keyed by the set's own question ids only (call after validAnswers).
+ *  Extra answer keys in the response (inherited names, __proto__, anything else) are ignored. */
+const pickAnswers = (body, set) => Object.fromEntries(Object.keys(set.questions).map((q) => [q, ownGet(body.answers, q)]));
+
+/** The labels of `labels` present as own keys of `p`, in `labels` order, with their values. The
+ *  logged key is always the set's own string (never the API's), and a label sharing a key window
+ *  is dropped (D-019 KEY_WINDOW). */
+const labelled = (p, labels) => Object.fromEntries(labels.filter((l) => own(p, l) && !sharesKey(l)).map((l) => [l, p[l]]));
+
+/** B1: the logged answers, rebuilt ONLY from the set's own question ids and only from fields
+ *  validAnswers checked, in their validated types. No other API text reaches the log. */
+function logAnswers(picked, set, kind) {
+  const out = {};
+  for (const [qid, q] of Object.entries(set.questions)) {
+    const a = picked[qid];
+    if (q.type === 'noul') out[qid] = { noul: a.noul };
+    else if (q.type === 'choice') {
+      const allowed = Object.keys(q.criteria);
+      const choice = allowed.find((x) => x === a.choice && !sharesKey(x));
+      out[qid] = kind === 'band' ? { choice: choice === undefined ? null : choice, confidence: a.confidence }
+        : { choice: choice === undefined ? null : choice, confidence: a.confidence, probabilities: labelled(a.probabilities, allowed) };
+    } else if (q.type === 'score') {
+      const top = (Array.isArray(q.criteria) ? q.criteria.length : 3) - 1;
+      out[qid] = { score: a.score, confidence: a.confidence, probabilities: labelled(a.probabilities, Array.from({ length: top + 1 }, (_, i) => String(i))) };
+    } else out[qid] = null; // an unknown question type: nothing validated, nothing logged
+  }
+  return out;
 }
 
 /** Applies P. Returns {total, low, high, band, signals, confidence, flags, robust}. */
@@ -323,6 +568,84 @@ function evaluate(body, set) {
   const lo = low - p.band_margin; const hi = high + p.band_margin;
   const robust = !(p.cutoffs || []).some((c) => c >= lo - EPS && c <= hi + EPS);
   return { total, low, high, band: bandOf(total), signals, confidence, flags, robust };
+}
+
+/** E3: firm yes iff noul >= cut, firm no iff noul <= 1 - cut, loose otherwise (cut = threshold + margin).
+ *  Verdict order[1] on any caution-side Noul, order[0] when every Noul is on the clear side, else null. */
+function evaluateNouls(body, set) {
+  const p = set.policy;
+  const cut = p.noul_threshold + p.confidence_margin;
+  const flags = []; let allClear = true;
+  for (const qid of Object.keys(set.questions)) {
+    const v = body.answers[qid].noul;
+    const firm = v + EPS >= cut ? true : v <= 1 - cut + EPS ? false : null;
+    if (firm === null) { allClear = false; continue; }
+    if (firm === p.clear_when[qid]) continue;
+    allClear = false; flags.push(qid);
+  }
+  const verdict = flags.length ? p.order[1] : allClear ? p.order[0] : null;
+  return { verdict, flags, choice: null, confidence: null };
+}
+
+/** E4: the answer's choice is the verdict iff its confidence >= min_confidence + margin. */
+function evaluateChoice(body, set) {
+  const p = set.policy;
+  const a = body.answers[Object.keys(set.questions)[0]];
+  const verdict = a.confidence + EPS >= p.min_confidence + p.confidence_margin ? a.choice : null;
+  return { verdict, flags: null, choice: a.choice, confidence: a.confidence };
+}
+
+/** E3.4: every question on its own. Score firm (r2) / Choice firm iff confidence >= min_confidence +
+ *  margin; Noul true iff >= noul_threshold + margin, false iff <= 1 - that, else null. `flags` = firm
+ *  Nouls opposite `clear_when` (question order); `total` = r2 sum of the Scores when every one is firm. */
+function evaluateEach(body, set) {
+  const p = set.policy;
+  const firmAt = p.min_confidence + p.confidence_margin;
+  const cut = p.noul_threshold + p.confidence_margin;
+  const firm = {}; const flags = [];
+  let hasScore = false; let scoresFirm = true; let total = 0;
+  for (const [qid, q] of Object.entries(set.questions)) {
+    const a = body.answers[qid];
+    if (q.type === 'score') {
+      hasScore = true;
+      firm[qid] = a.confidence + EPS >= firmAt ? r2(a.score) : null;
+      if (firm[qid] === null) scoresFirm = false; else total += firm[qid];
+    } else if (q.type === 'choice') {
+      firm[qid] = a.confidence + EPS >= firmAt ? a.choice : null;
+    } else {
+      firm[qid] = a.noul + EPS >= cut ? true : a.noul <= 1 - cut + EPS ? false : null;
+      if (firm[qid] !== null && firm[qid] !== p.clear_when[qid]) flags.push(qid);
+    }
+  }
+  const allFirm = Object.values(firm).every((v) => v !== null);
+  return { firm, flags, total: hasScore && scoresFirm ? r2(total) : null, allFirm };
+}
+
+/** The Nouls of a firm map that sit opposite `clear_when` (for reports built from a would-be map). */
+const flagsOfFirm = (firm, set) => Object.keys(set.questions)
+  .filter((q) => set.questions[q].type === 'noul' && firm[q] !== null && firm[q] !== undefined && firm[q] !== set.policy.clear_when[q]);
+
+/** E3.6 fallback / no-key shape for each sets. */
+const eachBase = (item) => ({ id: item.id, status: 'fallback', reason: null, request_id: null, model: null, firm: null, flags: null, total: null });
+
+/** E6 action: raise_only → the more cautious of floor and a decided verdict, else floor;
+ *  otherwise the decided verdict, else null. `decidedVerdict` is null unless status is decided. */
+function actionOf(set, decidedVerdict, floor) {
+  const p = set.policy;
+  if (p.raise_only === true) {
+    if (decidedVerdict === null) return floor;
+    return p.order.indexOf(decidedVerdict) > p.order.indexOf(floor) ? decidedVerdict : floor;
+  }
+  return decidedVerdict;
+}
+
+/** E6 fallback / no-key shape for nouls and choice sets. */
+function verdictBase(item, set) {
+  const floor = item.floor !== undefined ? item.floor : null;
+  return {
+    id: item.id, status: 'fallback', reason: null, request_id: null, model: null,
+    verdict: null, action: actionOf(set, null, floor), floor, flags: null, choice: null, confidence: null,
+  };
 }
 
 // --- HTTP ----------------------------------------------------------------------
@@ -356,23 +679,30 @@ async function post(url, payload) {
   } finally { clearTimeout(timer); }
 }
 
-/** One task → {result, log}. Never throws. */
+/** One task → {result, log}. Throws only on a set/code fault in evaluation, carrying the logged line (W1). */
 async function runTask(item, ctx) {
   const { set, opts, ep } = ctx;
   const modelRequested = opts.shadow && opts.model ? opts.model : MODEL;
-  const base = {
+  const kind = kindOf(set);
+  const base = kind === 'band' ? {
     id: item.id, status: 'fallback', reason: null, request_id: null, model: null,
     total: null, low: null, high: null, band: null, executor: null, verifier: null,
     signals: null, confidence: null, flags: null,
-  };
+  } : kind === 'each' ? eachBase(item) : verdictBase(item, set);
   if (item.expected) base.expected = item.expected;
   if (item.baseline !== undefined) base.baseline = item.baseline;
   const log = {
-    ts: new Date().toISOString(), set: set.set, mode: opts.shadow ? 'shadow' : 'live', task: item.id,
+    ts: new Date().toISOString(), set: set.set, mode: opts.shadow ? 'shadow' : 'live',
+    origin: opts.shadow || item.fixture ? 'calibration' : 'consult', task: item.id, // E3.8
     model_requested: modelRequested, model: null, request_id: null, usage: null, http_status: null,
     attempts: 0, status: 'fallback', reason: null, warning: null, summary: item.summary, answers: null,
     result: null, policy: set.policy,
   };
+  if (kind === 'each') log.ref = item.ref !== undefined ? item.ref : null; // E3.7: logged, never sent
+  else if (kind !== 'band') { // E7: logged, never sent
+    log.floor = item.floor !== undefined ? item.floor : null;
+    log.actual = item.actual !== undefined ? item.actual : null;
+  }
   const done = (patch, logPatch = {}) => {
     const result = { ...base, ...patch };
     Object.assign(log, { status: result.status, reason: result.reason }, logPatch);
@@ -384,7 +714,8 @@ async function runTask(item, ctx) {
   if (ep.bad) return done({ reason: 'bad-endpoint' });
   if (ctx.networkDown) return done({ reason: 'network' });
 
-  const payload = { model: modelRequested, state: { task: item.summary }, questions: set.questions };
+  // T-9: the body is exactly {model, state: {<state_key>: summary}, questions}; floor/actual never reach it.
+  const payload = { model: modelRequested, state: { [stateKey(set)]: item.summary }, questions: set.questions };
   let res = null; let text = ''; let truncated = false; let attempts = 0;
   for (;;) {
     attempts++;
@@ -408,22 +739,39 @@ async function runTask(item, ctx) {
   if (res.status >= 500) return failed('server');
   if (res.status !== 200) return failed('bad-response');
 
-  let body = null;
-  if (!truncated) { try { body = JSON.parse(text); } catch { /* handled below */ } }
-  if (!validAnswers(body, set.questions)) {
-    return failed('bad-response', body && typeof body === 'object' ? { model: safeModel(body.model), usage: safeUsage(body.usage) } : {});
+  let body = null; let judging = false;
+  try {
+    if (!truncated) { try { body = JSON.parse(text); } catch { /* handled below */ } }
+    if (!validAnswers(body, set.questions)) return failed('bad-response', bodyMeta(body));
+    const picked = pickAnswers(body, set);
+    const answers = logAnswers(picked, set, kind);
+    judging = true;
+    return judge(body, { set, opts, ctx, kind, base, http, done, requestId, modelRequested, picked, answers });
+  } catch (e) {
+    // W1: the request was sent and answered, so whatever broke in post-processing, it is still
+    // logged (request_id, model, usage) as bad-response (D-019). A throw while handling the API's
+    // data → this item falls back. A throw inside evaluation is a set/code fault (the evaluators
+    // read only validated numbers): logged the same way, then surfaced as the internal-error line.
+    const f = failed('bad-response', bodyMeta(body));
+    if (!judging) return f;
+    const err = e instanceof Error ? e : new Error(String(e));
+    err.decideLog = f.log;
+    throw err;
   }
-  const returned = safeModel(body.model);
-  const ev = evaluate(body, set);
-  const answers = {};
-  for (const [k, a] of Object.entries(body.answers)) {
-    if (!set.questions[k]) continue;
-    const t = set.questions[k].type;
-    // Rebuilt from validated fields only — nothing else the API sent reaches the log.
-    answers[k] = t === 'noul' ? { noul: a.noul }
-      : t === 'choice' ? { choice: a.choice, confidence: a.confidence }
-        : { score: a.score, confidence: a.confidence, probabilities: Object.fromEntries(Object.keys(a.probabilities).map((l) => [l, a.probabilities[l]])) };
-  }
+}
+
+/** The model and usage of a response body, validated; {} when there is no usable body. Never throws. */
+function bodyMeta(b) {
+  try { return isMap(b) ? { model: safeModel(ownGet(b, 'model')), usage: safeUsage(ownGet(b, 'usage')) } : {}; }
+  catch { return {}; }
+}
+
+/** A valid 200 body → {result, log}. Reads the answers only through the set's own question ids. */
+function judge(body, c) {
+  const { set, opts, ctx, kind, base, http, done, requestId, modelRequested, picked, answers } = c;
+  const returned = safeModel(ownGet(body, 'model'));
+  const usage = safeUsage(ownGet(body, 'usage'));
+  const vbody = { answers: picked }; // what the evaluators see: validated answers, own ids only
   const mismatch = returned !== modelRequested;
   let status; let reason; let warning = null;
   if (mismatch) {
@@ -431,6 +779,52 @@ async function runTask(item, ctx) {
       ? `returned model ${returned} is not the requested ${modelRequested}`
       : `returned model id is missing, malformed or unrecognized (not shown); requested ${modelRequested}`);
   }
+  if (kind === 'each') {
+    // E3.4 + E3.5 precedence ("verdict null" = not all firm) + E3.6 result + E3.7 log.
+    const ev = evaluateEach(vbody, set);
+    if (opts.shadow) { status = 'shadow'; reason = 'shadow'; }
+    else if (mismatch) { status = 'low-confidence'; reason = 'model-mismatch'; ctx.notices.add('MISMATCH'); ctx.returned = returned; }
+    else if (set.policy.mode !== 'live') { status = 'shadow'; reason = 'shadow'; }
+    else if (!ev.allFirm) { status = 'low-confidence'; reason = 'loose-verdict'; }
+    else { status = 'decided'; reason = null; }
+    const liveStatus = mismatch || !ev.allFirm ? 'low-confidence' : 'decided';
+    const would = mismatch ? { firm: null, flags: null, total: null } : ev; // the would-be values
+    const usable = status === 'decided' || (status === 'low-confidence' && reason === 'loose-verdict');
+    const patch = {
+      status, reason, request_id: requestId, model: returned,
+      firm: usable ? ev.firm : null, flags: usable ? ev.flags : null, total: usable ? ev.total : null,
+    };
+    if (status === 'shadow') { patch.shadow_firm = would.firm; patch.live_status = liveStatus; }
+    if (warning) patch.warning = warning;
+    return done(patch, {
+      ...http, model: returned, usage, warning, answers,
+      result: { firm: would.firm, live_status: liveStatus, flags: would.flags, total: would.total },
+    });
+  }
+  if (kind !== 'band') {
+    // E3/E4 + E5 precedence + E6 result + E7 log.
+    const ev = kind === 'nouls' ? evaluateNouls(vbody, set) : evaluateChoice(vbody, set);
+    if (opts.shadow) { status = 'shadow'; reason = 'shadow'; }
+    else if (mismatch) { status = 'low-confidence'; reason = 'model-mismatch'; ctx.notices.add('MISMATCH'); ctx.returned = returned; }
+    else if (set.policy.mode !== 'live') { status = 'shadow'; reason = 'shadow'; }
+    else if (ev.verdict === null) { status = 'low-confidence'; reason = 'loose-verdict'; }
+    else { status = 'decided'; reason = null; }
+    const liveStatus = mismatch || ev.verdict === null ? 'low-confidence' : 'decided';
+    const wouldBe = liveStatus === 'decided' ? ev.verdict : null;
+    const verdict = status === 'decided' ? ev.verdict : null;
+    const action = actionOf(set, verdict, base.floor);
+    const patch = {
+      status, reason, request_id: requestId, model: returned, verdict, action, floor: base.floor,
+      flags: ev.flags, choice: ev.choice, confidence: r2(ev.confidence),
+    };
+    if (status === 'shadow') { patch.shadow_verdict = wouldBe; patch.live_status = liveStatus; }
+    if (warning) patch.warning = warning;
+    return done(patch, {
+      ...http, model: returned, usage, warning, answers,
+      result: { verdict: wouldBe, live_status: liveStatus, action, flags: ev.flags, choice: ev.choice, confidence: ev.confidence },
+    });
+  }
+  const ev = evaluate(vbody, set);
   if (opts.shadow) { status = 'shadow'; reason = 'shadow'; }
   else if (mismatch) { status = 'low-confidence'; reason = 'model-mismatch'; ctx.notices.add('MISMATCH'); ctx.returned = returned; }
   else if (set.policy.mode !== 'live') { status = 'shadow'; reason = 'shadow'; }
@@ -449,7 +843,7 @@ async function runTask(item, ctx) {
   if (opts.shadow) patch.live_status = liveStatus;
   if (warning) patch.warning = warning;
   return done(patch, {
-    ...http, model: returned, usage: safeUsage(body.usage), warning, answers,
+    ...http, model: returned, usage, warning, answers,
     result: { total: r2(ev.total), low: r2(ev.low), high: r2(ev.high), band: ev.band, flags: ev.flags },
   });
 }
@@ -511,6 +905,352 @@ function shadowReport(items, runs) {
   };
 }
 
+/** E8 — shadow report for nouls/choice sets. `runs[i]` = results of item i (one per repeat);
+ *  `answersRuns[i]` = the validated answers of each of those runs (null on fallback). Anchors
+ *  (`A-` ids) are reported separately and excluded from every statistic. */
+function verdictReport(items, runs, answersRuns, set) {
+  const order = set.policy.order;
+  const kind = kindOf(set);
+  const qids = Object.keys(set.questions);
+  const repeats = Math.max(0, ...runs.map((r) => r.length));
+  const spread = (xs) => (xs.length >= 2 ? Math.max(...xs) - Math.min(...xs) : 0);
+  let n = 0; let agree = 0; let raises = 0; let lowerings = 0; let undecided = 0;
+  let judged = 0; let decided = 0; let vFlips = 0; let cFlips = 0; let jNoul = 0; let jConf = 0;
+  const anchors = [];
+  items.forEach((item, i) => {
+    const rs = runs[i];
+    const r1 = rs[0];
+    const wouldBe = (r) => (r && r.status !== 'fallback' ? (r.shadow_verdict !== undefined ? r.shadow_verdict : r.verdict) : null);
+    if (item.id.startsWith('A-')) {
+      anchors.push({ id: item.id, verdict: wouldBe(r1), live_status: r1 && r1.live_status !== undefined ? r1.live_status : null });
+      return;
+    }
+    rs.forEach((r) => { judged++; if (r.live_status === 'decided') decided++; });
+    const okIdx = rs.map((r, j) => (r.status !== 'fallback' ? j : -1)).filter((j) => j >= 0);
+    if (okIdx.length >= 2) {
+      if (new Set(okIdx.map((j) => wouldBe(rs[j]))).size > 1) vFlips++;
+      const ans = okIdx.map((j) => answersRuns[i][j]);
+      if (kind === 'nouls') for (const q of qids) jNoul = Math.max(jNoul, spread(ans.map((a) => a[q].noul)));
+      else {
+        const a = ans.map((x) => x[qids[0]]);
+        jConf = Math.max(jConf, spread(a.map((x) => x.confidence)));
+        if (new Set(a.map((x) => x.choice)).size > 1) cFlips++;
+      }
+    }
+    const ref = item.expected && typeof item.expected.verdict === 'string' ? item.expected.verdict
+      : item.baseline && typeof item.baseline.verdict === 'string' ? item.baseline.verdict : null;
+    if (!r1 || r1.status === 'fallback' || ref === null || !order.includes(ref)) return;
+    n++;
+    const v = wouldBe(r1);
+    if (v === null) undecided++;
+    else if (v === ref) agree++;
+    else if (order.indexOf(v) > order.indexOf(ref)) raises++;
+    else lowerings++;
+  });
+  const multi = repeats >= 2;
+  return {
+    n,
+    verdict_agreement: `${agree}/${n}`,
+    raises,
+    lowerings,
+    undecided,
+    decided_share: judged ? r2(decided / judged) : null,
+    verdict_flips: multi ? vFlips : null,
+    max_jitter_noul: multi && kind === 'nouls' ? r2(jNoul) : null,
+    max_jitter_confidence: multi && kind === 'choice' ? r2(jConf) : null,
+    choice_flips: multi && kind === 'choice' ? cFlips : null,
+    anchors,
+  };
+}
+
+/** E3.9 — shadow report for each sets, against the item's `expected` map (fixtures) or
+ *  `baseline.firm` (replay). Anchors (`A-` ids) are reported separately, excluded from statistics. */
+function eachReport(items, runs, answersRuns, set) {
+  const qs = set.questions; const qids = Object.keys(qs); const cw = set.policy.clear_when || {};
+  const has = (type) => qids.some((q) => qs[q].type === type);
+  const repeats = Math.max(0, ...runs.map((r) => r.length));
+  const spread = (xs) => (xs.length >= 2 ? Math.max(...xs) - Math.min(...xs) : 0);
+  const wouldFirm = (r) => (r && r.status !== 'fallback' ? (r.shadow_firm !== undefined ? r.shadow_firm : r.firm) : null);
+  let n = 0; let k = 0; let m = 0; let falseFlags = 0; let missed = 0; let undecided = 0;
+  let judged = 0; let decided = 0; let jNoul = 0; let jConf = 0; let jScore = 0; let cFlips = 0;
+  const anchors = [];
+  items.forEach((item, i) => {
+    const rs = runs[i];
+    const r1 = rs[0];
+    if (item.id.startsWith('A-')) {
+      const f = wouldFirm(r1);
+      anchors.push({ id: item.id, firm: f, flags: f ? flagsOfFirm(f, set) : null, live_status: r1 && r1.live_status !== undefined ? r1.live_status : null });
+      return;
+    }
+    rs.forEach((r) => { judged++; if (r.live_status === 'decided') decided++; });
+    const okIdx = rs.map((r, j) => (r.status !== 'fallback' && answersRuns[i][j] ? j : -1)).filter((j) => j >= 0);
+    if (okIdx.length >= 2) {
+      const ans = okIdx.map((j) => answersRuns[i][j]);
+      let flipped = false;
+      for (const q of qids) {
+        const a = ans.map((x) => x[q]);
+        if (qs[q].type === 'noul') jNoul = Math.max(jNoul, spread(a.map((x) => x.noul)));
+        else {
+          jConf = Math.max(jConf, spread(a.map((x) => x.confidence)));
+          if (qs[q].type === 'score') jScore = Math.max(jScore, spread(a.map((x) => x.score)));
+          else if (new Set(a.map((x) => x.choice)).size > 1) flipped = true;
+        }
+      }
+      if (flipped) cFlips++;
+    }
+    const ref = item.expected && typeof item.expected === 'object' ? item.expected
+      : item.baseline && item.baseline.firm && typeof item.baseline.firm === 'object' ? item.baseline.firm : null;
+    if (!r1 || r1.status === 'fallback' || !ref) return;
+    n++;
+    const f1 = wouldFirm(r1) || {};
+    // The set's own question ids drive the loop; the fixture/replayed map is read by own key only,
+    // so an inherited name ("constructor": true) in `expected` or `baseline.firm` counts nothing.
+    for (const q of qids) {
+      if (!own(ref, q) || ref[q] === null || ref[q] === undefined) continue;
+      const v = own(f1, q) && f1[q] !== undefined ? f1[q] : null;
+      const want = qs[q].type === 'score' && typeof ref[q] === 'number' ? Math.round(ref[q]) : ref[q];
+      if (v === null) undecided++;
+      else { m++; if ((qs[q].type === 'score' ? Math.round(v) : v) === want) k++; }
+      if (qs[q].type === 'noul') {
+        if (v !== null && v !== cw[q] && ref[q] === cw[q]) falseFlags++;
+        if (ref[q] !== cw[q] && v === cw[q]) missed++;
+      }
+    }
+  });
+  const multi = repeats >= 2;
+  return {
+    n,
+    agreement: `${k}/${m}`,
+    false_flags: falseFlags,
+    missed_flags: missed,
+    undecided,
+    decided_share: judged ? r2(decided / judged) : null,
+    max_jitter_noul: multi && has('noul') ? r2(jNoul) : null,
+    max_jitter_confidence: multi && (has('score') || has('choice')) ? r2(jConf) : null,
+    max_jitter_score: multi && has('score') ? r2(jScore) : null,
+    choice_flips: multi && has('choice') ? cFlips : null,
+    anchors,
+  };
+}
+
+// --- review (E3.11) --------------------------------------------------------------------
+
+const div = (a, b) => (b ? r2(a / b) : null);
+
+// Fallback reasons runTask logs; the first three never reach the API (no status, no request id).
+const FALLBACK_REASONS = ['redaction-guard', 'bad-endpoint', 'network', 'auth', 'rate-limit', 'overloaded', 'unknown-model', 'http-4xx', 'server', 'bad-response'];
+const NO_REQUEST = ['redaction-guard', 'bad-endpoint', 'network'];
+const LIVE = ['decided', 'low-confidence'];
+
+/** Origin class of a log line: 'calibration', 'real' (origin consult, or legacy: no origin and mode
+ *  live — lines logged before 0.16.2), or 'malformed' (any other origin or mode). Only task-routing
+ *  predates `origin`, so a legacy live line of any other set cannot be genuine: malformed. */
+const LEGACY_SETS = ['task-routing'];
+function lineClass(L) {
+  if (own(L, 'origin')) {
+    if (L.origin === 'calibration') return 'calibration';
+    return L.origin === 'consult' && L.mode === 'live' ? 'real' : 'malformed';
+  }
+  if (L.mode === 'shadow') return 'calibration';
+  return L.mode === 'live' && LEGACY_SETS.includes(L.set) ? 'real' : 'malformed';
+}
+
+const none = (v) => v === null || v === undefined;
+/** `f` is null/absent or an array of the set's own noul ids. */
+const flagsOk = (f, qs) => none(f) || (Array.isArray(f) && f.every((q) => typeof q === 'string' && own(qs, q) && qs[q].type === 'noul'));
+
+/** W2: is a real-origin line of `set` structurally what runTask writes? A fallback line needs a known
+ *  reason and no result; an answered line (or a model-mismatch line) needs HTTP 200, a request id in
+ *  the documented shape, model_requested === MODEL, model === MODEL (mismatch: a recognizable other
+ *  model or null), and a result that is valid for the set (resultOk). Anything else is malformed. */
+function realLineOk(L, set) {
+  const p = set.policy; const kind = kindOf(set);
+  if (L.model_requested !== MODEL) return false;
+  if (kind === 'nouls' || kind === 'choice') {
+    if (p.raise_only === true ? !(typeof L.floor === 'string' && p.order.includes(L.floor)) : !none(L.floor)) return false;
+    if (!none(L.actual) && !(Array.isArray(p.outcomes) && typeof L.actual === 'string' && p.outcomes.includes(L.actual))) return false;
+  }
+  if (kind === 'each') {
+    if (Array.isArray(p.ref) ? refError({ ref: L.ref }, set) !== null : !none(L.ref)) return false;
+  }
+  if (L.status === 'fallback') {
+    if (!FALLBACK_REASONS.includes(L.reason) || !none(L.result)) return false;
+    if (NO_REQUEST.includes(L.reason)) return none(L.http_status) && none(L.request_id);
+    return Number.isInteger(L.http_status) && L.http_status >= 100 && L.http_status <= 599
+      && (none(L.request_id) || (typeof L.request_id === 'string' && REQUEST_ID_RE.test(L.request_id)));
+  }
+  if (L.http_status !== 200 || typeof L.request_id !== 'string' || !REQUEST_ID_RE.test(L.request_id)) return false;
+  const r = L.result;
+  if (!isMap(r)) return false;
+  if (L.reason === 'model-mismatch') {
+    return L.status === 'low-confidence' && L.model !== MODEL && (L.model === null || (typeof L.model === 'string' && MODEL_RE.test(L.model)));
+  }
+  if (L.model !== MODEL) return false;
+  const loose = kind === 'band' ? 'loose-band' : 'loose-verdict';
+  const want = L.status === 'decided' ? (L.reason === null ? 'decided' : null)
+    : L.status === 'low-confidence' ? (L.reason === loose ? 'low-confidence' : null)
+      : L.status === 'shadow' ? (L.reason === 'shadow' ? 'any' : null) : null;
+  if (want === null) return false;
+  if (want !== 'any' && !none(r.live_status) && r.live_status !== want) return false;
+  return resultOk(r, set);
+}
+
+/** The per-kind shape of a logged `result` (the checks --review and --replay share): band → finite
+ *  total >= 0 whose band matches, finite-or-null low/high, noul flags; nouls/choice → verdict/action in
+ *  policy.order, confidence in [0, 1], choice a criteria key; each → a firm map over exactly the set's
+ *  ids with in-range values. live_status, when required or present, is decided | low-confidence. */
+function resultOk(r, set) {
+  const p = set.policy; const kind = kindOf(set); const qs = set.questions;
+  const qids = Object.keys(qs);
+  if (!isMap(r)) return false;
+  const live = r.live_status;
+  if (!none(live) && !LIVE.includes(live)) return false;
+  if (kind === 'band') {
+    if (typeof r.total !== 'number' || !Number.isFinite(r.total) || r.total < 0 || bandOf(r.total) !== r.band) return false;
+    return ['low', 'high'].every((k) => none(r[k]) || (typeof r[k] === 'number' && Number.isFinite(r[k]))) && flagsOk(r.flags, qs);
+  }
+  if (!LIVE.includes(live)) return false;
+  if (kind === 'each') {
+    const f = r.firm;
+    if (!isMap(f) || Object.keys(f).sort().join() !== qids.slice().sort().join()) return false;
+    for (const q of qids) {
+      const v = f[q]; const Q = qs[q];
+      if (v === null) continue;
+      if (Q.type === 'score' ? !inRange(v, 0, Q.criteria.length - 1)
+        : Q.type === 'choice' ? !(typeof v === 'string' && Object.keys(Q.criteria).includes(v)) : typeof v !== 'boolean') return false;
+    }
+    if ((live === 'decided') !== qids.every((q) => f[q] !== null)) return false;
+    return flagsOk(r.flags, qs) && (none(r.total) || (typeof r.total === 'number' && Number.isFinite(r.total)));
+  }
+  // nouls / choice: the would-be verdict is set exactly when the live policy would decide.
+  const v = r.verdict;
+  if (!none(v) && !p.order.includes(v)) return false;
+  if ((live === 'decided') !== !none(v)) return false;
+  if (!none(r.action) && !p.order.includes(r.action)) return false;
+  if (!none(r.confidence) && !inRange(r.confidence, 0, 1)) return false;
+  if (kind === 'choice') {
+    const allowed = Object.keys(qs[qids[0]].criteria);
+    return none(r.flags) && (none(r.choice) || (typeof r.choice === 'string' && allowed.includes(r.choice)));
+  }
+  return flagsOk(r.flags, qs) && none(r.choice);
+}
+
+/** Metrics of one set over its real lines (E3.11). */
+function reviewMetrics(set, lines) {
+  const p = set.policy; const kind = kindOf(set);
+  const res = (l) => (l.result && typeof l.result === 'object' && !Array.isArray(l.result) ? l.result : {});
+  const answered = lines.filter((l) => l.status !== 'fallback' && l.reason !== 'model-mismatch');
+  const wouldStatus = (l) => (typeof res(l).live_status === 'string' ? res(l).live_status : l.status);
+  const m = {
+    lines: lines.length,
+    answered: answered.length,
+    mismatches: lines.filter((l) => l.reason === 'model-mismatch').length,
+    fallback_share: div(lines.filter((l) => l.status === 'fallback').length, lines.length),
+    decided_share: div(answered.filter((l) => wouldStatus(l) === 'decided').length, answered.length),
+  };
+  let agreement = null;
+  const verdictOf = (l) => (typeof res(l).verdict === 'string' ? res(l).verdict : null);
+  if ((kind === 'nouls' || kind === 'choice') && p.raise_only === true) {
+    const withV = answered.filter((l) => verdictOf(l) !== null);
+    agreement = div(withV.filter((l) => verdictOf(l) === l.floor).length, withV.length);
+    m.raise_share = div(answered.filter((l) => verdictOf(l) !== null && p.order.includes(l.floor)
+      && p.order.indexOf(verdictOf(l)) > p.order.indexOf(l.floor)).length, answered.length);
+  }
+  if ((kind === 'nouls' || kind === 'choice') && Array.isArray(p.outcomes)) {
+    const [auto, second] = p.order; const def = p.outcomes[0]; const redirect = p.outcomes[p.outcomes.length - 1];
+    const pairs = answered.filter((l) => typeof l.actual === 'string');
+    const autos = pairs.filter((l) => verdictOf(l) === auto);
+    const hits = autos.filter((l) => l.actual === def).length;
+    const withV = pairs.filter((l) => verdictOf(l) !== null);
+    m.pairs = pairs.length;
+    m.would_auto = autos.length;
+    m.auto_hit_share = div(hits, pairs.length);
+    m.auto_miss_rate = div(autos.length - hits, autos.length);
+    m.auto_redirects = autos.filter((l) => l.actual === redirect).length;
+    agreement = div(hits + withV.filter((l) => verdictOf(l) === second && l.actual !== def).length, withV.length);
+  }
+  if (kind === 'each' && Array.isArray(p.ref)) {
+    const c = { all: [0, 0], score: [0, 0], noul: [0, 0] };
+    for (const l of answered) {
+      const ref = l.ref && typeof l.ref === 'object' && !Array.isArray(l.ref) ? l.ref : null;
+      const firm = res(l).firm && typeof res(l).firm === 'object' ? res(l).firm : null;
+      if (!ref || !firm) continue;
+      for (const q of p.ref) {
+        const v = ownGet(firm, q); const want = ownGet(ref, q);
+        if (v === null || v === undefined || want === null || want === undefined) continue;
+        const type = set.questions[q].type;
+        const same = type === 'score' ? typeof v === 'number' && Math.round(v) === want : v === want;
+        for (const key of ['all', type]) if (c[key]) { c[key][1]++; if (same) c[key][0]++; }
+      }
+    }
+    agreement = div(...c.all);
+    m.score_agreement = div(...c.score);
+    m.noul_agreement = div(...c.noul);
+  }
+  m.agreement = agreement;
+  return m;
+}
+
+/** E3.11 — read-only: never sends, never needs the key, never writes. Prints numbers, set names and paths only. */
+function review(opts) {
+  const logs = []; let text = '';
+  if (opts.logs.length) {
+    for (const f of opts.logs) {
+      try { text += `${fs.readFileSync(f, 'utf8')}\n`; } catch (e) { throw new UsageError(`cannot read ${f}: ${e.code || 'unreadable'}`); }
+      logs.push(f);
+    }
+  } else {
+    try { text = fs.readFileSync(path.join(process.cwd(), LOG_REL), 'utf8'); logs.push(LOG_REL.split(path.sep).join('/')); }
+    catch { /* a missing default log means no lines */ }
+  }
+  const names = listSets();
+  const sets = Object.fromEntries(names.map((s) => [s, loadSet(s)]));
+  const byset = Object.fromEntries(names.map((s) => [s, []]));
+  const excluded = { calibration: 0, other_model: 0, unknown_set: 0, malformed: 0, duplicate: 0 };
+  const seen = new Set(); // (set, request_id) of every real line counted so far
+  let lines = 0; let real = 0;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    lines++;
+    let L = null;
+    try { L = JSON.parse(line); } catch { /* malformed */ }
+    if (!L || typeof L !== 'object' || Array.isArray(L)) { excluded.malformed++; continue; }
+    const cls = lineClass(L);
+    if (cls === 'calibration') { excluded.calibration++; continue; }
+    if (cls === 'malformed') { excluded.malformed++; continue; } // an unknown origin never counts as real
+    if (typeof L.set !== 'string' || !own(byset, L.set)) { excluded.unknown_set++; continue; }
+    if (L.model_requested !== MODEL) { excluded.other_model++; continue; }
+    if (!realLineOk(L, sets[L.set])) { excluded.malformed++; continue; } // W2: forged or broken lines
+    // One request is one data point: a repeated (set, request_id) counts once. A null request id
+    // (a fallback that never reached the API, or got no id back) has nothing to key on and is kept.
+    if (typeof L.request_id === 'string') {
+      const k = `${L.set}\n${L.request_id}`;
+      if (seen.has(k)) { excluded.duplicate++; continue; }
+      seen.add(k);
+    }
+    real++;
+    byset[L.set].push(L);
+  }
+  const out = {};
+  for (const s of names) {
+    const set = sets[s]; const metrics = reviewMetrics(set, byset[s]); const rv = set.review;
+    const mode = set.policy.mode;
+    if (!rv) { out[s] = { mode, basis: null, min: null, count: null, outcome: 'no-criteria', metrics, conditions: [] }; continue; }
+    const count = metrics[rv.basis];
+    const enough = typeof count === 'number' && count >= rv.min;
+    const conditions = rv.conditions.map(([metric, op, value]) => {
+      const actual = metrics[metric] === undefined ? null : metrics[metric];
+      const holds = actual !== null && (op === '>=' ? actual >= value - EPS : op === '<=' ? actual <= value + EPS : Math.abs(actual - value) <= EPS);
+      return { metric, op, value, actual, pass: enough ? holds : null };
+    });
+    const allPass = conditions.every((c) => c.pass === true);
+    const outcome = !enough ? 'insufficient-data'
+      : mode === 'shadow' ? (allPass ? 'met' : 'not-met') : (allPass ? 'healthy' : 're-review-due');
+    out[s] = { mode, basis: rv.basis, min: rv.min, count, outcome, metrics, conditions };
+  }
+  return { review: { model: MODEL, logs, lines, real, excluded, sets: out } };
+}
+
 // --- main ----------------------------------------------------------------------------
 
 function emit(obj) {
@@ -528,42 +1268,52 @@ function appendLog(lines) {
 }
 
 async function main() {
-  let opts; let set; let items;
+  let opts; let set; let items; let reviewOut = null;
   try {
     opts = parseArgs(process.argv.slice(2));
     if (opts.status) {
       return emit({ enabled: Boolean(KEY), model: MODEL, sets: listSets(), notice: KEY ? null : REMINDER });
     }
-    set = loadSet(opts.set);
-    items = readTasks(opts, opts.set);
+    if (opts.review) reviewOut = review(opts);
+    else {
+      set = loadSet(opts.set);
+      items = readTasks(opts, set);
+    }
   } catch (e) {
     if (e instanceof UsageError) {
-      process.stderr.write(`${cap(scrub(`decide.js: ${e.message}`))}\nusage: node decide.js --status | node decide.js <set> [--in <file>] [--shadow [--model <id>] [--repeat <n>] [--replay <log.jsonl>]]\n`);
+      process.stderr.write(`${cap(scrub(`decide.js: ${e.message}`))}\n${USAGE}\n`);
       process.exitCode = 2;
       return;
     }
     throw e;
   }
+  if (reviewOut) return emit(reviewOut); // E3.11: keyless or not, nothing is sent or written
 
   const out = { set: set.set, model: MODEL, notice: null, results: [] };
   if (!KEY) {
     // OQ-2: no key → no request, no log line, no file; the reminder is the record.
     out.notice = REMINDER;
-    out.results = items.map((item) => ({
+    // E11: raise_only items carry action === floor. E3.6: each sets carry firm/flags/total null.
+    out.results = items.map((item) => (kindOf(set) === 'band' ? {
       id: item.id, status: 'fallback', reason: 'no-key', request_id: null, model: null, total: null, low: null, high: null,
       band: null, executor: null, verifier: null, signals: null, confidence: null, flags: null,
-    }));
+    } : kindOf(set) === 'each' ? { ...eachBase(item), reason: 'no-key' } : { ...verdictBase(item, set), reason: 'no-key' }));
     return emit(out);
   }
 
   const ctx = { set, opts, ep: endpoint(), notices: new Set(), returned: null, networkDown: false };
   const repeat = opts.shadow ? opts.repeat || 1 : 1;
   const runs = items.map(() => []);
+  const answersRuns = items.map(() => []);
   for (let rep = 0; rep < repeat; rep++) {
     for (let i = 0; i < items.length; i++) {
-      const { result, log } = await runTask(items[i], ctx);
+      let r;
+      try { r = await runTask(items[i], ctx); }
+      catch (e) { if (e && e.decideLog) appendLog([e.decideLog]); throw e; } // W1: an answered request is always logged
+      const { result, log } = r;
       if (repeat > 1) result.run = rep + 1;
       runs[i].push(result);
+      answersRuns[i].push(log.answers);
       out.results.push(result);
       appendLog([log]); // per request, so an interrupted run keeps what it sent
     }
@@ -573,8 +1323,11 @@ async function main() {
   else if (ctx.notices.has('MISMATCH')) out.notice = mismatchNotice(ctx.returned);
   out.notice = cap(out.notice);
   if (opts.shadow) {
-    out.shadow_report = shadowReport(items, runs);
-    if (opts.replay !== null) out.shadow_report.replay_skipped = items.skipped || 0; // lines with a malformed task id
+    const kind = kindOf(set);
+    out.shadow_report = kind === 'band' ? shadowReport(items, runs)
+      : kind === 'each' ? eachReport(items, runs, answersRuns, set) : verdictReport(items, runs, answersRuns, set);
+    // lines with a malformed task id (and, for raise_only sets, without a valid floor — E9)
+    if (opts.replay !== null) out.shadow_report.replay_skipped = items.skipped || 0;
   }
   return emit(out);
 }

@@ -1,0 +1,15 @@
+{
+  "set": "verify-escalation",
+  "decision": "D-021",
+  "state_key": "failure",
+  "policy": { "mode": "live", "evaluate": "choice", "min_confidence": 0.60, "confidence_margin": 0.10,
+              "order": ["redelegate", "escalate", "checkpoint"], "raise_only": true },
+  "review": { "basis": "answered", "min": 8, "conditions": [["raise_share", "<=", 0.34], ["decided_share", ">=", 0.50], ["fallback_share", "<=", 0.20]] },
+  "questions": {
+    "next_step": { "type": "choice", "instructions": "A reviewer rejected the work described in `failure`. What should happen next?",
+      "criteria": {
+        "redelegate": "Send it back to a worker of the same kind with the reviewer's findings, because the problem is a clear mistake or omission that a careful second attempt will fix",
+        "escalate": "Give it to a more capable worker, because the task turned out harder than this worker can handle even with the findings",
+        "checkpoint": "Stop and ask the project owner, because the failure comes from requirements or a plan that are unclear, contradictory or wrong, so any worker would fail the same way" } }
+  }
+}

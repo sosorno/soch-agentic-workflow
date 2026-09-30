@@ -1,0 +1,17 @@
+{
+  "set": "handoff-triage",
+  "decision": "D-022",
+  "state_key": "handoff",
+  "policy": { "mode": "live", "evaluate": "each", "min_confidence": 0.60, "confidence_margin": 0.10, "noul_threshold": 0.70,
+              "clear_when": { "needs_action": false }, "ref": ["kind"] },
+  "review": { "basis": "answered", "min": 10, "conditions": [["agreement", ">=", 0.80], ["decided_share", ">=", 0.50], ["fallback_share", "<=", 0.20]] },
+  "questions": {
+    "kind": { "type": "choice", "instructions": "What does the message described in `handoff` mainly do for the project that receives it?",
+      "criteria": {
+        "request": "It asks the receiving project to do something",
+        "diff": "It reports a change the sending project has already made to something the receiving project reads or relies on",
+        "notice": "It warns about a change that has not happened yet, or about an ongoing risk, and asks for nothing now" } },
+    "needs_action": { "type": "noul", "instructions": "Does `handoff` require the receiving project to change, check or deliver something before the matter can be closed?",
+      "criteria": { "true": "Yes, the receiving project must change, check or deliver something", "false": "No, the receiving project only needs to take note" } }
+  }
+}

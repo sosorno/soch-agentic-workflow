@@ -1,0 +1,29 @@
+{
+  "set": "curate-score",
+  "decision": "D-022",
+  "state_key": "candidate",
+  "policy": { "mode": "live", "evaluate": "each", "min_confidence": 0.60, "confidence_margin": 0.10, "noul_threshold": 0.70,
+              "clear_when": { "already_provided": false, "duplicates": false, "weakens_contract": false },
+              "ref": ["simplicity", "universality", "value", "already_provided", "duplicates", "weakens_contract"] },
+  "review": { "basis": "answered", "min": 6, "conditions": [["score_agreement", ">=", 0.60], ["noul_agreement", ">=", 0.90], ["fallback_share", "<=", 0.20]] },
+  "questions": {
+    "simplicity": { "type": "score", "instructions": "How much does the change proposed in `candidate` add to the workflow that every user must carry?",
+      "criteria": ["A lot: new commands, agents, services, background processes or settings that every user must install, run or configure",
+                   "Some: it extends several existing parts, or adds one new part",
+                   "Very little: a few lines in parts that already exist, with nothing new to install, run or configure"] },
+    "universality": { "type": "score", "instructions": "How widely would the change proposed in `candidate` apply?",
+      "criteria": ["Only to the one project, technology or setup it came from",
+                   "To many projects, but only to a certain kind of project, technology or setup",
+                   "To any project, whatever its technology or domain"] },
+    "value": { "type": "score", "instructions": "How strong is the evidence in `candidate` that the change solves a real problem in how the work gets done, what it costs, its quality, or how well the assistant keeps track of context?",
+      "criteria": ["No concrete evidence: the benefit is only claimed",
+                   "Some evidence: one observed case, or a concrete example that makes the benefit plausible",
+                   "Strong evidence: repeated or measured cases showing a real problem that the change fixes"] },
+    "already_provided": { "type": "noul", "instructions": "Does `candidate` say that the host tool or the assistant already does what is proposed?",
+      "criteria": { "true": "Yes, it says the host tool or the assistant already does this", "false": "No, it says they do not already do this, or says nothing about them" } },
+    "duplicates": { "type": "noul", "instructions": "Does `candidate` say that one of the workflow parts that do similar things already does what is proposed?",
+      "criteria": { "true": "Yes, it says a workflow part already does this", "false": "No, it names no workflow part that already does this" } },
+    "weakens_contract": { "type": "noul", "instructions": "Would the change proposed in `candidate` remove or relax an independent review of the work, a rule about how shared records are written, or the rule that only one writer updates shared files?",
+      "criteria": { "true": "Yes, it removes or relaxes at least one of these", "false": "No, it removes or relaxes none of these" } }
+  }
+}

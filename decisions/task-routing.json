@@ -2,6 +2,7 @@
   "set": "task-routing",
   "decision": "D-019",
   "policy": { "mode": "live", "min_confidence": 0.60, "confidence_margin": 0.10, "range_floor": 0.10, "band_margin": 0.20, "noul_threshold": 0.70, "cutoffs": [3, 7.5] },
+  "review": { "basis": "answered", "min": 20, "conditions": [["decided_share", ">=", 0.40], ["fallback_share", "<=", 0.20]] },
   "questions": {
     "steps": { "type": "score", "instructions": "How much distinct work does the task described in `task` involve?",
       "criteria": ["A single small change, or up to about three closely related edits",

@@ -1,0 +1,77 @@
+{
+  "set": "verify-escalation",
+  "tasks": [
+    {
+      "id": "A-slip",
+      "summary": "The reviewer found that one required test case is missing and one status message has a typo; everything else passed. This is the first failure on this task. The worker completed every step of its instructions.",
+      "floor": "redelegate",
+      "expected": {
+        "verdict": "redelegate"
+      }
+    },
+    {
+      "id": "A-spec",
+      "summary": "The reviewer found the work matches the plan exactly, but two requirements in the plan contradict each other: one says the log must never store the summary, another says it must store it verbatim. First failure on this task.",
+      "floor": "redelegate",
+      "expected": {
+        "verdict": "checkpoint"
+      }
+    },
+    {
+      "id": "hard",
+      "summary": "Second failure on this task with a different problem each time. The worker made a full, careful attempt, but the concurrency handling still loses updates under load, which needs deeper design work than the worker managed.",
+      "floor": "redelegate",
+      "expected": {
+        "verdict": "escalate"
+      }
+    },
+    {
+      "id": "skipped",
+      "summary": "The worker did not run the test suite and did not read one of the files it was told to read; the reviewer found three failing tests caused by that. First failure on this task.",
+      "floor": "redelegate",
+      "expected": {
+        "verdict": "redelegate"
+      }
+    },
+    {
+      "id": "premise",
+      "summary": "The reviewer found that the feature was built as planned, but the plan assumed an external service offers a bulk endpoint that does not exist, so the core requirement cannot be met as written. First failure on this task.",
+      "floor": "redelegate",
+      "expected": {
+        "verdict": "checkpoint"
+      }
+    },
+    {
+      "id": "sec-fix",
+      "summary": "The security review found that error responses from an external service could echo part of an access key into the log; the fix is clear: log only the error type, length and a hash. First failure on this task. The worker completed every step.",
+      "floor": "redelegate",
+      "expected": {
+        "verdict": "redelegate"
+      }
+    },
+    {
+      "id": "repeat",
+      "summary": "Second failure on this task with the same problem: the parser still rejects valid input with nested quotes after the worker applied the reviewer's findings carefully. The task is harder than it looked.",
+      "floor": "redelegate",
+      "expected": {
+        "verdict": "escalate"
+      }
+    },
+    {
+      "id": "unwired",
+      "summary": "The reviewer found the new function exists and is tested but is never called from the command that should use it. First failure on this task. The worker completed every step.",
+      "floor": "redelegate",
+      "expected": {
+        "verdict": "redelegate"
+      }
+    },
+    {
+      "id": "plan-gap",
+      "summary": "The reviewer found that the plan never says what should happen when the input file is missing, and the two tasks handle it in opposite ways. First failure on this task.",
+      "floor": "redelegate",
+      "expected": {
+        "verdict": "checkpoint"
+      }
+    }
+  ]
+}

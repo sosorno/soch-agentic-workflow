@@ -11,10 +11,21 @@
  *  6. Variant body sync (S-003): each SYNC_FAMILIES member's body equals the first member's.
  *  7. D-020 portfolio + cross-project handoff wiring: templates exist, citations carry D-020,
  *     progress/close wiring strings present, and the ritual block is identical in kickoff and migrate.
- *  8. D-019 decision layer: decide.js pins MODEL (cited in decisions.md), is zero-dependency,
- *     reads the key once and carries the no-key REMINDER verbatim; decisions/*.json sets are
- *     well-formed; consumers cite D-019 and the scope fence holds; the installer and package
- *     ship the layer; docs/decision-log.jsonl lines are well-formed; decide.test.js passes.
+ *  8. D-019/D-021/D-022 decision layer: decide.js pins MODEL (cited in decisions.md), is
+ *     zero-dependency, reads the key once and carries the no-key REMINDER verbatim;
+ *     decisions/*.json sets are well-formed (generic: evaluate band/nouls/choice/each, state_key,
+ *     Nouls/Choice/each policy shape, outcomes) and each carries a `review` block deep-equal to
+ *     its pre-registered D-022 criteria; the D-021 sets (clarity-gate, verify-escalation,
+ *     checkpoint-triage) match their fixed shape, with checkpoint-triage held in shadow; the D-022
+ *     sets (handoff-triage, curate-score) match theirs; decisions/ holds exactly the six sets; the
+ *     seven consumers (cycle, fleet, debug, orchestrator, progress, close, curate) cite D-019, carry
+ *     the locate one-liner and their needles; the four D-021 consumers cite D-021 and carry the
+ *     raise-only phrases and an identical D-021 triage block (guardrail before the call); progress,
+ *     close and curate cite D-022, progress and close carry an identical D-022 handoff-triage block
+ *     with its fence, curate carries its fence and none; the D-020 ritual block names no Jev; the
+ *     orchestrator has Write, not Edit; the scope fence holds; the installer and package ship the
+ *     layer; docs/decision-log.jsonl lines are well-formed (origin consult|calibration);
+ *     decide.test.js passes.
  * Exit 0 = pass, 1 = fail (with findings).
  */
 'use strict';
@@ -70,8 +81,60 @@ const RITUAL_END = '<!-- D-020 ritual:end -->';
 const DECIDE = 'scripts/decide.js';
 const DECIDE_TEST = 'scripts/decide.test.js';
 const REMINDER = 'Jev decision layer off: TYPESAFE_API_KEY is not set, so the session scored tasks as before (D-019). / Capa de decisión Jev apagada: TYPESAFE_API_KEY no está definida, así que la sesión puntuó las tareas como siempre (D-019).';
-const DECIDE_CONSUMERS = ['skills/soch-cycle/SKILL.md', 'skills/soch-fleet/SKILL.md'];
+// D-021 consumers (triage block + D-021 citation); D-022 adds progress, close and curate (LOCATE, fence, D-019)
+const TRIAGE_CONSUMERS = ['skills/soch-cycle/SKILL.md', 'skills/soch-fleet/SKILL.md', 'skills/soch-debug/SKILL.md', 'agents/soch-orchestrator.md'];
+const DECIDE_CONSUMERS = [...TRIAGE_CONSUMERS, 'skills/soch-progress/SKILL.md', 'skills/soch-close/SKILL.md', 'skills/soch-curate/SKILL.md'];
 const TASK_ROUTING = { steps: 'score', ambiguity: 'score', blast_radius: 'score', retry_cost: 'score', security: 'noul', debug: 'noul' };
+// D-021 — judgment checks + checkpoint triage
+const TRIAGE_START = '<!-- D-021 triage:start -->';
+const TRIAGE_END = '<!-- D-021 triage:end -->';
+const RAISE_GATE = 'Jev can only add caution: it never skips your own gate';
+const RAISE_LADDER = 'Jev can only add caution: it never lowers the rung your ladder prescribes';
+// ids, question types (in order), policy order, raise_only and state_key of each D-021 set (Q2)
+const D021_SETS = {
+  'clarity-gate': { state_key: 'phase', evaluate: 'nouls', order: ['ready', 'clarify'], raise_only: true,
+    questions: { results_missing: 'noul', scope_open: 'noul', done_unclear: 'noul', choice_open: 'noul' } },
+  'verify-escalation': { state_key: 'failure', evaluate: 'choice', order: ['redelegate', 'escalate', 'checkpoint'], raise_only: true,
+    questions: { next_step: 'choice' } },
+  'checkpoint-triage': { state_key: 'checkpoint', evaluate: 'nouls', order: ['auto', 'ask'], raise_only: false,
+    questions: { default_undoable: 'noul', owner_only: 'noul', guardrail: 'noul' } },
+};
+// D-022 — handoff triage, curate rubric consult, pre-registered review criteria
+const HANDOFF_CONSUMERS = ['skills/soch-progress/SKILL.md', 'skills/soch-close/SKILL.md'];
+const CURATE_CONSUMER = 'skills/soch-curate/SKILL.md';
+const HANDOFF_START = '<!-- D-022 handoff-triage:start -->';
+const HANDOFF_END = '<!-- D-022 handoff-triage:end -->';
+const FENCE_HANDOFF = "never advances a handoff's state and never writes the ledger";
+const FENCE_CURATE = 'Jev never accepts or rejects a candidate: the maintainer decides every ACCEPT (D-008)';
+const KEYLESS_QUIET = 'nothing about Jev is printed (the reminder line belongs to /soch-cycle and /soch-fleet)';
+// decision, state_key, evaluate, question ids + types (in order), clear_when and ref of each D-022 set (Q3)
+const D022_SETS = {
+  'handoff-triage': { state_key: 'handoff', evaluate: 'each',
+    questions: { kind: 'choice', needs_action: 'noul' },
+    clear_when: { needs_action: false }, ref: ['kind'] },
+  'curate-score': { state_key: 'candidate', evaluate: 'each',
+    questions: { simplicity: 'score', universality: 'score', value: 'score', already_provided: 'noul', duplicates: 'noul', weakens_contract: 'noul' },
+    clear_when: { already_provided: false, duplicates: false, weakens_contract: false },
+    ref: ['simplicity', 'universality', 'value', 'already_provided', 'duplicates', 'weakens_contract'] },
+};
+// RV — the pre-registered review criteria (D-022); a change needs a new decision entry
+const REVIEW_CRITERIA = {
+  'task-routing': { basis: 'answered', min: 20, conditions: [['decided_share', '>=', 0.40], ['fallback_share', '<=', 0.20]] },
+  'clarity-gate': { basis: 'answered', min: 10, conditions: [['raise_share', '<=', 0.25], ['decided_share', '>=', 0.50], ['fallback_share', '<=', 0.20]] },
+  'verify-escalation': { basis: 'answered', min: 8, conditions: [['raise_share', '<=', 0.34], ['decided_share', '>=', 0.50], ['fallback_share', '<=', 0.20]] },
+  'checkpoint-triage': { basis: 'pairs', min: 30, conditions: [['would_auto', '>=', 15], ['auto_redirects', '==', 0], ['auto_miss_rate', '<=', 0.10], ['auto_hit_share', '>=', 0.20], ['fallback_share', '<=', 0.20]] },
+  'handoff-triage': { basis: 'answered', min: 10, conditions: [['agreement', '>=', 0.80], ['decided_share', '>=', 0.50], ['fallback_share', '<=', 0.20]] },
+  'curate-score': { basis: 'answered', min: 6, conditions: [['score_agreement', '>=', 0.60], ['noul_agreement', '>=', 0.90], ['fallback_share', '<=', 0.20]] },
+};
+// order-sensitive deep equality for JSON values (key order ignored for objects)
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => deepEqual(x, b[i]));
+  const ka = Object.keys(a).sort(), kb = Object.keys(b).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && deepEqual(a[k], b[k]));
+}
 
 function frontmatter(file) {
   const text = fs.readFileSync(file, 'utf8').replace(/^﻿/, ''); // strip UTF-8 BOM (common on Windows)
@@ -306,6 +369,87 @@ function read019(rel) {
       if (q.type === 'score' && !(Array.isArray(q.criteria) && q.criteria.length >= 2 && q.criteria.length <= 10)) failures.push(`${rel}: score '${id}' needs 2-10 criteria`);
       if (q.type === 'choice' && !(q.criteria && typeof q.criteria === 'object' && Object.keys(q.criteria).length >= 2)) failures.push(`${rel}: choice '${id}' needs >= 2 criteria keys`);
     }
+    // 8e generic (D-021): evaluate, state_key, Nouls/Choice policy shape, outcomes
+    if (p.evaluate !== undefined && !['band', 'nouls', 'choice', 'each'].includes(p.evaluate)) failures.push(`${rel}: policy.evaluate must be absent or one of band, nouls, choice, each`);
+    if (set.state_key !== undefined && !(typeof set.state_key === 'string' && /^[a-z_]{1,32}$/.test(set.state_key))) failures.push(`${rel}: state_key must match ^[a-z_]{1,32}$`);
+    {
+      const key = `\`${typeof set.state_key === 'string' ? set.state_key : 'task'}\``;
+      for (const [id, q] of Object.entries(qs)) {
+        if (typeof q.instructions === 'string' && !q.instructions.includes(key)) failures.push(`${rel}: question '${id}' instructions do not contain ${key}`);
+      }
+    }
+    if (p.evaluate === 'nouls') {
+      if (!(Array.isArray(p.order) && p.order.length === 2)) failures.push(`${rel}: a Nouls set needs policy.order of length 2`);
+      const noulIds = Object.entries(qs).filter(([, q]) => q.type === 'noul').map(([id]) => id).sort();
+      const cw = p.clear_when && typeof p.clear_when === 'object' && !Array.isArray(p.clear_when) ? p.clear_when : null;
+      if (!cw) failures.push(`${rel}: a Nouls set needs a policy.clear_when object`);
+      else {
+        if (Object.keys(cw).sort().join(',') !== noulIds.join(',')) failures.push(`${rel}: policy.clear_when keys {${Object.keys(cw).sort().join(',')}} != Noul ids {${noulIds.join(',')}}`);
+        for (const [k, v] of Object.entries(cw)) if (typeof v !== 'boolean') failures.push(`${rel}: policy.clear_when.${k} must be boolean`);
+      }
+      if (typeof p.noul_threshold !== 'number') failures.push(`${rel}: policy.noul_threshold must be a number`);
+      if (typeof p.raise_only !== 'boolean') failures.push(`${rel}: policy.raise_only must be boolean`);
+    }
+    if (p.evaluate === 'choice') {
+      const choices = Object.entries(qs).filter(([, q]) => q.type === 'choice');
+      if (choices.length !== 1) failures.push(`${rel}: a Choice set needs exactly one choice question, found ${choices.length}`);
+      else {
+        const ck = Object.keys(choices[0][1].criteria || {}).sort().join(',');
+        const ord = Array.isArray(p.order) ? [...p.order].sort().join(',') : '';
+        if (ck !== ord || !Array.isArray(p.order) || new Set(p.order).size !== p.order.length) failures.push(`${rel}: choice '${choices[0][0]}' criteria keys {${ck}} != policy.order as a set {${ord}}`);
+      }
+      if (typeof p.raise_only !== 'boolean') failures.push(`${rel}: policy.raise_only must be boolean`);
+    }
+    if (p.evaluate === 'each') {
+      // 8e generic (D-022): every question judged on its own
+      const noulIds = Object.entries(qs).filter(([, q]) => q.type === 'noul').map(([id]) => id).sort();
+      if (noulIds.length) {
+        if (typeof p.noul_threshold !== 'number') failures.push(`${rel}: policy.noul_threshold must be a number`);
+        const cw = p.clear_when && typeof p.clear_when === 'object' && !Array.isArray(p.clear_when) ? p.clear_when : null;
+        if (!cw) failures.push(`${rel}: an each set with Nouls needs a policy.clear_when object`);
+        else {
+          if (Object.keys(cw).sort().join(',') !== noulIds.join(',')) failures.push(`${rel}: policy.clear_when keys {${Object.keys(cw).sort().join(',')}} != Noul ids {${noulIds.join(',')}}`);
+          for (const [k, v] of Object.entries(cw)) if (typeof v !== 'boolean') failures.push(`${rel}: policy.clear_when.${k} must be boolean`);
+        }
+      } else if (p.clear_when !== undefined) failures.push(`${rel}: an each set without Nouls must not have policy.clear_when`);
+      for (const k of ['order', 'raise_only', 'outcomes']) if (p[k] !== undefined) failures.push(`${rel}: an each set must not have policy.${k}`);
+      if (p.ref !== undefined && !(Array.isArray(p.ref) && p.ref.length && new Set(p.ref).size === p.ref.length && p.ref.every((id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(qs, id)))) failures.push(`${rel}: policy.ref must be a non-empty array of distinct question ids`);
+    }
+    if (p.outcomes !== undefined && !(Array.isArray(p.outcomes) && p.outcomes.length && p.outcomes.every((o) => typeof o === 'string' && /^[a-z-]+$/.test(o)))) failures.push(`${rel}: policy.outcomes must be a non-empty array of ^[a-z-]+$`);
+    // 8e pre-registration (D-022): the review criteria are pinned
+    if (!REVIEW_CRITERIA[stem] || !deepEqual(set.review, REVIEW_CRITERIA[stem])) failures.push(`${rel}: review criteria differ from the pre-registered D-022 values (a change needs a new decision entry)`);
+    // 8e D-022: the two sets keep their fixed shape
+    const want22 = D022_SETS[stem];
+    if (want22) {
+      if (set.decision !== 'D-022') failures.push(`${rel}: 'decision' must be D-022`);
+      if (set.state_key !== want22.state_key) failures.push(`${rel}: state_key '${set.state_key}' != D-022 '${want22.state_key}'`);
+      if (p.evaluate !== want22.evaluate) failures.push(`${rel}: policy.evaluate '${p.evaluate}' != D-022 '${want22.evaluate}'`);
+      const gotQ = Object.entries(qs).map(([id, q]) => `${id}:${q.type}`).join(',');
+      const wantQ = Object.entries(want22.questions).map(([id, t]) => `${id}:${t}`).join(',');
+      if (gotQ !== wantQ) failures.push(`${rel}: questions [${gotQ}] != D-022 [${wantQ}]`);
+      if (!deepEqual(p.clear_when, want22.clear_when)) failures.push(`${rel}: policy.clear_when ${JSON.stringify(p.clear_when)} != D-022 ${JSON.stringify(want22.clear_when)}`);
+      if (!deepEqual(p.ref, want22.ref)) failures.push(`${rel}: policy.ref ${JSON.stringify(p.ref)} != D-022 ${JSON.stringify(want22.ref)}`);
+      for (const [id, q] of Object.entries(qs)) {
+        if (q.type === 'score' && !(Array.isArray(q.criteria) && q.criteria.length === 3)) failures.push(`${rel}: score '${id}' must have exactly 3 levels (D-022)`);
+      }
+    }
+    // 8e D-021: the three sets keep their fixed shape
+    const want21 = D021_SETS[stem];
+    if (want21) {
+      if (set.decision !== 'D-021') failures.push(`${rel}: 'decision' must be D-021`);
+      if (set.state_key !== want21.state_key) failures.push(`${rel}: state_key '${set.state_key}' != D-021 '${want21.state_key}'`);
+      if (p.evaluate !== want21.evaluate) failures.push(`${rel}: policy.evaluate '${p.evaluate}' != D-021 '${want21.evaluate}'`);
+      if (JSON.stringify(p.order) !== JSON.stringify(want21.order)) failures.push(`${rel}: policy.order ${JSON.stringify(p.order)} != D-021 ${JSON.stringify(want21.order)}`);
+      if (p.raise_only !== want21.raise_only) failures.push(`${rel}: policy.raise_only ${p.raise_only} != D-021 ${want21.raise_only}`);
+      const gotQ = Object.entries(qs).map(([id, q]) => `${id}:${q.type}`).join(',');
+      const wantQ = Object.entries(want21.questions).map(([id, t]) => `${id}:${t}`).join(',');
+      if (gotQ !== wantQ) failures.push(`${rel}: questions [${gotQ}] != D-021 [${wantQ}]`);
+      if (stem === 'checkpoint-triage') {
+        if (p.mode !== 'shadow') failures.push(`${rel}: policy.mode is '${p.mode}' — checkpoint-triage must stay shadow until a decision entry flips it (D-021)`);
+        if (!(p.clear_when && p.clear_when.guardrail === false)) failures.push(`${rel}: policy.clear_when.guardrail must be false (D-021)`);
+        if (JSON.stringify(p.outcomes) !== JSON.stringify(['default', 'other', 'redirect'])) failures.push(`${rel}: policy.outcomes must be ["default","other","redirect"] (D-021)`);
+      }
+    }
     if (stem === 'task-routing') {
       const got = Object.entries(qs).map(([id, q]) => `${id}:${q.type}`).sort().join(',');
       const want = Object.entries(TASK_ROUTING).map(([id, t]) => `${id}:${t}`).sort().join(',');
@@ -319,23 +463,139 @@ function read019(rel) {
       }
     }
   }
+  // 8e D-022: the top level of decisions/ holds exactly the six sets (task-routing, D-021 ×3, D-022 ×2)
+  if (fs.existsSync(decisionsDir)) {
+    const topFiles = fs.readdirSync(decisionsDir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort();
+    const wantFiles = ['task-routing', ...Object.keys(D021_SETS), ...Object.keys(D022_SETS)].map((s) => `${s}.json`).sort();
+    for (const f of wantFiles) if (!topFiles.includes(f)) failures.push(`decisions/${f}: missing (D-022)`);
+    for (const f of topFiles) if (!wantFiles.includes(f)) failures.push(`decisions/${f}: unexpected file at the top level of decisions/ (D-022: only ${wantFiles.join(', ')})`);
+  }
   // 8f consumers + scope fence (16b extends DECIDE_CONSUMERS)
   // The one prescribed locate command (W1): realpath-based, rejects any in-tree config/home copy.
-  // Both consumers must carry it verbatim; empty output is the keyless-equivalent path.
+  // All four consumers must carry it verbatim; empty output is the keyless-equivalent path.
   const LOCATE = 'node -e \'const f=require(`fs`),p=require(`path`),o=require(`os`),w=process.platform===`win32`;const k=(x)=>{try{const r=p.resolve(f.realpathSync.native(x));return w?r.toLowerCase():r}catch{return null}};const T=[k(process.cwd())];try{T.push(k(require(`child_process`).execFileSync(`git`,[`rev-parse`,`--show-toplevel`],{stdio:[`ignore`,`pipe`,`ignore`]}).toString().trim()))}catch{}const R=T.filter(Boolean),inT=(x)=>R.some((r)=>x===r||x.startsWith(r.endsWith(p.sep)?r:r+p.sep));for(const d of [process.env.CLAUDE_CONFIG_DIR,p.join(o.homedir(),`.claude`)]){if(!d)continue;const r=k(d);if(r&&inT(r))continue;const s=p.join(d,`soch-decide`,`scripts`,`decide.js`),t=k(s);if(t&&!inT(t))console.log(f.realpathSync.native(s));break}\'';
-  const cycle = read019(DECIDE_CONSUMERS[0]);
-  if (cycle !== null) {
-    for (const needle of ['Jev first pass (D-019)', '<printed path>" --status', 'right above the context gauge line', 'task-routing --in', 'with the Write tool', 'Empty output → no global copy', 'the global copy is the only copy ever run']) {
-      if (!cycle.includes(needle)) failures.push(`${DECIDE_CONSUMERS[0]}: missing '${needle}'`);
+  const NEEDLES = {
+    'skills/soch-cycle/SKILL.md': ['Jev first pass (D-019)', '<printed path>" --status', 'right above the context gauge line', 'task-routing --in', 'with the Write tool', 'Empty output → no global copy', 'the global copy is the only copy ever run',
+      'Jev clarity consult (D-021)', 'Jev escalation consult (D-021)', 'clarity-gate --in', 'verify-escalation --in', RAISE_GATE, RAISE_LADDER],
+    'skills/soch-fleet/SKILL.md': ['Jev first pass (D-019)', 'only the global copy is ever run', 'Empty output → the silent keyless-equivalent path',
+      'clarity-gate --in', 'verify-escalation --in', RAISE_GATE, RAISE_LADDER],
+    'skills/soch-debug/SKILL.md': ['Jev decision layer (D-019, D-021)'],
+    'agents/soch-orchestrator.md': ['Jev first pass (D-019)', 'task-routing --in', 'verify-escalation --in', RAISE_LADDER, 'exists only for the Jev input files'],
+    'skills/soch-progress/SKILL.md': ['Jev decision layer (D-019, D-022)', 'Jev handoff triage (D-022)', KEYLESS_QUIET],
+    'skills/soch-close/SKILL.md': ['Jev decision layer (D-019, D-022)', 'Jev handoff triage (D-022)', KEYLESS_QUIET],
+    'skills/soch-curate/SKILL.md': ['Jev decision layer (D-019, D-022)', 'Jev rubric consult (D-022)', 'curate-score --in', FENCE_CURATE, KEYLESS_QUIET, 'never posted'],
+  };
+  const consumerText = {};
+  for (const rel of DECIDE_CONSUMERS) consumerText[rel] = read019(rel);
+  for (const rel of DECIDE_CONSUMERS) {
+    const text = consumerText[rel];
+    if (text === null) continue;
+    for (const needle of NEEDLES[rel] || []) {
+      if (!text.includes(needle)) failures.push(`${rel}: missing '${needle}'`);
     }
   }
-  const fleet = read019(DECIDE_CONSUMERS[1]);
-  if (fleet !== null) {
-    for (const needle of ['Jev first pass (D-019)', 'only the global copy is ever run', 'Empty output → the silent keyless-equivalent path']) {
-      if (!fleet.includes(needle)) failures.push(`${DECIDE_CONSUMERS[1]}: missing '${needle}'`);
+  {
+    const orchRel = 'agents/soch-orchestrator.md';
+    if (consumerText[orchRel] !== null) {
+      const fm = frontmatter(path.join(ROOT, orchRel)) || {};
+      const tools = String(fm.tools || '').split(',').map((t) => t.trim()).filter(Boolean);
+      if (!tools.includes('Write')) failures.push(`${orchRel}: frontmatter tools lack 'Write' (D-021: Jev input files)`);
+      if (tools.includes('Edit')) failures.push(`${orchRel}: frontmatter tools include 'Edit' (D-021: Write only, for Jev input files)`);
     }
   }
-  for (const [rel, text] of [[DECIDE_CONSUMERS[0], cycle], [DECIDE_CONSUMERS[1], fleet]]) {
+  // the D-021 triage block: one start/end pair in order per consumer, identical to the cycle's
+  const triage = {};
+  for (const rel of TRIAGE_CONSUMERS) {
+    const text = consumerText[rel];
+    if (text === null) continue;
+    if (!text.includes('D-021')) failures.push(`${rel}: does not cite D-021`);
+    const starts = text.split(TRIAGE_START).length - 1;
+    const ends = text.split(TRIAGE_END).length - 1;
+    if (starts !== 1) failures.push(`${rel}: expected exactly one '${TRIAGE_START}', found ${starts}`);
+    if (ends !== 1) failures.push(`${rel}: expected exactly one '${TRIAGE_END}', found ${ends}`);
+    if (starts === 1 && ends === 1) {
+      const a = text.indexOf(TRIAGE_START);
+      const b = text.indexOf(TRIAGE_END);
+      if (b < a) { failures.push(`${rel}: D-021 triage end marker precedes the start marker`); continue; }
+      triage[rel] = text.slice(a, b + TRIAGE_END.length).split('\n').map((l) => l.trimEnd());
+    }
+  }
+  const cycleRel = TRIAGE_CONSUMERS[0];
+  const ref = triage[cycleRel];
+  if (ref) {
+    const block = ref.join('\n');
+    for (const needle of ['the user is still asked every time', '`decision` checkpoints only', '`human-verify` and `human-action` checkpoints are never triaged', 'Guardrail first, before any call', 'never send this checkpoint to decide.js', "logs Jev's verdict and the user's actual answer as one pair", 'checkpoint-triage --in']) {
+      if (!block.includes(needle)) failures.push(`${cycleRel}: D-021 triage block missing '${needle}'`);
+    }
+    const g = block.indexOf('Guardrail first, before any call');
+    const c = block.indexOf('checkpoint-triage --in');
+    if (g >= 0 && c >= 0 && !(g < c)) failures.push(`${cycleRel}: D-021 triage block runs 'checkpoint-triage --in' before 'Guardrail first, before any call' (guardrail must come first)`);
+    for (const rel of TRIAGE_CONSUMERS.slice(1)) {
+      const other = triage[rel];
+      if (!other) continue;
+      const n = Math.max(ref.length, other.length);
+      for (let i = 0; i < n; i++) {
+        if (ref[i] !== other[i]) {
+          failures.push(`${rel}: D-021 triage block differs from ${cycleRel} at block line ${i + 1}`);
+          break;
+        }
+      }
+    }
+  }
+  // the D-022 handoff-triage block: one start/end pair in order in progress and close, identical text
+  const handoff = {};
+  for (const rel of [...HANDOFF_CONSUMERS, CURATE_CONSUMER]) {
+    const text = consumerText[rel];
+    if (text !== null && !text.includes('D-022')) failures.push(`${rel}: does not cite D-022`);
+  }
+  for (const rel of HANDOFF_CONSUMERS) {
+    const text = consumerText[rel];
+    if (text === null) continue;
+    const starts = text.split(HANDOFF_START).length - 1;
+    const ends = text.split(HANDOFF_END).length - 1;
+    if (starts !== 1) failures.push(`${rel}: expected exactly one '${HANDOFF_START}', found ${starts}`);
+    if (ends !== 1) failures.push(`${rel}: expected exactly one '${HANDOFF_END}', found ${ends}`);
+    if (starts === 1 && ends === 1) {
+      const a = text.indexOf(HANDOFF_START);
+      const b = text.indexOf(HANDOFF_END);
+      if (b < a) { failures.push(`${rel}: D-022 handoff-triage end marker precedes the start marker`); continue; }
+      handoff[rel] = text.slice(a, b + HANDOFF_END.length).split('\n').map((l) => l.trimEnd());
+    }
+  }
+  {
+    const [progRel, closeRel] = HANDOFF_CONSUMERS;
+    const hp = handoff[progRel];
+    if (hp) {
+      const block = hp.join('\n');
+      for (const needle of ['handoff-triage --in', FENCE_HANDOFF, "logged next to Jev's reading and never sent", "Never state the row's declared type"]) {
+        if (!block.includes(needle)) failures.push(`${progRel}: D-022 handoff-triage block missing '${needle}'`);
+      }
+      const hc = handoff[closeRel];
+      if (hc) {
+        const n = Math.max(hp.length, hc.length);
+        for (let i = 0; i < n; i++) {
+          if (hp[i] !== hc[i]) {
+            failures.push(`${closeRel}: D-022 handoff-triage block differs from ${progRel} at block line ${i + 1}`);
+            break;
+          }
+        }
+      }
+    }
+    const cur = consumerText[CURATE_CONSUMER];
+    if (cur !== null && cur.includes(HANDOFF_START)) failures.push(`${CURATE_CONSUMER}: must not carry the D-022 handoff-triage block`);
+  }
+  // D-022 scope OUT: no Jev in the child CLAUDE.md ritual
+  {
+    const kickRel = 'skills/soch-kickoff/SKILL.md';
+    const kick = read019(kickRel);
+    if (kick !== null) {
+      const a = kick.indexOf(RITUAL_START);
+      const b = kick.indexOf(RITUAL_END);
+      if (a >= 0 && b > a && kick.slice(a, b).includes('Jev')) failures.push(`${kickRel}: the D-020 ritual block mentions Jev (D-022 scope OUT)`);
+    }
+  }
+  for (const rel of DECIDE_CONSUMERS) {
+    const text = consumerText[rel];
     if (text !== null && !text.includes('D-019')) failures.push(`${rel}: does not cite D-019`);
     if (text !== null && !(LOCATE.includes('realpathSync') && text.includes(LOCATE))) failures.push(`${rel}: lacks the verbatim realpathSync locate one-liner (D-019 distribution fence)`);
     // summaries go through a Write-tool file, never the shell (a summary line `EOF` ends a heredoc)
@@ -366,6 +626,7 @@ function read019(rel) {
       const missing = ['ts', 'set', 'mode', 'model_requested', 'status'].filter((k) => !(k in o));
       if (missing.length) failures.push(`${logRel}: line ${i + 1} lacks ${missing.join(', ')}`);
       if (o.http_status === 200 && (o.model == null || o.request_id == null || o.usage == null)) failures.push(`${logRel}: line ${i + 1} is HTTP 200 but lacks model/request_id/usage`);
+      if ('origin' in o && !['consult', 'calibration'].includes(o.origin)) failures.push(`${logRel}: line ${i + 1} has origin '${o.origin}' (D-022: consult or calibration)`);
     });
   }
   // 8j scope — Jev is a development-workflow tool, never part of the apps built with soch (the maintainer, 2026-09-30)
@@ -400,4 +661,4 @@ if (failures.length) {
   for (const f of failures) console.error(`  ✗ ${f}`);
   process.exit(1);
 }
-console.log('PASS — agents, skills, bilingual docs, manifests, D-018 routing, variant body sync, D-020 portfolio wiring, and the D-019 decision layer all conform.');
+console.log('PASS — agents, skills, bilingual docs, manifests, D-018 routing, variant body sync, D-020 portfolio wiring, and the D-019/D-021/D-022 decision layer all conform.');
