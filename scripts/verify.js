@@ -6,6 +6,9 @@
  *  2. Every agent/skill description carries BOTH English and Spanish trigger phrases.
  *  3. Every bilingual doc has both "## English" and "## Español" sections.
  *  4. Plugin manifests parse and versions match package.json.
+ *  5. Routing (D-018): the agents/soch-*.md roster equals the ROUTING keys exactly, and
+ *     every agent's model/effort matches its ROUTING entry (effort required for all).
+ *  6. Variant body sync (S-003): each SYNC_FAMILIES member's body equals the first member's.
  * Exit 0 = pass, 1 = fail (with findings).
  */
 'use strict';
@@ -18,6 +21,31 @@ const VALID_MODELS = ['fable', 'opus', 'sonnet', 'haiku', 'inherit'];
 const VALID_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max', 'inherit'];
 const failures = [];
 
+// D-018 — the single executable copy of the routing table
+const ROUTING = {
+  'soch-executor-lite': ['sonnet', 'medium'],
+  'soch-executor': ['opus', 'medium'],
+  'soch-executor-deep': ['opus', 'high'],
+  'soch-code-verifier-lite': ['sonnet', 'medium'],
+  'soch-code-verifier': ['sonnet', 'high'],
+  'soch-code-verifier-deep': ['fable', 'high'],
+  'soch-orchestrator': ['opus', 'high'],
+  'soch-planner': ['opus', 'high'],
+  'soch-debugger': ['fable', 'high'],
+  'soch-security-auditor': ['fable', 'high'],
+  'soch-architect': ['fable', 'high'],
+  'soch-researcher': ['opus', 'medium'],
+  'soch-ui-researcher': ['opus', 'high'],
+  'soch-scribe': ['sonnet', 'low'],
+  'soch-mapper': ['haiku', 'low'],
+};
+// S-003 — variant families whose bodies (everything below the frontmatter and the
+// one-line reason comment) must stay identical to the first member.
+const SYNC_FAMILIES = [
+  ['soch-executor', 'soch-executor-lite', 'soch-executor-deep'],
+  ['soch-code-verifier', 'soch-code-verifier-lite', 'soch-code-verifier-deep'],
+];
+
 function frontmatter(file) {
   const text = fs.readFileSync(file, 'utf8').replace(/^﻿/, ''); // strip UTF-8 BOM (common on Windows)
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
@@ -28,6 +56,19 @@ function frontmatter(file) {
     if (kv) fm[kv[1]] = kv[2].trim();
   }
   return fm;
+}
+
+// Body = text after the closing frontmatter '---', first <!-- … --> comment removed,
+// CRLF→LF, trailing whitespace trimmed (per line and at the end).
+function body(file) {
+  const text = fs.readFileSync(file, 'utf8').replace(/^﻿/, '').replace(/\r\n/g, '\n');
+  const m = text.match(/^---\n[\s\S]*?\n---\n?/);
+  const rest = m ? text.slice(m[0].length) : text;
+  return rest
+    .replace(/<!--[\s\S]*?-->/, '')
+    .split('\n').map((l) => l.trimEnd()).join('\n')
+    .replace(/^\n+/, '')
+    .trimEnd();
 }
 
 // Spanish is detectable by our convention marker "ES" plus at least one
@@ -91,9 +132,44 @@ for (const rel of ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.jso
   }
 }
 
+// 5: routing (D-018) — roster exactness + model/effort per agent (effort required)
+const agentFiles = fs.readdirSync(agentsDir).filter((f) => /^soch-.*\.md$/.test(f));
+for (const f of agentFiles) {
+  const expected = ROUTING[f.replace(/\.md$/, '')];
+  if (!expected) { failures.push(`agents/${f}: not in the D-018 ROUTING table`); continue; }
+  const fm = frontmatter(path.join(agentsDir, f));
+  if (!fm) continue; // already reported by check 1
+  if (!fm.effort) failures.push(`agents/${f}: missing frontmatter field 'effort' (required by D-018)`);
+  const got = `${fm.model || '(none)'}/${fm.effort || '(none)'}`;
+  const want = expected.join('/');
+  if (got !== want) failures.push(`agents/${f}: model/effort ${got} != D-018 ${want}`);
+}
+for (const name of Object.keys(ROUTING)) {
+  if (!agentFiles.includes(`${name}.md`)) failures.push(`agents/${name}.md: in the D-018 ROUTING table but the file is missing`);
+}
+
+// 6: variant body sync (S-003) — every member's body must equal the first member's
+for (const [first, ...rest] of SYNC_FAMILIES) {
+  const firstFile = path.join(agentsDir, `${first}.md`);
+  if (!fs.existsSync(firstFile)) continue; // already reported by check 5
+  const ref = body(firstFile).split('\n');
+  for (const member of rest) {
+    const memberFile = path.join(agentsDir, `${member}.md`);
+    if (!fs.existsSync(memberFile)) continue; // already reported by check 5
+    const lines = body(memberFile).split('\n');
+    const n = Math.max(ref.length, lines.length);
+    for (let i = 0; i < n; i++) {
+      if (ref[i] !== lines[i]) {
+        failures.push(`agents/${member}.md: body differs from agents/${first}.md at body line ${i + 1}`);
+        break;
+      }
+    }
+  }
+}
+
 if (failures.length) {
   console.error(`FAIL — ${failures.length} finding(s):`);
   for (const f of failures) console.error(`  ✗ ${f}`);
   process.exit(1);
 }
-console.log('PASS — agents, skills, bilingual docs, and manifests all conform.');
+console.log('PASS — agents, skills, bilingual docs, manifests, D-018 routing, and variant body sync all conform.');

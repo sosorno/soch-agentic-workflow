@@ -2,7 +2,7 @@
 
 ## English
 
-A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Ten core agents, thirteen skills, file-based state, and goal-backward verification — no sprawl.
+A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Fifteen core agents, thirteen skills, file-based state, and goal-backward verification — no sprawl.
 
 ### What you get
 
@@ -19,7 +19,10 @@ A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude 
 - **`/soch-harvest`** — send a proven project-local improvement to the core repo as a scored candidate issue.
 - **`/soch-curate`** — evaluate candidate issues in the core repo (rubric + vetoes); the gate that keeps the core minimal while it evolves.
 - **soch-architect** (agent, advisory) — architecture through the external [archify](https://github.com/tt-a1i/archify) skill: a planned baseline per milestone, alignment diagrams for a structural fork or a debug hypothesis, and a planned-vs-built drift check at milestone close. Never auto-triggered — kickoff, clarify, cycle, debug, fleet, progress, retro, and close *suggest* it in one line and you decide (D-017).
-- **10 core agents** with declared model tiers (fable/opus/sonnet/haiku), declared reasoning effort, and minimal tools — see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning; post-ship UI feedback flows as amendments (`docs/ui-amendments.md`) consolidated into the contract — traceable without bloating it (D-012).
+- **soch-debugger** (agent, fable/high) — the investigator behind `/soch-debug`: falsifies hypotheses, passes a five-field reasoning gate before any fix, applies small fixes itself and returns bounded ones with validation commands; never writes shared docs (D-018).
+- **soch-security-auditor** (agent, fable/high, read-only) — assume-exploitable review of a named surface with file:line evidence and BLOCKER/WARNING findings; never fixes, opt-in only (spawned on your request, never automatically). Model-level review, not a runtime scanner (D-013, D-018).
+- **Difficulty-banded routing (D-018):** each task is scored 0–8 and the score picks both the executor and its verifier — under 3 sonnet/medium, 3–7.5 opus/medium executed and sonnet/high verified, over 7.5 opus/high executed and fable/high verified; orchestration and planning run opus/high, debugging and security fable/high.
+- **15 core agents** with declared model tiers (fable/opus/sonnet/haiku), declared reasoning effort, and minimal tools — see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning; post-ship UI feedback flows as amendments (`docs/ui-amendments.md`) consolidated into the contract — traceable without bloating it (D-012).
 
 ### Install
 
@@ -56,7 +59,7 @@ Semver in `CHANGELOG.md`. Every agent or skill change bumps the version. See `do
 
 ## Español
 
-Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, bilingüe (EN/ES) y agnóstico al stack — diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Diez agentes centrales, trece skills, estado en archivos y verificación desde el objetivo hacia atrás — sin sobrecarga.
+Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, bilingüe (EN/ES) y agnóstico al stack — diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Quince agentes centrales, trece skills, estado en archivos y verificación desde el objetivo hacia atrás — sin sobrecarga.
 
 ### Qué incluye
 
@@ -73,7 +76,10 @@ Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, biling�
 - **`/soch-harvest`** — envía una mejora local probada al repo central como issue candidato con puntaje.
 - **`/soch-curate`** — evalúa los issues candidatos en el repo central (rúbrica + vetos); la compuerta que mantiene el núcleo mínimo mientras evoluciona.
 - **soch-architect** (agente, consultivo) — arquitectura a través de la skill externa [archify](https://github.com/tt-a1i/archify): línea base planeada por hito, diagramas de alineación para una bifurcación estructural o una hipótesis de depuración, y chequeo de desvío construido-vs-planeado al cerrar el hito. Nunca se dispara solo — kickoff, clarify, cycle, debug, fleet, progress, retro y close lo *sugieren* en una línea y tú decides (D-017).
-- **10 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku), esfuerzo de razonamiento declarado y herramientas mínimas — ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear; el feedback de UI posterior fluye como adendas (`docs/ui-amendments.md`) consolidadas en el contrato — trazable sin engordarlo (D-012).
+- **soch-debugger** (agente, fable/high) — el investigador detrás de `/soch-debug`: falsifica hipótesis, pasa una compuerta de razonamiento de cinco campos antes de cualquier arreglo, aplica arreglos pequeños él mismo y devuelve los acotados con comandos de validación; nunca escribe docs compartidos (D-018).
+- **soch-security-auditor** (agente, fable/high, solo lectura) — revisión que asume explotabilidad sobre una superficie nombrada, con evidencia archivo:línea y hallazgos BLOCKER/WARNING; nunca arregla, solo bajo pedido (se lanza cuando lo pides, nunca automáticamente). Revisión a nivel de modelo, no un escáner en ejecución (D-013, D-018).
+- **Ruteo por banda de dificultad (D-018):** cada tarea recibe un puntaje 0–8 y el puntaje elige ejecutor y verificador — menos de 3 sonnet/medium, 3–7.5 ejecuta opus/medium y verifica sonnet/high, más de 7.5 ejecuta opus/high y verifica fable/high; orquestación y planificación corren en opus/high, depuración y seguridad en fable/high.
+- **15 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku), esfuerzo de razonamiento declarado y herramientas mínimas — ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear; el feedback de UI posterior fluye como adendas (`docs/ui-amendments.md`) consolidadas en el contrato — trazable sin engordarlo (D-012).
 
 ### Instalación
 

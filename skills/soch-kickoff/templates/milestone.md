@@ -4,7 +4,7 @@
 
 **Goal (user-observable):** {{what a user can do when this ships}}
 
-**Truths that must hold:** <!-- goal-backward: derived from the goal, checked by soch-code-verifier -->
+**Truths that must hold:** <!-- goal-backward: derived from the goal, checked by the soch-code-verifier tier its difficulty score prescribes (D-018) -->
 1. {{truth}}
 2. {{truth}}
 

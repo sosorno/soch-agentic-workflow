@@ -17,10 +17,11 @@ sketch: Small script or soch-forge job: after the last GSD project migrates, rem
 - 2026-09-30 — resolved: GSD fully uninstalled 2026-08-03 (archived in a private archive repo, restorable via sync.ps1 -Mode restore).
 
 ## S-003 — Watch effort-routing granularity; Workflow per-call effort is the fallback (2026-07-27)
-status: new
+status: done
 type: rule
 trigger: v0.7.0 shipped two executor effort tiers (medium / deep-high) because Claude Code can't override effort per Agent call. Two tiers may prove too coarse, and the ≥5 rubric threshold is uncalibrated — no live task has been scored yet.
 sketch: After a few project-x cycles, check learnings for rubric surprises (tasks mis-tiered in either direction). If two tiers are too coarse, the rejected D-011 alternative — Workflow scripts, where agent(prompt, {effort}) is per-call — becomes the upgrade path for cycle/fleet. Also watch whether the deep variant's duplicated body drifts from soch-executor (sync comment is the only guard; verify.js could diff the bodies).
+resolution: 2026-09-30 — resolved by v0.14.0 (D-018): three executor tiers, verify.js body-sync check
 
 ## S-004 — verify.js invariant: session-scale skills carry the shared sections (2026-08-06)
 status: new

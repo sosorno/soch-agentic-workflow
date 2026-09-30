@@ -2,6 +2,26 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.14.0] — 2026-09-30
+
+The routing release (D-018): a continuous difficulty score picks the executor AND the verifier tier per task; orchestration moves to opus; diagnosis and security get dedicated fable agents.
+
+### Added
+- **5 agents (15 total):** soch-executor-lite (sonnet/medium), soch-code-verifier-lite (sonnet/medium), soch-code-verifier-deep (fable/high), **soch-debugger** (fable/high — the investigator behind soch-debug), **soch-security-auditor** (fable/high, read-only, opt-in only, never auto-spawned; model-level review, not a scanner — D-013). Each variant body is identical to its standard agent.
+- **Per-task difficulty from the planner** — soch-planner emits score + the four signals for every task; the cycle's Act stage may override and records the final value in state.md.
+
+### Changed
+- **Agent retiers** — soch-orchestrator and soch-planner → opus/high (explicit `model:`, not inherit); soch-code-verifier → sonnet/high; every agent declares model + effort per the D-018 table.
+- **Routing bands** — score <3 lite, 3–7.5 standard, >7.5 deep (executor and verifier alike); a phase's verifier tier = its highest-scoring task; failure escalates one rung lite → standard → deep. Integer consequence: only 8/8 reaches >7.5; the cut-off anticipates the continuous scores of v0.16.0.
+- **Model gate (D-015)** — intended session profile is now opus-tier (fable passes).
+- **soch-cycle, soch-fleet** — bands for executor and verifier, scores written to state.md before the wave, fleet integration verifier at the milestone's highest phase score. **soch-debug** — now a router around soch-debugger.
+- **Profile retired (OQ-3)** — the quality/budget profile is gone from soch-fleet, kickoff, migrate and the project template; the difficulty score is the only routing lever.
+- **scripts/verify.js** — enforces the D-018 routing table and the variant body sync (closes S-003).
+- **README** — fifteen agents, debugger and security-auditor listed, tiering stated.
+
+### Decision
+- **D-018** — supersedes D-001's tier table, D-007's profile clause, D-011's ≥5 threshold and its verifier-never-downgraded clause (the <3 sonnet/medium verifier is a dated exception), and D-015's inherit rationale.
+
 ## [0.13.0] — 2026-08-30
 
 The architect release (D-017): architecture as a first-class, *advisory* participant in planning, problem-solving, and milestone close.
