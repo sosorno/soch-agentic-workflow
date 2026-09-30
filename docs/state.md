@@ -5,11 +5,7 @@
 
 ## Current focus
 
-2026-09-30 — 16a (v0.16.0, Jev core + task routing, D-019) VERIFIED, uncommitted, pending commit + release. Scores: 16a-T1 → 6 (2/1/2/1) soch-executor · 16a-T2 → 2 (1/0/1/0) soch-executor-lite · 16a-T3 → 5 (2/1/1/1) soch-executor. Gates:
-- soch-code-verifier PASS twice (before and after hardening, 0 blockers).
-- soch-security-auditor: FAIL (1 blocker: 4xx error_body sliced before scrub, leaking a key prefix into the committed log), then fixed; re-audit PASS with 6 warnings, fixed; focused re-audit PASS with 2 warnings, fixed (no API free text logged for 4xx; exact realpathSync locate one-liner; project copies never run).
-- decide.test.js 36 cases PASS; verify.js PASS (check 8 incl. 8j scope).
-- Shadow gate: condition 3 failed (confidence jitter 0.09 > 0.03); the maintainer chose (iii): live with confidence_margin 0.10; Noul suggestions at 0.80; decided share 0.46 at 0.10.
+2026-09-30 — v0.16.0 (16a, Jev decision layer, D-019) RELEASED: commit 83454f1, tag v0.16.0 pushed, CI verify green (run 36767000969), installed to both profiles (29 items each; ~/.claude/soch-decide present, --status enabled with the key). Gates (condensed): scores T1 → 6 soch-executor, T2 → 2 soch-executor-lite, T3 → 5 soch-executor; soch-code-verifier PASS x2 (0 blockers); soch-security-auditor FAIL (4xx error_body key-prefix leak) → fixed → PASS (6 warnings fixed) → focused PASS (2 warnings fixed); decide.test.js 36 PASS; verify.js PASS (8j); shadow gate condition 3 failed (jitter 0.09 > 0.03), the maintainer chose (iii) confidence_margin 0.10 (Noul suggestions 0.80, decided share 0.46).
 Previous: v0.15.0 (D-020) SHIPPED (f8fcd4e, tag v0.15.0, CI green, both profiles, 28 items).
 
 Previous: v0.14.0 SHIPPED (routing overhaul, D-018). Commits 4b9f393 (14a agents + D-018), 3ef978a (14b skills routing + gate), e13c25b (14c verify.js + docs); tag v0.14.0 pushed; CI verify green (run 36739874472). Installed to both profiles (profile-a + profile-b): 28 items, 15 agents + 13 skills. Global ~/.claude/CLAUDE.md routing/effort sections rewritten to D-018 (backup in session scratchpad). All three sub-phases verifier PASS. Open questions OQ-1..4 resolved by the maintainer (explicit opus; auditor opt-in; profile retired; fleet integration = milestone max). Curate verdicts posted: #8 (protocol accepted, soch-handoff skill ITERATE), #9, #10 accepted; orchestrator portfolio mode dropped from v0.15.0 (no issue evidence). Nothing mid-flight.
@@ -60,15 +56,15 @@ Previous: v0.14.0 SHIPPED (routing overhaul, D-018). Commits 4b9f393 (14a agents
 - 2026-09-30: 16a (v0.16.0, D-019) built uncommitted + gated: T1 → 6 executor, T2 → 2 lite, T3 → 5 executor; soch-code-verifier PASS x2 (0 blockers); soch-security-auditor FAIL (4xx error_body key-prefix leak) → fixed → PASS (6 warnings fixed) → focused PASS (2 warnings fixed); decide.test.js 36 PASS; verify.js PASS (8j); shadow gate condition 3 failed, the maintainer chose (iii) confidence_margin 0.10 (Noul 0.80, decided share 0.46).
 - 2026-09-30: the maintainer — Jev scope made explicit: a development-workflow tool, never part of the apps built with soch (D-019 Scope bullet, README EN/ES, verify 8j)
 - 2026-09-30: the maintainer — Jev will also triage checkpoints (which decisions truly need him vs sensible reversible defaults) to reduce his involvement → planned as `checkpoint-triage` in 16b
+- 2026-09-30: v0.16.0 released — 16a Jev decision layer (D-019): commit 83454f1, tag v0.16.0 pushed, CI verify green (run 36767000969), installed to both profiles (29 items each; ~/.claude/soch-decide present, --status enabled with the key).
 
 ## Next action
 
-**Resume here (16a verified):**
-A. Commit 16a (explicit paths including docs/decision-log.jsonl, decisions/, scripts/decide.js, scripts/decide.test.js), then `node bin/install.js` (expect 29 items) and `CLAUDE_CONFIG_DIR=C:/Users/<profile-b>/.claude node bin/install.js`, then tag v0.16.0 + push (ask the maintainer first), then CI green. CI has no key, so it exercises the keyless path plus the mock suite.
-B. Human-verify in a fresh session after restart: one /soch-cycle with TYPESAFE_API_KEY unset → routing identical to v0.15.0 plus exactly one reminder line right above the gauge; then with the key → score lines tagged jev and decision-log lines appended.
-C. 16b (v0.16.1): clarity-gate + verify-escalation + NEW checkpoint-triage question set. Guardrail, always escalated to the maintainer regardless of Jev: irreversible or outward-facing actions (push, publish, delete, send messages), security, changing a locked decision, unapproved spend. Low confidence → ask him as today; no key → no change; every triage logged for his after-the-fact review.
-D. 16c (v0.16.2): handoff-triage + curate-score + first threshold review from the log.
-E. Operational: the maintainer decides #8 (close, or keep open labeled `iterating`); commit the client-a parent state.md Done line from a profile-b session (git refuses the profile-a user there: dubious ownership); ask TypeSafe for their deprecation/retirement policy and any end-of-life date for `jev-1.13.0`; client-a pilot of the D-020 ledger (map `legacy-handoffs/` Spanish states to emitted→received→processed→closed; log friction as evidence for S-006).
+**Resume here (v0.16.0 released):**
+A. Human-verify in a fresh session after restarting Claude Code in both profiles: one /soch-cycle with TYPESAFE_API_KEY unset → routing identical to v0.15.0 plus exactly one reminder line right above the gauge; then with the key → score lines tagged jev and decision-log lines appended.
+B. 16b (v0.16.1): clarity-gate + verify-escalation + NEW checkpoint-triage question set. Guardrail, always escalated to the maintainer regardless of Jev: irreversible or outward-facing actions (push, publish, delete, send messages), security, changing a locked decision, unapproved spend. Low confidence → ask him as today; no key → no change; every triage logged for his after-the-fact review.
+C. 16c (v0.16.2): handoff-triage + curate-score + first threshold review from the log.
+D. Operational: the maintainer decides #8 (close, or keep open labeled `iterating`); commit the client-a parent state.md Done line from a profile-b session (git refuses the profile-a user there: dubious ownership); ask TypeSafe for their deprecation/retirement policy and any end-of-life date for `jev-1.13.0`; client-a pilot of the D-020 ledger (map `legacy-handoffs/` Spanish states to emitted→received→processed→closed; log friction as evidence for S-006).
 
 Older queue (item 0 removed — superseded by the v0.14/v0.15 restart + client-a lines):
 
