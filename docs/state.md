@@ -55,7 +55,7 @@ Previous: v0.14.0 SHIPPED (routing overhaul, D-018). Commits 4b9f393 (14a agents
 ## Next action
 
 **Resume here (after v0.15.0 build):**
-A. DONE 2026-09-30 except: (i) the maintainer decides #8 — close, or keep open labeled `iterating` (soch-handoff skill track); (ii) restart open Claude Code sessions in both profiles (skills/agents load at launch).
+A. DONE 2026-09-30 except: (i) the maintainer decides #8 — close, or keep open labeled `iterating` (soch-handoff skill track); (ii) restart open Claude Code sessions in both profiles (skills/agents load at launch); (iii) client-a parent state.md Done line (v0.15.0 note) is written but UNCOMMITTED — commit it from a profile-b session (git refuses the profile-a user there: dubious ownership).
 B. client-a pilot of the D-020 ledger: map the `legacy-handoffs/` Spanish states to the English tokens (emitted→received→processed→closed); log friction as evidence for S-006 (execute-from-parent / orchestrator portfolio mode).
 C. v0.16.0 TypeSafe: first resolve the Jev pin question (`jev-1.13.0` not listed by /v1/models; only jev-latest / jev-preview) — test a direct call and check docs. The redacted English summary doubles as translation for Spanish projects. Consider a shadow run comparing Jev scores vs the agents' own scores on #8–#10 and v0.14.0/v0.15.0 task difficulties.
 
