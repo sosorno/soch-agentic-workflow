@@ -9,7 +9,7 @@ Convert a GSD project (`.planning/`) to soch (`docs/`) — opt-in, reviewed wher
 
 ## Model gate (D-015) — before anything else
 
-soch assumes a fable-tier session: agents that omit `model` (planner, orchestrator, code-verifier) INHERIT the session model, so a weaker session model silently downgrades exactly the agents that must be strongest. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT fable- or opus-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Fable/opus sessions pass silently — the gate costs nothing on the intended profile.
+soch's intended session profile is opus-tier (fable passes too): the session context itself runs this skill's gates, difficulty scoring, and routing, and the D-018 routing table assumes that judgment runs on at least opus. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT opus- or fable-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Opus/fable sessions pass silently — the gate costs nothing on the intended profile.
 
 ## Preconditions
 
@@ -34,7 +34,7 @@ soch assumes a fable-tier session: agents that omit `model` (planner, orchestrat
 
 1. Read `.planning/` fully. Build the mapped content in memory.
 2. Present the decisions extraction (the reviewed step) — wait for approval. Everything else, show as a summary table.
-3. Write `docs/`, filling BOTH EN/ES sections of the bilingual templates. Set `profile` in project.md (default `quality`). Create an empty `suggestions.md`; GSD todos that are improvement ideas (rather than work items) land there instead of roadmap.
+3. Write `docs/`, filling BOTH EN/ES sections of the bilingual templates. Create an empty `suggestions.md`; GSD todos that are improvement ideas (rather than work items) land there instead of roadmap.
 4. Rename `.planning/` → `.planning-archive/` (never delete). Add a line to the project's CLAUDE.md pointing at `docs/state.md`.
 5. Commit: `chore: migrate GSD .planning/ to soch docs/ (archive kept)`.
 

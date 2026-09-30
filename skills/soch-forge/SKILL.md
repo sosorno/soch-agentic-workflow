@@ -22,7 +22,7 @@ Besides direct requests, check `docs/suggestions.md` for `new`/`iterating` entri
 Read `docs/` and enough code to ground the new artifact in THIS project's domain. Then produce, following repo conventions exactly:
 
 - **For a skill:** a folder under `.claude/skills/<name>/` with SKILL.md — frontmatter `name` + pushy bilingual `description` (EN and ES trigger phrases; test phrases a real user would type), body in English with detect-and-reply-in-user's-language.
-- **For an agent:** `.claude/agents/<name>.md` — frontmatter `name`, bilingual `description`, minimal `tools`, declared `model` (+ `effort` if not default) with a one-line reason comment. Route by tier: judgment/verification → fable, research/execution → opus, mechanical → sonnet/haiku.
+- **For an agent:** `.claude/agents/<name>.md` — frontmatter `name`, bilingual `description`, minimal `tools`, declared `model` (+ `effort` if not default) with a one-line reason comment. Route by tier (D-018): orchestration/planning/research/execution → opus by difficulty band, debugging/security/top-band verification → fable, mechanical → sonnet/haiku, verification tiered sonnet→fable by band.
 - **For a loop:** a skill whose body sequences existing agents with a verification gate. A loop with no gate is not a loop, it's a hope.
 
 Every generated artifact MUST include a **verification section**: how to check it works (for skills: a trigger test in both languages + expected behavior; for agents: a sample delegation with expected output shape).

@@ -9,7 +9,7 @@ The learning loop: the repo improves project over project, or it's just scaffold
 
 ## Model gate (D-015) — before anything else
 
-soch assumes a fable-tier session: agents that omit `model` (planner, orchestrator, code-verifier) INHERIT the session model, so a weaker session model silently downgrades exactly the agents that must be strongest. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT fable- or opus-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Fable/opus sessions pass silently — the gate costs nothing on the intended profile.
+soch's intended session profile is opus-tier (fable passes too): the session context itself runs this skill's gates, difficulty scoring, and routing, and the D-018 routing table assumes that judgment runs on at least opus. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT opus- or fable-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Opus/fable sessions pass silently — the gate costs nothing on the intended profile.
 
 ## Flow
 
@@ -27,7 +27,7 @@ soch assumes a fable-tier session: agents that omit `model` (planner, orchestrat
 
 4. **Propose system changes — as diffs, for approval.** For each lesson whose rule belongs in the system: show a concrete diff to `CLAUDE.md`, a SKILL.md, or an agent definition. NEVER apply without the user's OK. On approval: apply, bump the version in `CHANGELOG.md` (patch for wording, minor for behavior), and log the change.
 
-5. **Track maturity.** Count accepted retro-driven improvements in CHANGELOG history. At ≥5, remind the user the system is ready to freeze a stable v1.0 (roadmap M4).
+5. **Track maturity.** Count accepted retro-driven improvements in CHANGELOG history. At 5 or more, remind the user the system is ready to freeze a stable v1.0 (roadmap M4).
 
 ## Rules
 

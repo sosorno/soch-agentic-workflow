@@ -8,7 +8,6 @@
 
 **Constraints:** {{deadlines, integrations, non-negotiables — cross-reference decisions.md IDs}}
 **Out of scope:** {{explicitly excluded, with reason}}
-**Profile:** {{quality | budget}} <!-- model routing for cycles/fleet: quality = fable orchestration, budget = opus; verifiers always fable -->
 
 
 ## Español
@@ -19,5 +18,4 @@
 
 **Restricciones:** {{plazos, integraciones, innegociables — referenciar IDs de decisions.md}}
 **Fuera de alcance:** {{excluido explícitamente, con razón}}
-**Profile:** {{quality | budget}} <!-- ruteo de modelos para cycle/fleet: quality = orquestación fable, budget = opus; verificadores siempre fable -->
 

@@ -1,19 +1,19 @@
 ---
 name: soch-debug
-description: Systematic debugging with a persistent session file, hypothesis falsification, and a mandatory reasoning gate before any fix. Use for "debug this", "there's a bug in X", "why is this failing", "investigate this error". ES - depurar esto, hay un bug en, por qué falla, investigar el error, encontrar la causa.
+description: Systematic debugging with a persistent session file, hypothesis falsification, and a mandatory reasoning gate before any fix - the skill routes the investigation to the soch-debugger agent and owns the user and the shared docs. Use for "debug this", "there's a bug in X", "why is this failing", "investigate this error". ES - depurar esto, hay un bug en, por qué falla, investigar el error, encontrar la causa.
 ---
 
 # soch-debug
 
-Scientific-method debugging that survives context resets: the session file is the brain, the conversation is scratch paper. Detect the user's language (English or Spanish) and reply in it.
+Scientific-method debugging that survives context resets: the session file is the brain, the conversation is scratch paper. This skill runs in the main context as a **router** (protocol C): it owns the user, the shared docs (`docs/learnings.md`), and every routing decision; `soch-debugger` (fable/high, fresh context) owns the investigation and the session file. Detect the user's language (English or Spanish) and reply in it.
 
 ## Model gate (D-015) — before anything else
 
-soch assumes a fable-tier session: agents that omit `model` (planner, orchestrator, code-verifier) INHERIT the session model, so a weaker session model silently downgrades exactly the agents that must be strongest. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT fable- or opus-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Fable/opus sessions pass silently — the gate costs nothing on the intended profile.
+soch's intended session profile is opus-tier (fable passes too): the session context itself runs this skill's gates, difficulty scoring, and routing, and the D-018 routing table assumes that judgment runs on at least opus. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT opus- or fable-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Opus/fable sessions pass silently — the gate costs nothing on the intended profile.
 
 ## Session file: `docs/debug/<slug>.md`
 
-Create it BEFORE investigating. Section write disciplines (violating them corrupts resumption):
+Create it BEFORE investigating (or resume it if it exists). Section write disciplines (violating them corrupts resumption):
 
 ```
 ---
@@ -26,19 +26,29 @@ next_action: <concrete: "add logging at api.ts:47"> # OVERWRITE — never "conti
 ## Current focus     # OVERWRITE before every action — active hypothesis + the test in flight
 ```
 
-Update the file BEFORE each action, not after. A fresh context resumes from `next_action` alone.
+Update the file BEFORE each action, not after. A fresh context resumes from `next_action` alone. This block is the contract both sides follow: the skill writes Symptoms (verbatim, once) and appends oracle answers to Evidence; `soch-debugger` owns every other write. The frontmatter `status` never leaves the three values above — `needs-oracle` and `blocked` exist only in the debugger's returned report (the file stays `investigating` and `next_action` names what is pending).
 
-## Inquiry first (before touching code)
+## Flow (protocol C)
 
-1. **The reporter's diagnosis is a hypothesis, not a fact.** If the bug came with a theory ("it's the cache"), design the test that would FALSIFY it first. Reporters are right about symptoms and often wrong about causes.
-2. **Read the symptom's exact shape.** Off-by-one, wrong sign, empty vs null, always-vs-sometimes — the precise shape eliminates whole hypothesis families for free.
-3. **Generalize scope.** One reported case ≠ one affected case. Ask: what population shares the code path? Check at least one sibling case before declaring scope.
-4. Ask the user (domain oracle) only what the code cannot tell you — expected behavior, when it last worked, what changed.
-5. **Structural hypotheses get a picture offer (D-017, advisory).** When the surviving hypothesis is about ordering, timing, ownership, or a boundary (race, double write, wrong caller, stale cache across services), say in ONE line: *"This smells like a sequence problem — a sequence diagram of the failing path would let us falsify it faster. Want one?"* / *"Esto huele a un problema de secuencia — un diagrama de secuencia del camino que falla nos deja falsarlo más rápido. ¿Lo hago?"* Yes → spawn `soch-architect` in `align` mode with the session file's Symptoms + Current focus; link the rendered path from the session file's Evidence. No → continue; don't offer again in this session.
+1. **Gate** (above).
+2. **Session file.** Read `docs/learnings.md` for past symptom → cause → rule matches. New bug → create `docs/debug/<slug>.md` with Symptoms verbatim (what was reported + exact repro), `status: investigating`, a concrete `next_action`. Existing file → resume it; never rewrite Symptoms.
+3. **Spawn `soch-debugger`** with the session-file path and the user's language (plus, on a re-spawn, what changed: oracle answers appended, executor finished a bounded fix, or a diagram path). Do not investigate or edit code in the main context — the debugger does.
+4. **Switch on the debugger's RETURNED report `status`** — never on the session file's frontmatter, which cannot carry `needs-oracle` or `blocked`:
+   - **`needs-oracle`** — ask the listed questions (≤3) in ONE AskUserQuestion round; APPEND the answers, dated, to Evidence; re-spawn the debugger. At most one oracle round per spawn — the user is the domain oracle, not the investigator.
+   - **`fix-proposed` + `fix_size: small`** — the debugger already applied and validated it. Show the validation output (original repro + sibling case + module tests). Core-value/financial bugs: the user sees that output before you commit.
+   - **`fix-proposed` + `fix_size: bounded`** — score the fix as a task per D-018 (four 0–2 signals: steps · ambiguity · blast radius · retry cost) and spawn the matching executor with the session file as context: `<3 soch-executor-lite` · `3–7.5 soch-executor` · `>7.5 soch-executor-deep`. Pass the debugger's exact change and validation commands. When it returns, re-spawn `soch-debugger` to validate against the original repro + one sibling case; route its new report through this switch.
+   - **`blocked`** — three fix attempts are spent. Present the surviving hypotheses (each with its best evidence and what would falsify it) and stop; the user decides the next move.
+   - **`resolved`** — the skill APPENDS the debugger's one-line lesson to `docs/learnings.md` (see Resolve). The debugger never writes shared docs.
+   - **`investigating`** — the debugger's context ended mid-investigation; re-spawn it on the same file.
+5. **Resume rule:** if this skill is re-invoked without a debugger report in context (lost context, new session), re-spawn `soch-debugger` on the existing session file and let it re-report — its `next_action` disambiguates what is pending.
 
-## The reasoning gate (mandatory before ANY fix)
+## Structural hypotheses — the D-017 offer (advisory)
 
-Write into the session file, all five concretely filled:
+When the debugger's report carries `structural_hypothesis: true` (ordering, timing, ownership, or a boundary: race, double write, wrong caller, stale cache across services), say in ONE line: *"This smells like a sequence problem — a sequence diagram of the failing path would let us falsify it faster. Want one?"* / *"Esto huele a un problema de secuencia — un diagrama de secuencia del camino que falla nos deja falsarlo más rápido. ¿Lo hago?"* Yes → spawn `soch-architect` in `align` mode with the session file's Symptoms + Current focus, then re-spawn `soch-debugger` with the rendered diagram path (it links it from Evidence). No → continue; don't offer again in this session.
+
+## The reasoning gate (enforced by the debugger, checked by the skill)
+
+Before ANY fix the debugger writes all five fields, concretely filled, into the session file:
 
 ```yaml
 hypothesis:            # the root cause, one sentence
@@ -48,17 +58,11 @@ fix_rationale:         # why this fix addresses cause, not symptom
 blind_spots:           # what could still prove this wrong
 ```
 
-Can't fill all five → you don't have a root cause → back to investigation. No exceptions, including "obvious" one-liners.
-
-## Fix and validate
-
-- Small fix: apply directly. Bounded-but-larger fix: hand to `soch-executor` with the session file as context.
-- Validate against ground truth: the ORIGINAL repro from Symptoms must pass, plus one sibling case from your scope check. For core-value/financial bugs, show the user the validation output before committing.
-- 3 failed fix attempts → stop, update the session file honestly, present the strongest surviving hypotheses.
+A `fix-proposed` report whose session file lacks a filled gate is not a root cause — re-spawn the debugger to go back to investigation. No exceptions, including "obvious" one-liners.
 
 ## Resolve
 
-Set `status: resolved`. APPEND one line to `docs/learnings.md`: symptom shape → root cause → the rule that would have prevented it. Future debug sessions read learnings.md first — that's the knowledge loop.
+On a `resolved` report: confirm the file says `status: resolved`, then APPEND one line to `docs/learnings.md`: symptom shape → root cause → the rule that would have prevented it (the debugger's lesson line). Future debug sessions read learnings.md first — that's the knowledge loop. Commits are the skill's too: the debugger never commits.
 
 ## Context gauge
 
