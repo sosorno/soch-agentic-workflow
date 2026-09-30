@@ -21,7 +21,7 @@ soch's intended session profile is opus-tier (fable passes too): the session con
    - A verification level kept failing → the planner's must_haves or the executor's discipline needs the rule.
    - The user corrected the same behavior twice → that's a CLAUDE.md rule.
 
-3. **Write.** APPEND lessons to `docs/learnings.md` (dated, in the session's language). Update `docs/state.md` for handoff: Done appended, Current focus + concrete Next action overwritten (spawn soch-scribe for this if the session is long).
+3. **Write.** APPEND lessons to `docs/learnings.md` (dated, in the session's language). Update `docs/state.md` for the next session: Done appended, Current focus + concrete Next action overwritten (spawn soch-scribe for this if the session is long).
 
 3b. **Suggest — deferred, never a demand.** For friction seen twice or a clear opportunity, APPEND an entry to `docs/suggestions.md` (S-NNN: status `new`, type, trigger with evidence refs, one-paragraph sketch). These are deferred by design — `/soch-progress` will surface them as fragments and `/soch-forge` consumes them when there's slack; do NOT start building them now. If an entry already meets the core promotion criteria (simple + universal + real value on workflow/cost/quality/context-awareness), offer `/soch-harvest`.
 

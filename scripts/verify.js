@@ -9,6 +9,8 @@
  *  5. Routing (D-018): the agents/soch-*.md roster equals the ROUTING keys exactly, and
  *     every agent's model/effort matches its ROUTING entry (effort required for all).
  *  6. Variant body sync (S-003): each SYNC_FAMILIES member's body equals the first member's.
+ *  7. D-020 portfolio + cross-project handoff wiring: templates exist, citations carry D-020,
+ *     progress/close wiring strings present, and the ritual block is identical in kickoff and migrate.
  * Exit 0 = pass, 1 = fail (with findings).
  */
 'use strict';
@@ -45,6 +47,18 @@ const SYNC_FAMILIES = [
   ['soch-executor', 'soch-executor-lite', 'soch-executor-deep'],
   ['soch-code-verifier', 'soch-code-verifier-lite', 'soch-code-verifier-deep'],
 ];
+
+// D-020 — portfolio + cross-project handoff wiring
+const D020_TEMPLATES = ['handoffs.md', 'handoff.md', 'portfolio.md'];
+const D020_CITES = [
+  'agents/soch-scribe.md', 'agents/soch-orchestrator.md',
+  'skills/soch-progress/SKILL.md', 'skills/soch-kickoff/SKILL.md',
+  'skills/soch-migrate/SKILL.md', 'skills/soch-close/SKILL.md',
+  'skills/soch-kickoff/templates/handoffs.md', 'skills/soch-kickoff/templates/handoff.md',
+  'skills/soch-kickoff/templates/portfolio.md',
+];
+const RITUAL_START = '<!-- D-020 ritual:start -->';
+const RITUAL_END = '<!-- D-020 ritual:end -->';
 
 function frontmatter(file) {
   const text = fs.readFileSync(file, 'utf8').replace(/^﻿/, ''); // strip UTF-8 BOM (common on Windows)
@@ -167,9 +181,56 @@ for (const [first, ...rest] of SYNC_FAMILIES) {
   }
 }
 
+// 7: D-020 — portfolio + cross-project handoff wiring
+function read020(rel) {
+  const p = path.join(ROOT, rel);
+  if (!fs.existsSync(p)) { failures.push(`${rel}: missing (D-020)`); return null; }
+  return fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+}
+for (const t of D020_TEMPLATES) read020(`skills/soch-kickoff/templates/${t}`);
+for (const rel of D020_CITES) {
+  const text = read020(rel);
+  if (text !== null && !text.includes('D-020')) failures.push(`${rel}: does not cite D-020`);
+}
+{
+  const progress = read020('skills/soch-progress/SKILL.md');
+  if (progress !== null) {
+    if (!progress.includes('docs/portfolio.md')) failures.push("skills/soch-progress/SKILL.md: missing 'docs/portfolio.md'");
+    if (!progress.includes('Read-only; report ledger/state conflicts, never fix them.')) failures.push("skills/soch-progress/SKILL.md: missing the portfolio draft line 'Read-only; report ledger/state conflicts, never fix them.'");
+  }
+  const close = read020('skills/soch-close/SKILL.md');
+  if (close !== null && !close.includes('7. **Cross-project handoffs (D-020).**')) failures.push("skills/soch-close/SKILL.md: missing check '7. **Cross-project handoffs (D-020).**'");
+  const blocks = {};
+  for (const rel of ['skills/soch-kickoff/SKILL.md', 'skills/soch-migrate/SKILL.md']) {
+    const text = read020(rel);
+    if (text === null) continue;
+    const starts = text.split(RITUAL_START).length - 1;
+    const ends = text.split(RITUAL_END).length - 1;
+    if (starts !== 1) failures.push(`${rel}: expected exactly one '${RITUAL_START}', found ${starts}`);
+    if (ends !== 1) failures.push(`${rel}: expected exactly one '${RITUAL_END}', found ${ends}`);
+    if (starts === 1 && ends === 1) {
+      const a = text.indexOf(RITUAL_START);
+      const b = text.indexOf(RITUAL_END);
+      if (b < a) { failures.push(`${rel}: D-020 ritual end marker precedes the start marker`); continue; }
+      blocks[rel] = text.slice(a, b + RITUAL_END.length).split('\n').map((l) => l.trimEnd());
+    }
+  }
+  const k = blocks['skills/soch-kickoff/SKILL.md'];
+  const m = blocks['skills/soch-migrate/SKILL.md'];
+  if (k && m) {
+    const n = Math.max(k.length, m.length);
+    for (let i = 0; i < n; i++) {
+      if (k[i] !== m[i]) {
+        failures.push(`skills/soch-migrate/SKILL.md: D-020 ritual block differs from skills/soch-kickoff/SKILL.md at block line ${i + 1}`);
+        break;
+      }
+    }
+  }
+}
+
 if (failures.length) {
   console.error(`FAIL — ${failures.length} finding(s):`);
   for (const f of failures) console.error(`  ✗ ${f}`);
   process.exit(1);
 }
-console.log('PASS — agents, skills, bilingual docs, manifests, D-018 routing, and variant body sync all conform.');
+console.log('PASS — agents, skills, bilingual docs, manifests, D-018 routing, variant body sync, and D-020 portfolio wiring all conform.');

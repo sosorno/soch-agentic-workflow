@@ -6,13 +6,13 @@ A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude 
 
 ### What you get
 
-- **`/soch-kickoff`** — scaffold any new coding project: interactive questioning → `docs/` with project definition, roadmap, and milestones.
+- **`/soch-kickoff`** — scaffold any new coding project: interactive questioning → `docs/` with project definition, roadmap, and milestones — and, for a repo that coordinates other projects, a portfolio registry and a cross-project handoff ledger (offered, never default).
 - **`/soch-cycle`** — the working loop: plan → act → verify → document, one milestone phase per cycle, fresh context per task.
 - **`/soch-clarify`** — the clarity gate's discussion: when a phase is too vague to plan, a ≤2-round interview locks scope, expectations, and acceptance criteria into `decisions.md` before the planner runs.
 - **`/soch-forge`** — the meta-skill: generates project-specific skills, agents, and loops that follow these conventions.
 - **`/soch-retro`** — the learning loop: extracts lessons at session close and proposes improvements to the system itself.
-- **`/soch-progress`** — situational awareness: where the project stands, integrity cross-check, and the exact next command.
-- **`/soch-close`** — 6-check session close-out so a fresh context loses nothing (state, mid-flight work, deferred scope, operational steps, learnings, roadmap).
+- **`/soch-progress`** — situational awareness: where the project stands, integrity cross-check, and the exact next command, plus a read-only portfolio snapshot when `docs/portfolio.md` exists.
+- **`/soch-close`** — 7-check session close-out so a fresh context loses nothing (state, mid-flight work, deferred scope, operational steps, learnings, roadmap, cross-project handoffs).
 - **`/soch-fleet`** — run a whole milestone: N independent phases as parallel cycles, worktree-isolated, with a cross-phase integration gate.
 - **`/soch-debug`** — persistent debug sessions with hypothesis falsification and a mandatory reasoning gate before any fix.
 - **`/soch-migrate`** — convert a GSD-scaffolded project (`.planning/`) to soch, reviewed and reversible.
@@ -22,6 +22,7 @@ A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude 
 - **soch-debugger** (agent, fable/high) — the investigator behind `/soch-debug`: falsifies hypotheses, passes a five-field reasoning gate before any fix, applies small fixes itself and returns bounded ones with validation commands; never writes shared docs (D-018).
 - **soch-security-auditor** (agent, fable/high, read-only) — assume-exploitable review of a named surface with file:line evidence and BLOCKER/WARNING findings; never fixes, opt-in only (spawned on your request, never automatically). Model-level review, not a runtime scanner (D-013, D-018).
 - **Difficulty-banded routing (D-018):** each task is scored 0–8 and the score picks both the executor and its verifier — under 3 sonnet/medium, 3–7.5 opus/medium executed and sonnet/high verified, over 7.5 opus/high executed and fable/high verified; orchestration and planning run opus/high, debugging and security fable/high.
+- **Cross-project handoffs (D-020):** a ledger (`docs/handoffs.md`) + a handoff template + the child ritual written into a project's `CLAUDE.md`, with evidence-gated states (emitted → received → processed → closed), maintained by soch-scribe; no extra command.
 - **15 core agents** with declared model tiers (fable/opus/sonnet/haiku), declared reasoning effort, and minimal tools — see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning; post-ship UI feedback flows as amendments (`docs/ui-amendments.md`) consolidated into the contract — traceable without bloating it (D-012).
 
 ### Install
@@ -63,13 +64,13 @@ Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, biling�
 
 ### Qué incluye
 
-- **`/soch-kickoff`** — arranca cualquier proyecto de código: preguntas interactivas → `docs/` con definición del proyecto, roadmap e hitos.
+- **`/soch-kickoff`** — arranca cualquier proyecto de código: preguntas interactivas → `docs/` con definición del proyecto, roadmap e hitos — y, para un repo que coordina otros proyectos, un registro de portafolio y un libro de handoffs entre proyectos (se ofrece, nunca por defecto).
 - **`/soch-cycle`** — el ciclo de trabajo: planificar → actuar → verificar → documentar, una fase del hito por ciclo, contexto fresco por tarea.
 - **`/soch-clarify`** — la discusión de la compuerta de claridad: cuando una fase es demasiado vaga para planear, una entrevista de ≤2 rondas fija alcance, expectativas y criterios de aceptación en `decisions.md` antes de que corra el planner.
 - **`/soch-forge`** — la meta-skill: genera skills, agentes y ciclos específicos del proyecto siguiendo estas convenciones.
 - **`/soch-retro`** — el ciclo de aprendizaje: extrae lecciones al cerrar sesión y propone mejoras al propio sistema.
-- **`/soch-progress`** — conciencia situacional: dónde va el proyecto, chequeo de integridad y el siguiente comando exacto.
-- **`/soch-close`** — cierre de sesión con 6 verificaciones para que un contexto fresco no pierda nada (estado, trabajo a medias, alcance diferido, pasos operativos, aprendizajes, roadmap).
+- **`/soch-progress`** — conciencia situacional: dónde va el proyecto, chequeo de integridad y el siguiente comando exacto, más una vista de portafolio de solo lectura cuando existe `docs/portfolio.md`.
+- **`/soch-close`** — cierre de sesión con 7 verificaciones para que un contexto fresco no pierda nada (estado, trabajo a medias, alcance diferido, pasos operativos, aprendizajes, roadmap, handoffs entre proyectos).
 - **`/soch-fleet`** — corre un hito completo: N fases independientes como ciclos paralelos, aislados en worktrees, con compuerta de integración entre fases.
 - **`/soch-debug`** — sesiones de depuración persistentes con falsificación de hipótesis y compuerta de razonamiento obligatoria antes de cualquier fix.
 - **`/soch-migrate`** — convierte un proyecto con GSD (`.planning/`) a soch, revisado y reversible.
@@ -79,6 +80,7 @@ Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, biling�
 - **soch-debugger** (agente, fable/high) — el investigador detrás de `/soch-debug`: falsifica hipótesis, pasa una compuerta de razonamiento de cinco campos antes de cualquier arreglo, aplica arreglos pequeños él mismo y devuelve los acotados con comandos de validación; nunca escribe docs compartidos (D-018).
 - **soch-security-auditor** (agente, fable/high, solo lectura) — revisión que asume explotabilidad sobre una superficie nombrada, con evidencia archivo:línea y hallazgos BLOCKER/WARNING; nunca arregla, solo bajo pedido (se lanza cuando lo pides, nunca automáticamente). Revisión a nivel de modelo, no un escáner en ejecución (D-013, D-018).
 - **Ruteo por banda de dificultad (D-018):** cada tarea recibe un puntaje 0–8 y el puntaje elige ejecutor y verificador — menos de 3 sonnet/medium, 3–7.5 ejecuta opus/medium y verifica sonnet/high, más de 7.5 ejecuta opus/high y verifica fable/high; orquestación y planificación corren en opus/high, depuración y seguridad en fable/high.
+- **Handoffs entre proyectos (D-020):** un libro (`docs/handoffs.md`) + una plantilla de handoff + el ritual del hijo escrito en el `CLAUDE.md` del proyecto, con estados condicionados por evidencia (emitted → received → processed → closed), mantenido por soch-scribe; sin comando extra.
 - **15 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku), esfuerzo de razonamiento declarado y herramientas mínimas — ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear; el feedback de UI posterior fluye como adendas (`docs/ui-amendments.md`) consolidadas en el contrato — trazable sin engordarlo (D-012).
 
 ### Instalación

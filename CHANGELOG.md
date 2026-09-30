@@ -2,6 +2,35 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.15.0] — 2026-09-30
+
+The portfolio release (D-020): cross-project handoffs as a protocol — templates and the scribe, no new skill — plus a read-only portfolio snapshot and the child ritual.
+
+### Added
+- **Three templates** in `skills/soch-kickoff/templates/`: the cross-project handoff ledger (`handoffs.md`), the handoff itself (`handoff.md`), and the portfolio registry (`portfolio.md`).
+
+### Changed
+- **soch-scribe** — ledger discipline (emit + advance, ids read from the ledger at write time) + triggers.
+- **soch-progress** — portfolio branch (the #9 draft verbatim), zero cost without the registry.
+- **soch-kickoff** — step 3b: parent offer, child ritual, additionalDirectories warning — never edits settings; the D-020 templates are not copied by default.
+- **soch-migrate** — the same ritual block.
+- **soch-close** — 7 checks.
+- **soch-orchestrator** — rule 6 → Delegation format, with the vocabulary distinction.
+- **soch-debugger, soch-retro** — wording.
+- **scripts/verify.js** — check 7 (D-020 wiring + ritual sync).
+- **README** — portfolio and cross-project handoffs described.
+
+### Fixed
+- **.claude-plugin/plugin.json** — double-encoded UTF-8 in the description and author name (`agÃ©ntico` → `agéntico`, `SebastiÃ¡n` → `Sebastián`), present since v0.8.0.
+
+### Decision
+- **D-020**
+
+### Not included
+- soch-handoff skill (ITERATE, #8); orchestrator portfolio mode.
+
+Credit: client-a (issues #8, #9, #10). / Crédito: client-a (issues #8, #9, #10).
+
 ## [0.14.0] — 2026-09-30
 
 The routing release (D-018): a continuous difficulty score picks the executor AND the verifier tier per task; orchestration moves to opus; diagnosis and security get dedicated fable agents.

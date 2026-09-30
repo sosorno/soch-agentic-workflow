@@ -5,7 +5,7 @@ description: Session close-out checklist - verify state accuracy, capture deferr
 
 # soch-close
 
-Preventive close-out: run 6 checks BEFORE the user leaves so the next session (fresh context) loses nothing. This prevents bad state; `/soch-progress`'s integrity pass detects it after the fact. Detect the user's language (English or Spanish) and reply in it.
+Preventive close-out: run 7 checks BEFORE the user leaves so the next session (fresh context) loses nothing. This prevents bad state; `/soch-progress`'s integrity pass detects it after the fact. Detect the user's language (English or Spanish) and reply in it.
 
 If `docs/state.md` doesn't exist, say there's nothing to close and stop.
 
@@ -13,7 +13,7 @@ If `docs/state.md` doesn't exist, say there's nothing to close and stop.
 
 soch's intended session profile is opus-tier (fable passes too): the session context itself runs this skill's gates, difficulty scoring, and routing, and the D-018 routing table assumes that judgment runs on at least opus. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT opus- or fable-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Opus/fable sessions pass silently — the gate costs nothing on the intended profile.
 
-## The 6 checks
+## The 7 checks
 
 Present each as `✓` (pass) or `⚠` (found + what you did about it). Fix what's fixable immediately — don't just report.
 
@@ -30,13 +30,15 @@ Present each as `✓` (pass) or `⚠` (found + what you did about it). Fix what'
 
 6. **Roadmap truthfulness.** Do roadmap status columns match reality (git log, verifier reports)? Fix stale statuses now via the scribe discipline (status columns are OVERWRITE).
 
+7. **Cross-project handoffs (D-020).** Only when `docs/handoffs.md` exists in this repo or an ancestor directory; otherwise `✓ n/a`. Did any task this session have an effect outside this repo (data, contracts, credentials, or configuration another project reads) without a cross-project handoff emitted? For each one: emit it now (fill soch-kickoff's `templates/handoff.md`; soch-scribe assigns the id from the ledger and appends the row) — or, if the user declines, record the gap in `state.md` Next action.
+
 ## Verdict
 
 ```
 ### Session Close-Out: CLEAN | FIXED (n issues resolved) | n OPEN ITEM(S)
 ```
 
-- **CLEAN** — all 6 pass; safe to exit, context fully recoverable.
+- **CLEAN** — all 7 pass; safe to exit, context fully recoverable.
 - **FIXED** — issues found and resolved during this checklist; list each fix in one line. Safe to exit.
 - **OPEN ITEMS** — things only the human can resolve; list each with why. The user leaves accepting that risk, explicitly.
 

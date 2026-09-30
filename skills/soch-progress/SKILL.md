@@ -15,9 +15,24 @@ soch's intended session profile is opus-tier (fable passes too): the session con
 
 `docs/state.md` (position), `docs/roadmap.md` (milestones), `docs/planning.md` (active plan), `git log --oneline -15` (what actually happened). The project's CLAUDE.md is config, NOT a progress source — it may be stale. If `docs/state.md` doesn't exist, stop and route to `/soch-kickoff`.
 
+## Portfolio (D-020) — only if `docs/portfolio.md` exists
+
+- **Portfolio.** If `docs/portfolio.md` exists here, first report per project (Current focus, Next action, uncommitted count, last commit) and open handoffs by destination with the evidence each needs to advance, then this repo's own status. Read-only; report ledger/state conflicts, never fix them.
+
+How, cheaply:
+- Per registry row: read only the `## Current focus` and `## Next action` sections of its Live state file — never the whole file. A Live state file without those headings is reported as `non-soch state — see <file>`. Git: `git -C <Path> status --short` (count the lines) and `git -C <Path> log -1 --oneline`; if `git -C <Path> rev-parse --show-toplevel` is this repo, say `shares this repo`. Uncommitted changes in a child flag a possibly open parallel session.
+- Open handoffs: the rows of `docs/handoffs.md` whose State is not `closed`, grouped by destination, each with the evidence its next state needs (the ledger's header table) and who provides it. No ledger → skip this part silently.
+- End the block with one line: which repo to open the next session in, and why.
+- No `docs/portfolio.md` → this section does nothing; the rest of this skill is unchanged.
+
 ## Report (keep it to one screen)
 
 ```
+## Portfolio                                   ← only if docs/portfolio.md exists; this repo's report follows
+- {code}: {Current focus, one line} → {Next action, one line} · git: {n} uncommitted, {last commit}
+- Open → {destination}: H-{nnn} {type} "{topic}" {state} — needs {evidence} from {who}
+- Next session in: {repo} — {why}
+
 # {project} — M{n}: {milestone name}
 Progress: {done}/{total} phases  {▓▓▓░░ bar}
 
@@ -42,6 +57,7 @@ Progress: {done}/{total} phases  {▓▓▓░░ bar}
 3. **Stale next action:** if Next action references a file/phase that no longer exists, flag it.
 
 Flags don't block the report — list them under `## Integrity` and offer to fix via soch-scribe. If ≥2 flags, recommend running `/soch-close` checks before continuing work.
+Portfolio discrepancies (a ledger row that contradicts a project's state, e.g. a `received` row whose destination already names a task id for it) are listed here marked "(portfolio — reported only)" and are never offered for fixing: the owning project's session advances the row via soch-scribe.
 
 ## Routing rules
 

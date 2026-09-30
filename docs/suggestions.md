@@ -36,3 +36,9 @@ status: new
 type: check
 trigger: /soch-curate's first ACCEPT verdict failed mid-run — the `accepted` label didn't exist in the core repo (only `candidate` was ever created, back in v0.4.0); the curator created it ad hoc. `iterating` presumably doesn't exist either.
 sketch: Bootstrap the full label set (`candidate`, `accepted`, `iterating`) somewhere deterministic — repo setup docs, a verify.js-adjacent script, or make curate/harvest self-heal with `gh label create --force` before labeling. One-time cost; removes a guaranteed first-run failure in every fresh core fork.
+
+## S-006 — Execute from the parent: drive child-repo cycles from a portfolio repo (2026-09-30)
+status: new
+type: agent
+trigger: the maintainer runs several dev projects at once (client-a portfolio) that need coordination, and wants two modes: work inside a nested repo trusting everything is communicated (v0.15.0 / D-020 covers this — ledger, child ritual, close check 7), AND execute from the parent repo. v0.15.0 gives the parent only a read-only snapshot (soch-progress portfolio branch); the orchestrator portfolio mode was dropped at curate for lack of issue evidence.
+sketch: Collect evidence first — during the client-a pilot of the D-020 ledger (migrate its `legacy-handoffs/` + Spanish states to `docs/handoffs.md` + English state tokens), log every moment the user wanted to run a child's cycle from the parent. If it recurs: soch-orchestrator portfolio mode — reads `docs/portfolio.md`, runs child cycles (per-child plan/act/verify in the child's own docs, needs `additionalDirectories` — kickoff already warns), cross-project handoffs as the ONLY channel between children, integration gate at the parent. Candidate to ship alongside the ITERATE'd soch-handoff skill (#8) via harvest → curate.

@@ -1,257 +1,360 @@
 ---
-goal: "v0.14.0 — routing overhaul (D-018): continuous difficulty score with cut-offs 3 / 7.5 routes executor AND verifier tier per task; orchestrator + planner move to opus/high; debugging and security get dedicated fable/high agents (soch-debugger, soch-security-auditor); D-015 gate accepts opus-tier as the intended profile; verify.js enforces the D-018 table and variant body sync; docs, versions, README roster, and the global ~/.claude/CLAUDE.md match."
-version: 0.14.0
+goal: "v0.15.0 — portfolio + cross-project handoffs, reduced scope (D-020; issues #8/#9/#10 as narrowed by the 2026-09-30 curate verdicts): a repo that coordinates other projects can keep a registry (docs/portfolio.md) and an evidence-gated ledger of cross-project handoffs (docs/handoffs.md: 3 types, 4 states, id read from the ledger, no evidence → the row does not move) maintained by soch-scribe; soch-progress shows a read-only portfolio snapshot when the registry exists and costs nothing when it does not; child projects get the two-line ritual in their CLAUDE.md from kickoff/migrate plus a settings-permission warning, and soch-close gains check 7; the word 'handoff' stops colliding with the orchestrator's delegation format; verify.js guards the new wiring; version 0.15.0."
+version: 0.15.0
 planned: 2026-09-30
-planner: soch-planner (fable/high — the v0.13.0 roster is what is installed while this plan runs)
-executes_on_roster: "v0.13.0 installed agents. The lite/deep verifier and executor-lite do not exist yet in ~/.claude, so the cycle running 14a–14c routes with the nearest installed agent (score <3 → soch-executor; verifier → soch-code-verifier fable/high, a superset of every D-018 verifier tier). D-018 routing is live from the first cycle after the post-step propagation."
-open_questions: []  # OQ-1..4 resolved 2026-09-30 — working readings confirmed
+planner: soch-planner (opus/high — D-018 fixed role)
+executes_on_roster: "v0.14.0 installed roster (15 agents): D-018 routing is live, so each task runs on the executor its score prescribes."
+decision_number: "D-020 (reserved in state.md; D-019 stays reserved for v0.16.0 TypeSafe). Consequence, not a reason to deviate: decisions.md is APPEND-only, so D-020 lands after D-018 and D-019 will be appended after D-020 — ids follow the reservation, file order follows append time."
+open_questions:
+  - id: OQ-1
+    blocking: false
+    question: "When does soch-kickoff OFFER the parent-side templates (portfolio.md + handoffs.md)? The verdicts put the templates 'in kickoff' but name no trigger; #8's risk says the ledger only pays off from the second cross-project handoff, which kickoff cannot observe."
+    working_reading: "One-line advisory offer (D-017 pattern) when the user states the repo coordinates other projects OR ≥2 immediate subdirectories are git repos; decline recorded once in state.md; silent otherwise; a re-kickoff can run the step alone on request. Alternative: never offer, scaffold only on explicit request — delta = delete the 'or ≥2 nested repos' clause in canonical text K (task 15-T2 only); file sets unchanged."
 sub_phases:
-  - id: 14a
-    name: agents + decision
-    verifier_tier: "max task score 5 → soch-code-verifier (sonnet/high) under D-018; runs as the installed fable verifier this cycle"
+  - id: "15"
+    name: portfolio + cross-project handoffs
+    verifier_tier: "max task score 4 → soch-code-verifier (sonnet/high) per D-018"
+    waves:
+      - wave: 1
+        tasks: [15-T1, 15-T2]
+        reason: "file sets disjoint (both add files to skills/soch-kickoff/templates/, but different files; kickoff/migrate/progress/close SKILL.md are T2-only; retro SKILL.md is T1-only)"
+      - wave: 2
+        tasks: [15-T3]
+        reason: "verify.js check 7 asserts T1+T2 artifacts and its negative tests need them present; CHANGELOG/README describe them. One lite spawn serialized — cheaper than a check written blind."
     must_haves:
       truths:
-        - "T-a1 Every file in agents/ declares model + effort exactly per the D-018 table (15 agents), with a one-line HTML comment naming its band/reason."
-        - "T-a2 soch-executor-lite, soch-executor-deep, soch-code-verifier-lite, soch-code-verifier-deep exist; each body (after frontmatter and the rationale comment) is byte-identical to its standard variant; each description carries EN 'Use…' + ES triggers naming its score band."
-        - "T-a3 soch-debugger and soch-security-auditor exist (fable/high), follow protocols C and D below, carry bilingual triggers and a Verification section (like soch-architect)."
-        - "T-a4 soch-orchestrator rule 7 states the D-018 bands for executor AND verifier, 'phase verifier tier = highest-scoring task', the fixed fable/high roles, and the score-recording step; its routing table lists all 15 agents; failure handling escalates one rung up the lite→standard→deep ladder; soch-planner's output contract emits per-task difficulty (score + 4 signals)."
-        - "T-a5 docs/decisions.md has D-018 (decision / reason / alternatives) with an explicit 'supersedes' list: D-001 tier table, D-007 profile clause (OQ-3), D-011 ≥5 threshold + 'verifier never downgraded', D-015 rationale paragraph."
-        - "T-a6 grep of agents/ for '≥5', 'fable planner', 'fable verifier', 'inherit the session' returns nothing."
+        - "T-1 Protocol exists as templates: skills/soch-kickoff/templates/handoffs.md is the ledger template (canonical L: D-020 header comment with the write disciplines, id rule, collision rule, commit rule and the not-ledger list; the states-and-evidence table E with exactly 4 rows emitted/received/processed/closed; the 3 types request/diff/notice; the empty table with exactly the 8 columns `ID | Date | From → To | Type | Topic | File | State | Evidence`). skills/soch-kickoff/templates/handoff.md is the per-handoff template (canonical H: header block From/To/Type/Date, Trigger, Ledger, Applies from; five numbered sections in order: ask-or-change, why, what the destination must know incl. what does NOT change, what it returns and when, closing criterion)."
+        - "T-2 Ledger discipline lives in soch-scribe (canonical S): next id = highest H-NNN in the ledger rows + 1, read at write time — never from memory, state.md, or the caller; re-read before append, collision → next id + rename; emit writes the file into the destination inbox named H-NNN-<from>-to-<to>-<topic>.md and appends the row as `emitted` with its evidence; advance moves forward only, each step with its own evidence appended to the Evidence cell; no evidence → refusal naming the missing evidence (the row does not move); rows APPEND-only. The scribe description carries EN + ES triggers for emitting/advancing a cross-project handoff."
+        - "T-3 Vocabulary resolved: soch-orchestrator rule 6 is titled 'Delegation format' and carries the disambiguation sentence V citing D-020; soch-debugger says 'delegation prompt' and soch-retro says 'for the next session' where they used 'handoff'; `grep -rnio 'handoffs\\?' agents skills` returns only hits that are qualified cross-project / H-NNN / D-020 contexts or the rule-6 sentence itself (verifier reviews every hit)."
+        - "T-4 Portfolio snapshot (#9): soch-progress has section G — the curate-accepted draft line verbatim plus how-to bullets and the absent-registry clause — and a Portfolio block at the top of its report template; portfolio discrepancies go under ## Integrity as reported-only (never offered for fix). With no docs/portfolio.md nothing else in the skill changes: `git diff skills/soch-progress/SKILL.md` shows only added lines plus the one Integrity sentence. skills/soch-kickoff/templates/portfolio.md is canonical P (one table, 4 columns Code/Path/Live state/Inbox, bilingual headers)."
+        - "T-5 Child ritual + permission warning (#10): soch-kickoff step 3 no longer copies the three D-020 templates by default; step 3b (canonical K) offers the parent templates per OQ-1 and, when an ancestor has docs/handoffs.md, writes the ritual into the child's CLAUDE.md and runs the additionalDirectories check that warns with text W and never edits settings. soch-migrate applies the same block under the same condition. The block between `<!-- D-020 ritual:start -->` and `<!-- D-020 ritual:end -->` is byte-identical in both SKILL.md files."
+        - "T-6 soch-close runs 7 checks: intro, heading and verdict say 7; check 7 is canonical C7 (n/a when no docs/handoffs.md here or in an ancestor)."
+        - "T-7 docs/decisions.md has D-020 (canonical D): decision / reason / alternatives, the 'Not built' list (soch-handoff skill ITERATE with its revisit trigger; orchestrator portfolio mode dropped, untraceable), and the 'Extends' list (D-005, D-006, D-007, D-003, D-013)."
+        - "T-8 `node scripts/verify.js` PASSes on the final tree and FAILs with a finding naming the file on each planted defect: (a) 'D-020' removed from soch-progress, (b) templates/portfolio.md renamed, (c) one word changed inside soch-migrate's ritual block, (d) the ritual end marker removed from soch-kickoff. package.json and plugin.json say 0.15.0; CHANGELOG has the 0.15.0 entry; README EN+ES describe the portfolio/handoff features and the 7-check close."
+        - "T-9 S-004 guard (do not break the shared sections): after the wave, `grep -l '^## Model gate (D-015)' skills/*/SKILL.md | wc -l` = 8, `grep -l '^## Context gauge' skills/*/SKILL.md | wc -l` = 8, and `git diff` shows no change inside any gate or gauge section of kickoff/migrate/progress/close/retro."
+        - "T-10 Scope fence: no skills/soch-handoff/ directory exists; `grep -rni 'portfolio mode' agents/` is empty; state names stay English (emitted/received/processed/closed) everywhere."
       artifacts:
-        - agents/soch-executor-lite.md (new)
-        - agents/soch-code-verifier-lite.md (new)
-        - agents/soch-code-verifier-deep.md (new)
-        - agents/soch-debugger.md (new)
-        - agents/soch-security-auditor.md (new)
-        - agents/soch-orchestrator.md, agents/soch-planner.md, agents/soch-executor.md, agents/soch-executor-deep.md, agents/soch-code-verifier.md (retiered / rewritten comments)
-        - docs/decisions.md (D-018 appended)
+        - skills/soch-kickoff/templates/handoffs.md (new — ledger)
+        - skills/soch-kickoff/templates/handoff.md (new — one handoff)
+        - skills/soch-kickoff/templates/portfolio.md (new — registry)
+        - agents/soch-scribe.md, agents/soch-orchestrator.md, agents/soch-debugger.md
+        - skills/soch-progress/SKILL.md, skills/soch-kickoff/SKILL.md, skills/soch-migrate/SKILL.md, skills/soch-close/SKILL.md, skills/soch-retro/SKILL.md
+        - docs/decisions.md (D-020 appended)
+        - scripts/verify.js, package.json, .claude-plugin/plugin.json, CHANGELOG.md, README.md
       wiring:
-        - "orchestrator routing table → every name resolves to a file in agents/ (15/15)"
-        - "orchestrator rule 7 band table == D-018 table in decisions.md == planner difficulty field semantics"
-        - "soch-debugger output statuses (protocol C) are the exact statuses soch-debug will route on in 14b"
+        - "kickoff step 3b → templates/portfolio.md + templates/handoffs.md (file names resolve); ritual line 2 + close check 7 → templates/handoff.md + soch-scribe (names resolve)"
+        - "one column vocabulary across files: portfolio columns Code/Path/Live state/Inbox are the names soch-progress, soch-scribe and kickoff step 3b read; ledger columns ID/Date/From → To/Type/Topic/File/State/Evidence are the names soch-scribe writes and soch-progress reads; table E is the single evidence definition that scribe (advance), progress (evidence each row needs) and D-020 cite"
+        - "file naming: scribe writes `<Inbox>/H-NNN-<from>-to-<to>-<topic>.md`; ritual line 1 lists `<inbox>/H-*-to-<code>-*.md` — the glob matches the name"
+        - "verify.js check 7 reads the templates, the D-020 citations, the progress draft line, close check 7 and the ritual markers — it runs unchanged in .github/workflows/verify.yml"
+        - "bin/install.js copies skill folders wholesale (fs.cpSync recursive) — the three templates ship with soch-kickoff, no installer change"
     tasks:
-      - id: 14a-T1
-        title: "Retier orchestrator + planner to opus/high; rewrite rule 7 / routing table / failure ladder; planner emits per-task difficulty; write D-018"
-        files_modified: [agents/soch-orchestrator.md, agents/soch-planner.md, docs/decisions.md]
+      - id: 15-T1
+        title: "#8 protocol: ledger + handoff templates, scribe ledger discipline, vocabulary disambiguation (orchestrator rule 6, debugger, retro), D-020"
+        files_modified: [skills/soch-kickoff/templates/handoffs.md, skills/soch-kickoff/templates/handoff.md, agents/soch-scribe.md, agents/soch-orchestrator.md, agents/soch-debugger.md, skills/soch-retro/SKILL.md, docs/decisions.md]
         difficulty: {score: 4, steps: 1, ambiguity: 1, blast_radius: 1, retry_cost: 1, executor: "soch-executor (opus/medium)"}
         done_when:
-          - "frontmatter of both agents: model: opus, effort: high (OQ-1 working reading: explicit, not inherit); comment names the D-018 reason"
-          - "rule 7 contains the band table B verbatim (three rows, executor + verifier columns), the sentence 'A phase's verifier tier = its highest-scoring task', the fixed roles line, and 'record score + breakdown in state.md before spawning'"
-          - "routing table lists 15 agents with (model/effort); soch-security-auditor entry carries the OQ-2 reading-A spawn rule; soch-debugger entry says soch-debug routes to it"
-          - "failure handling: 'escalate one rung: lite → standard → deep (executor and verifier alike); at deep, checkpoint the user'"
-          - "planner output contract: each task carries difficulty {score 0–8, steps, ambiguity, blast_radius, retry_cost}; the cycle's Act stage may override and records the final value"
-          - "D-018 present with the content list G; `grep -n 'D-018' docs/decisions.md` shows the heading dated 2026-09-30"
-      - id: 14a-T2
-        title: "Executor and verifier variant families (lite/standard/deep) + stale-tier comment sweep"
-        files_modified: [agents/soch-executor-lite.md, agents/soch-executor.md, agents/soch-executor-deep.md, agents/soch-code-verifier-lite.md, agents/soch-code-verifier.md, agents/soch-code-verifier-deep.md, agents/soch-ui-researcher.md, agents/soch-architect.md]
-        difficulty: {score: 2, steps: 1, ambiguity: 0, blast_radius: 1, retry_cost: 0, executor: "soch-executor-lite (sonnet/medium) under D-018 → soch-executor this cycle"}
-        done_when:
-          - "executor-lite: sonnet/medium; executor: opus/medium; executor-deep: opus/high — comments name band '<3' / '3–7.5' / '>7.5' and 'Body kept in sync with soch-executor.md — verify.js enforces it'"
-          - "verifier-lite: sonnet/medium (comment states the explicit override of the 'never downgrade a verifier' rule and why: <3 tasks are ≤3 steps, fully specified, reversible); verifier: sonnet/high (retiered from fable; comment cites the maintainer's cost/quality trade); verifier-deep: fable/high (must out-think an opus/high executor)"
-          - "`diff <(body soch-executor.md) <(body soch-executor-lite.md)` and the -deep pair are empty; same for the verifier triple — where body = text after the closing --- with the first <!-- … --> comment removed (show the diff commands and their empty output)"
-          - "descriptions: EN 'Use…' + ES triggers present (run `node scripts/verify.js` — it already checks this) and each names its band"
-          - "soch-ui-researcher.md and soch-architect.md comments no longer say 'fable planner' / 'same as the planner'; `grep -rn 'fable planner\\|fable verifier\\|≥5' agents/` is empty"
-      - id: 14a-T3
-        title: "New agents: soch-debugger and soch-security-auditor (fable/high)"
-        files_modified: [agents/soch-debugger.md, agents/soch-security-auditor.md]
-        difficulty: {score: 5, steps: 1, ambiguity: 2, blast_radius: 1, retry_cost: 1, executor: "soch-executor (opus/medium) — the 5–7.5 band deliberately runs medium; the deep variant is not used here"}
-        done_when:
-          - "soch-debugger: tools Read, Grep, Glob, Bash, Write, Edit; model fable; effort high; body implements protocol C (session-file ownership with D-005 disciplines, inquiry-first rules 1–4, five-field reasoning gate before any fix, small fix applied + validated, bounded fix returned as fix-proposed/bounded with exact validation commands, needs-oracle instead of asking the user, structural_hypothesis flag, 3-attempt limit, never writes learnings/state/decisions); output contract ≤10 lines with status ∈ {investigating, needs-oracle, fix-proposed, blocked, resolved}"
-          - "soch-security-auditor: tools Read, Grep, Glob, Bash (read-only); model fable; effort high; body implements protocol D (assume-exploitable stance, named surface only, the check list, evidence = file:line + triggering input or command, BLOCKER/WARNING severities, never fixes, `VERDICT: PASS | FAIL (<n> blockers)`); states it is model-level review, not a runtime scanner (D-013)"
-          - "both carry bilingual descriptions and a '## Verification (how to check this agent works)' section with one EN and one ES trigger and the expected output shape"
-          - "`node scripts/verify.js` PASS (the current script; the D-018 checks arrive in 14c)"
-  - id: 14b
-    name: skills routing + gate
-    verifier_tier: "max task score 4 → soch-code-verifier (sonnet/high) under D-018; installed fable verifier this cycle"
-    must_haves:
-      truths:
-        - "T-b1 The 8 session-scale skills (cycle, fleet, debug, progress, close, kickoff, migrate, retro) open with the identical gate paragraph A (heading unchanged: '## Model gate (D-015) — before anything else'); intended profile is opus-tier, fable passes."
-        - "T-b2 soch-cycle Act routes each task by band table B, Verify spawns the verifier tier of the phase's highest task score, and the scores are written to state.md before the wave so the fresh Verify context reads them; soch-fleet does the same per phase and spawns the integration verifier at the tier of the milestone's highest phase score (OQ-4); the quality/budget profile table and 'pass the model override' sentence are gone (OQ-3)."
-        - "T-b3 soch-debug is a main-context router around soch-debugger per protocol C: gate → session file → spawn → act on status; oracle questions, executor hand-off (scored per D-018), learnings.md line, and the D-017 architect offer stay in the skill."
-        - "T-b4 grep of skills/ for 'verifiers stay fable', 'verifiers always fable', 'fable orchestration', '≥5', 'omit `model`' returns nothing; soch-forge's tier rule reads: orchestration/planning/research/execution → opus by difficulty band, debugging/security/top-band verification → fable, mechanical → sonnet/haiku, verification tiered sonnet→fable by band (D-018)."
-      artifacts:
-        - skills/soch-cycle/SKILL.md, skills/soch-fleet/SKILL.md
-        - skills/soch-debug/SKILL.md
-        - skills/soch-progress/SKILL.md, skills/soch-close/SKILL.md, skills/soch-kickoff/SKILL.md, skills/soch-migrate/SKILL.md, skills/soch-retro/SKILL.md
-        - skills/soch-forge/SKILL.md
-        - skills/soch-kickoff/templates/project.md (Profile line, OQ-3)
-      wiring:
-        - "cycle/fleet spawn names (soch-executor-lite/-deep, soch-code-verifier-lite/-deep, soch-debugger, soch-security-auditor) resolve to 14a files"
-        - "soch-debug routes on the exact status set soch-debugger returns (protocol C)"
-        - "score written by Act (state.md Current focus) is what Verify reads — 'fresh context per stage' holds"
-    tasks:
-      - id: 14b-T1
-        title: "soch-cycle + soch-fleet: D-018 bands for executor and verifier, phase = max score, integration verifier tier, profile table removed, gate paragraph A"
-        files_modified: [skills/soch-cycle/SKILL.md, skills/soch-fleet/SKILL.md]
+          - "templates/handoffs.md = canonical L (fill nothing; it is a template): `grep -c '^| ID | Date | From → To | Type | Topic | File | State | Evidence |$' skills/soch-kickoff/templates/handoffs.md` → 1; table E present with 4 state rows; the 3 types listed; header comment cites D-020"
+          - "templates/handoff.md = canonical H: `grep -c '^## [1-5]\\. ' skills/soch-kickoff/templates/handoff.md` → 5, in order 1..5; header block has From/To/Type/Date, Trigger, Ledger, Applies from"
+          - "soch-scribe: bullet S appended to 'Write disciplines' verbatim; description extended with the EN + ES triggers from canonical S-desc; frontmatter model/effort untouched (sonnet/low)"
+          - "soch-orchestrator: rule 6 replaced by canonical V; the soch-scribe routing-table line replaced by canonical V-scribe; frontmatter untouched"
+          - "soch-debugger line 12: 'from the caller's handoff' → 'from the caller's delegation prompt'; soch-retro step 3: 'Update `docs/state.md` for handoff:' → 'Update `docs/state.md` for the next session:' — nothing else in either file changes (`git diff --stat` shows 1 line each)"
+          - "`grep -rnio 'handoffs\\?' agents skills` output shown; every hit is a D-020/cross-project/H-NNN context or the rule-6 sentence (T-3)"
+          - "D-020 appended to docs/decisions.md from canonical D, dated the day it is written; `grep -n '^## D-020' docs/decisions.md` shows the heading after D-018"
+          - "do NOT touch docs/state.md — the orchestrating context writes the wave's Current focus once (parallel-wave single-writer, D-007)"
+          - "`node scripts/verify.js` PASS (current script)"
+      - id: 15-T2
+        title: "#9 + #10 wiring: portfolio template + soch-progress portfolio branch; kickoff step 3b (parent offer, child ritual, additionalDirectories warning); migrate ritual; soch-close check 7"
+        files_modified: [skills/soch-kickoff/templates/portfolio.md, skills/soch-progress/SKILL.md, skills/soch-kickoff/SKILL.md, skills/soch-migrate/SKILL.md, skills/soch-close/SKILL.md]
         difficulty: {score: 4, steps: 1, ambiguity: 1, blast_radius: 1, retry_cost: 1, executor: "soch-executor (opus/medium)"}
         done_when:
-          - "cycle step 2: 'Effort routing (D-018)' — score 0–2 × 4 signals (planner's difficulty as input, override allowed), band table B, write `task → score (s/a/b/r)` lines into state.md Current focus BEFORE spawning the wave"
-          - "cycle step 3: 'Spawn the verifier tier of the phase's highest task score: <3 soch-code-verifier-lite · 3–7.5 soch-code-verifier · >7.5 soch-code-verifier-deep — read the scores from state.md, never re-derive them'; the skip-the-planner shortcut still scores the single task"
-          - "cycle: OQ-2 reading A → no auto-spawn of soch-security-auditor; if OQ-2 resolves B, add the one sentence given under OQ-2 to step 3"
-          - "fleet: profile section replaced by 'Routing (D-018)' — one paragraph: bands per phase from that phase's plan, integration verifier at the milestone's highest phase score, 'a verifier below the tier the score prescribes rubber-stamps'; step 4 and step 6 name the tiered verifier; 'Pass the model override on each Agent spawn' removed (OQ-3 working reading; if 'redefine', the table stays with the maintainer's rows instead)"
-          - "both gate sections equal paragraph A byte-for-byte (`diff` between the two skills' gate sections is empty)"
-      - id: 14b-T2
-        title: "soch-debug routes to soch-debugger (protocol C) + gate paragraph A"
-        files_modified: [skills/soch-debug/SKILL.md]
-        difficulty: {score: 4, steps: 1, ambiguity: 1, blast_radius: 1, retry_cost: 1, executor: "soch-executor (opus/medium)"}
+          - "templates/portfolio.md = canonical P"
+          - "soch-progress: section G inserted after 'Sources of truth' (the draft line byte-for-byte: `grep -c 'Read-only; report ledger/state conflicts, never fix them.' skills/soch-progress/SKILL.md` → 1); the Portfolio block from canonical G-report added at the top of the report code fence; canonical G-integrity sentence appended to the Integrity paragraph; `git diff skills/soch-progress/SKILL.md` shows no removed line"
+          - "soch-kickoff: canonical K-3 sentence appended to step 3; step 3b = canonical K inserted between steps 3 and 4, containing the marked block R (both marker lines present exactly once); description extended with the EN + ES triggers from K-desc; verify.js check 2 still PASS"
+          - "soch-migrate: canonical M-3 sentence appended to step 3; step 4 extended with canonical M-4 followed by the marked block R; `diff <(sed -n '/D-020 ritual:start/,/D-020 ritual:end/p' skills/soch-kickoff/SKILL.md) <(sed -n '/D-020 ritual:start/,/D-020 ritual:end/p' skills/soch-migrate/SKILL.md)` → empty (show it)"
+          - "soch-close: 'run 6 checks' → 'run 7 checks'; '## The 6 checks' → '## The 7 checks'; check 7 = canonical C7 after check 6; verdict line 'all 6 pass' → 'all 7 pass'"
+          - "T-9 greps shown (8 and 8) and `git diff` of the four SKILL.md files touches no line inside '## Model gate (D-015)' or '## Context gauge'"
+          - "do NOT touch docs/state.md (see 15-T1)"
+          - "`node scripts/verify.js` PASS (current script)"
+      - id: 15-T3
+        title: "verify.js check 7 (D-020 wiring + ritual sync) with negative tests; version 0.15.0; CHANGELOG; README EN+ES"
+        files_modified: [scripts/verify.js, package.json, .claude-plugin/plugin.json, CHANGELOG.md, README.md]
+        difficulty: {score: 2, steps: 1, ambiguity: 0, blast_radius: 1, retry_cost: 0, executor: "soch-executor-lite (sonnet/medium)"}
+        depends_on: [15-T1, 15-T2]
         done_when:
-          - "flow: gate → create/resume docs/debug/<slug>.md with Symptoms (verbatim, IMMUTABLE) → spawn soch-debugger with the session-file path and the user's language → status switch: needs-oracle (≤1 AskUserQuestion round, answers APPENDED to Evidence, re-spawn) · fix-proposed/small (show the validation output; core-value/financial bugs: user sees it before commit) · fix-proposed/bounded (score the fix as a task per D-018, spawn the matching executor with the session file, then re-spawn soch-debugger to validate against the original repro + one sibling case) · blocked (present surviving hypotheses) · resolved (skill APPENDS the learnings.md line — the debugger never writes shared docs)"
-          - "structural_hypothesis: true in the debugger's report → the skill makes the D-017 one-line offer (existing EN/ES copy kept verbatim); yes → soch-architect align, re-spawn debugger with the diagram path; no → not offered again this session"
-          - "session-file schema and write disciplines remain in the skill as the contract both sides follow (unchanged block)"
-          - "gate section equals paragraph A byte-for-byte"
-      - id: 14b-T3
-        title: "Gate paragraph A in progress/close/kickoff/migrate/retro; soch-forge tier rule; profile line retired in kickoff, migrate, project template (OQ-3)"
-        files_modified: [skills/soch-progress/SKILL.md, skills/soch-close/SKILL.md, skills/soch-kickoff/SKILL.md, skills/soch-migrate/SKILL.md, skills/soch-retro/SKILL.md, skills/soch-forge/SKILL.md, skills/soch-kickoff/templates/project.md]
-        difficulty: {score: 2, steps: 1, ambiguity: 0, blast_radius: 1, retry_cost: 0, executor: "soch-executor-lite under D-018 → soch-executor this cycle"}
-        done_when:
-          - "the 5 gate sections equal paragraph A byte-for-byte (show `grep -c 'intended session profile is opus-tier' skills/*/SKILL.md` = 8 after 14b-T1/T2 merge)"
-          - "soch-forge 'Route by tier' line matches T-b4 wording and cites D-018"
-          - "kickoff interview: the 'Model profile' bullet removed; migrate step 3: 'Set profile' removed; templates/project.md: Profile line removed in BOTH EN/ES sections (OQ-3 working reading; if 'redefine', the same three places carry the new two-row definition instead)"
-          - "`grep -rn 'verifiers stay fable\\|verificadores siempre fable\\|fable orchestration\\|orquestación fable' skills/` is empty"
-  - id: 14c
-    name: verify.js + docs + global CLAUDE.md + post-step
-    verifier_tier: "max task score 3 → soch-code-verifier (sonnet/high) under D-018; installed fable verifier this cycle"
-    must_haves:
-      truths:
-        - "T-c1 `node scripts/verify.js` PASSes on the final tree and FAILs — with a finding naming the file — on each planted defect: (a) one agent's effort flipped, (b) one word inserted into soch-executor-deep's body, (c) an agents/soch-extra.md not in the table, (d) a table agent's file removed. Evidence: the four FAIL outputs and the restoring PASS."
-        - "T-c2 package.json and .claude-plugin/plugin.json say 0.14.0; CHANGELOG has the 0.14.0 entry (Added: 5 agents; Changed: retiers, gate, cycle/fleet/debug routing, verify.js, README, profile retirement per OQ-3; Decision: D-018); README EN+ES say fifteen agents, list soch-debugger and soch-security-auditor like the soch-architect bullet, and state the tiering in one sentence; package.json + marketplace.json descriptions say 15 agents; repo CLAUDE.md rule 4 (EN+ES) states D-018 routing; docs/suggestions.md S-003 status: done with a dated resolution line."
-        - "T-c3 ~/.claude/CLAUDE.md 'Model Routing for Subagents' and 'Effort Routing for Subagents' state D-018 exactly (band table B, cut-offs 3/7.5, fixed roles, explicit models in soch frontmatter, opus-tier intended session, the <3 verifier exception dated 2026-09-30 amending the 'never downgrade a verifier' rule); the GSD note and the rubric table stay."
-        - "T-c4 Post-step executed and recorded: both installs list 15 agents, v0.14.0 tagged and pushed, CI verify run green, profile-b + open sessions restarted (state.md Next action carries whatever is still pending)."
-      artifacts:
-        - scripts/verify.js
-        - CHANGELOG.md, package.json, .claude-plugin/plugin.json, .claude-plugin/marketplace.json, README.md, CLAUDE.md, docs/suggestions.md
-        - ~/.claude/CLAUDE.md (outside the repo — not committed)
-      wiring:
-        - "verify.js ROUTING table == D-018 table == orchestrator rule 7 == global CLAUDE.md table (four copies of one truth; verify.js is the only executable one)"
-        - "verify.js runs unchanged in .github/workflows/verify.yml (`node scripts/verify.js`) — no CI edit"
-        - "bin/install.js copies agents/soch-*.md wholesale — 15 agents propagate with no installer change (`node bin/install.js --dry-run` lists them)"
-    tasks:
-      - id: 14c-T1
-        title: "verify.js: D-018 routing table + roster exactness + variant body sync, with negative tests"
-        files_modified: [scripts/verify.js]
-        difficulty: {score: 3, steps: 1, ambiguity: 1, blast_radius: 1, retry_cost: 0, executor: "soch-executor (opus/medium)"}
-        done_when:
-          - "a `ROUTING` constant (name → [model, effort], 15 entries, comment '// D-018 — the single executable copy of the routing table') and check 5: every agents/soch-*.md is a key AND every key has a file; model/effort mismatch → `<file>: model/effort <got> != D-018 <expected>`; effort now required for every agent"
-          - "check 6 (S-003): `SYNC_FAMILIES = [['soch-executor','soch-executor-lite','soch-executor-deep'], ['soch-code-verifier','soch-code-verifier-lite','soch-code-verifier-deep']]`; body(file) = text after the closing frontmatter `---`, first `<!-- … -->` comment removed, CRLF→LF, trailing whitespace trimmed; any member ≠ first member → finding naming both files and the first differing line number"
-          - "header comment lists checks 5 and 6; PASS line mentions routing + sync"
-          - "negative tests run and shown as in T-c1 (edit → run → restore, per learnings 2026-07-18); final `node scripts/verify.js` PASS"
-      - id: 14c-T2
-        title: "Version 0.14.0, CHANGELOG, README roster (EN+ES), manifest descriptions, repo CLAUDE.md rule 4, S-003 closed"
-        files_modified: [CHANGELOG.md, package.json, .claude-plugin/plugin.json, .claude-plugin/marketplace.json, README.md, CLAUDE.md, docs/suggestions.md]
-        difficulty: {score: 2, steps: 1, ambiguity: 0, blast_radius: 1, retry_cost: 0, executor: "soch-executor-lite under D-018 → soch-executor this cycle"}
-        done_when:
-          - "`node -e \"console.log(require('./package.json').version, require('./.claude-plugin/plugin.json').version)\"` → `0.14.0 0.14.0`"
-          - "CHANGELOG 0.14.0 entry dated, same shape as 0.7.0/0.13.0; historical entries untouched (0.7.0 still says ≥5 — history is not rewritten)"
-          - "README: 'Ten core agents' → 'Fifteen core agents' (ES 'Quince agentes centrales'); '10 core agents' bullet → 15 with one sentence on D-018 tiering; new bullets for soch-debugger and soch-security-auditor (both sections); skills count stays thirteen"
-          - "package.json description '10 core agents' → 15; marketplace.json '9 tiered agents' → 15 (both languages)"
-          - "repo CLAUDE.md rule 4 EN+ES: 'Delegate by difficulty and role (D-018): score the task; <3 sonnet, 3–7.5 opus, >7.5 opus/high execution with a verifier of the same band (sonnet/medium · sonnet/high · fable/high); orchestration and planning → opus/high; debugging and security → fable/high; mechanical → sonnet/haiku' — the ~15x multi-agent sentence stays"
-          - "S-003 status: done + line '2026-09-30 — resolved by v0.14.0 (D-018): three executor tiers, verify.js body-sync check'; S-004 untouched"
-      - id: 14c-T3
-        title: "Global ~/.claude/CLAUDE.md: rewrite Model Routing + Effort Routing to D-018"
-        files_modified: ["~/.claude/CLAUDE.md"]
-        difficulty: {score: 2, steps: 0, ambiguity: 1, blast_radius: 1, retry_cost: 0, executor: "soch-executor-lite under D-018 → soch-executor this cycle"}
-        done_when:
-          - "'Model Routing for Subagents': default session model = opus-tier (fable passes the D-015 gate); soch agents declare model explicitly (no inherit) — table B plus fixed roles (orchestrator/planner opus-high, debugger/security-auditor/architect fable-high, researcher opus-medium, ui-researcher opus-high, scribe sonnet-low, mapper haiku-low); the GSD note above it unchanged"
-          - "'Effort Routing for Subagents': rubric table unchanged; 'Total → effort' line replaced by 'Total → tier: <3 lite · 3–7.5 standard · >7.5 deep (D-018); with today's integer rubric only 8/8 reaches deep — the 7.5 cut-off is set for the continuous scores of v0.16.0'; 'Defaults by role' rewritten (planners opus/high; executors by band; debuggers fable/high; verifiers by band with the <3 sonnet/medium exception stated as a dated amendment of the never-downgrade rule; scribes/mappers unchanged); pointer: 'canonical: soch-agentic-workflow docs/decisions.md D-018'"
-          - "no model display name or context-window size is invented — only tier names"
+          - "check 7 per canonical X: D020_TEMPLATES exist; D020_CITES each contain 'D-020'; progress contains 'docs/portfolio.md' and the draft line; close contains '7. **Cross-project handoffs (D-020).**'; kickoff and migrate each contain exactly one start and one end marker and the extracted blocks are equal after CRLF→LF + trimEnd per line — mismatch finding names both files and the first differing block line"
+          - "header comment lists check 7; PASS line reads 'PASS — agents, skills, bilingual docs, manifests, D-018 routing, variant body sync, and D-020 portfolio wiring all conform.'"
+          - "negative tests (a)–(d) of T-8 run one at a time — plant, run, show the FAIL line, restore — then final `node scripts/verify.js` PASS (learnings 2026-07-18: a check is not verified until it has failed)"
+          - "`node -e \"console.log(require('./package.json').version, require('./.claude-plugin/plugin.json').version)\"` → `0.15.0 0.15.0`; `git diff .claude-plugin/plugin.json` changes the version line only (the pre-existing mojibake in its description is out of scope — see 'Out of scope')"
+          - "CHANGELOG 0.15.0 entry from canonical CL, dated, same shape as 0.14.0; older entries untouched"
+          - "README EN+ES edits from canonical RM; agent/skill counts unchanged (fifteen / thirteen)"
 post_step:
   operational_after_commit:
-    - "node bin/install.js  → expect 'Done: 28 item(s) installed' (15 agents + 13 skills) and 'archify: found'"
-    - "CLAUDE_CONFIG_DIR=C:/Users/<profile-b>/.claude node bin/install.js  → same counts"
-    - "git tag v0.14.0 && git push --follow-tags; confirm the CI verify run is green (workflow_dispatch if the webhook is swallowed, cf. 2026-08-06)"
-    - "restart any open Claude Code session (agents load at launch); one line in project-x's state.md: soch v0.14.0 live, routing per D-018"
-    - "scribe records any unfinished item above in state.md Next action"
+    - "orchestrating context commits (explicit paths), then: node bin/install.js → 'Done: 28 item(s) installed' (counts unchanged: 15 agents + 13 skills; the templates ride inside soch-kickoff)"
+    - "CLAUDE_CONFIG_DIR=C:/Users/<profile-b>/.claude node bin/install.js → same counts"
+    - "git tag v0.15.0 && git push --follow-tags; confirm the CI verify run is green (workflow_dispatch if the webhook is swallowed)"
+    - "issues: close #9 and #10 with the evidence trail (commit, verifier PASS); #8 → comment with the evidence and checkpoint the maintainer: close it, or keep it open labeled `iterating` as the soch-handoff-skill track (the verdict left that half ITERATE)"
+    - "one line in client-a's parent state.md (C:/Users/<profile-b>/client-a/docs/state.md): soch v0.15.0 ships the core cross-project handoff protocol (English states, ledger at docs/handoffs.md, registry docs/portfolio.md); client-a's live legacy-handoffs/ protocol stays as is until client-a decides to migrate — its children see no ritual from the core until then"
+    - "restart open Claude Code sessions (skills load at launch); scribe records anything unfinished in state.md Next action"
 ---
 
-# Active Plan / Plan Activo — v0.14.0 routing overhaul
+# Active Plan / Plan Activo — v0.15.0 portfolio + cross-project handoffs
 
 ## English
 
-### Open questions (resolve before Act; the plan is written against the stated working reading, and the files_modified sets do not change with the answer)
+### Scope as locked (curate verdicts, the maintainer 2026-09-30)
 
-**RESOLVED 2026-09-30 by the maintainer:** OQ-1 explicit `model: opus` · OQ-2 reading A (opt-in only, never auto-spawned) · OQ-3 retire the profile · OQ-4 accepted as stated. All working readings stand; ignore the "if … resolves otherwise" deltas.
+- **#8 accepted as protocol only:** ledger template + handoff template in `soch-kickoff/templates/`, 3 types, 4 evidence-gated states, ledger discipline in soch-scribe. The `soch-handoff` skill is ITERATE — not built. Vocabulary collision with orchestrator rule 6 resolved here.
+- **#9 accepted:** the draft's portfolio branch enters soch-progress as-is, plus a `portfolio.md` template in kickoff; zero cost without `docs/portfolio.md`.
+- **#10 accepted, conditioned on #8:** two-line ritual in the child CLAUDE.md via kickoff/migrate (only when a parent has `docs/handoffs.md`), soch-close check 7, kickoff checks `additionalDirectories` and warns (field lesson), never edits settings.
+- **Not in scope:** soch-handoff skill; orchestrator portfolio mode.
 
-- **OQ-1 — `model: opus` explicit vs `model: inherit` for orchestrator and planner.** D-015's text says the fable agents "omit `model` and INHERIT" and rejected hard-coding as an alternative — but every agent file has always declared an explicit model (`model: fable`), so the gate paragraph describes a mechanism that was never implemented. The spec says "orchestrator opus/high · planner opus/high". Working reading: explicit `model: opus` (matches the repo's actual practice and every other agent); D-018 records that D-015's inherit rationale is corrected, and the gate protects the session context that runs the skills' scoring/routing, not inheriting agents. If the maintainer wants inherit, the delta is the `model:` line in two files + one sentence in D-018 and paragraph A.
-- **OQ-2 — how soch-security-auditor is reached.** The spec creates the agent but names no caller. (A) Reachable via the orchestrator routing table (spawned on explicit user request or when the orchestrator judges a task security-critical — blast radius 2 for a security reason) and via its own trigger phrases; cycle/fleet never auto-spawn it (same posture as D-017's never-automatic architect). (B) cycle step 3 / fleet step 4 auto-spawn it after execution for any task that scored blast-radius 2 for a security reason; its BLOCKERs close the phase like the verifier's. Working reading: A. Delta for B: one sentence in soch-cycle step 3 and soch-fleet step 4 (task 14b-T1) — the sentence is: *"Tasks that scored blast-radius 2 for a security reason also get `soch-security-auditor` (fable/high, read-only) on their changed surface; its BLOCKERs close the phase exactly like the verifier's."*
-- **OQ-3 — the `quality`/`budget` profile (D-007) contradicts the locked spec.** `quality` = fable orchestration and both profiles say "verifiers always fable"; under D-018 the orchestrator is opus/high and verifiers are tiered by score, so neither row survives. Retire (D-018 supersedes D-007's profile clause; the difficulty score is the only routing lever; kickoff stops asking; migrate stops setting; template line removed; existing project.md Profile lines are ignored) or redefine (the maintainer supplies two new rows). Working reading: retire. Same seven files either way (14b-T1, 14b-T3).
-- **OQ-4 (minor, derived) — fleet integration verifier tier** = the milestone's highest phase score (cross-phase must-haves are at least as hard as the hardest phase). Confirm or name another rule.
+### Disambiguation decision (vocabulary collision)
 
-### Consequence to state, not a question
+"Handoff" already meant three things in soch: orchestrator rule 6 (the delegation prompt format), soch-debugger's "caller's handoff" (the same thing), and soch-retro's "update state.md for handoff" (session-to-session continuity). Decision, recorded in D-020:
+- The new concept is always **cross-project handoff** (ES **handoff entre proyectos**) on first mention in any file, identified by `H-NNN`, recorded in a portfolio's `docs/handoffs.md`. Only these enter the ledger.
+- Orchestrator rule 6 is renamed **Delegation format** and says in one sentence that a delegation prompt is not a cross-project handoff (canonical V). soch-debugger and soch-retro drop the word (one phrase each), so the bare word has no second meaning left in agents/ or skills/.
+- The ledger header lists what is NOT ledger material: session-to-session continuity inside one repo (state.md / soch-retro), subagent delegation prompts, deliverables to external parties (from client-a's live protocol §1).
 
-With today's integer rubric (four 0–2 signals, sum 0–8) the >7.5 band is reached only by 8/8. The maintainer chose 7.5 knowingly ("the 5–7.5 band deliberately drops from high to medium"); the continuous cut-off anticipates the typed Scores of v0.16.0. D-018, the orchestrator rule, and the global CLAUDE.md say this in one sentence each so nobody "fixes" it to 7.
+### Design choices stated (not questions — each is within the accepted scope)
+
+- **Paths:** ledger `docs/handoffs.md` and registry `docs/portfolio.md` in the coordinating (parent) repo, per the verdicts. Default inbox `docs/inbox/`; the registry's Inbox column is the per-project override (client-a's projects use their own folders).
+- **One table, bilingual headers** for the ledger and the registry — not two `## English`/`## Español` tables: they are machine-read registries, and two copies of one table is exactly the drift D-003 exists to prevent. The handoff template uses bilingual section headings; its content is in the emitting session's language (like decisions/learnings). None of the three is added to verify.js's bilingual-section list.
+- **One destination per handoff** — each destination produces its own evidence; a multi-destination change is one handoff per destination.
+- **Evidence cell accumulates** (`received: <ref> (date) · processed: <ref> (date)`), State is OVERWRITE forward-only, rows APPEND-only; a reopened matter is a new handoff. This is how D-005's disciplines apply to the ledger.
+- **Emission split:** the calling session authors the five sections (judgment: what changed, what does not); soch-scribe assigns the id from the ledger, names and writes the file, appends the row (mechanical). Commits are the caller's, explicit paths, the file in the destination's repo and the ledger in the parent's (field practice: a nested repo is never added to its parent).
+- **Kickoff never writes the parent's files** (registry row, ledger) — it shows the row to add. It never edits settings (verdict).
+- **Migrate gets the permission check too:** the ritual is what needs the permission; writing the ritual without the check re-creates the missing-permission trap at the second insertion point. Same marked block, verify.js keeps the two copies identical.
+- **No script:** client-a's PowerShell snapshot (`estado-portafolio.ps1`) is not ported — soch-progress reads the files directly (D-013; the issue itself says the core does not need it).
+
+### Canonical texts (paste verbatim — two parallel executors reference each other's names; drift between them is the failure this section prevents)
+
+**E — types, states, evidence** (inside L; cited by S, G and D):
+
+| State | Evidence required to enter it | Set by |
+|---|---|---|
+| `emitted` | the handoff file in the destination's inbox + the ledger row | origin |
+| `received` | where the destination registered it — its state, backlog or decisions file + section or id (having read it does not count) | destination |
+| `processed` | the id of the action (phase, task, suggestion) or a written, justified non-action | destination |
+| `closed` | the return delivered (return handoff id, or where the data is), or "nothing asked" | destination, or origin on receiving the return |
+
+Types: **request** — the destination must do something · **diff** — the origin already changed something the destination reads, consumes or assumes (before → after) · **notice** — a future change or live risk to plan around, no immediate action; it closes through a closing handoff (new id, usually a diff) when the change takes effect, and the notice's Evidence cell points to that id.
+
+**L — `skills/soch-kickoff/templates/handoffs.md`:**
+
+```markdown
+# Cross-project Handoff Ledger / Libro de Handoffs entre Proyectos
+
+<!-- D-020. One row per cross-project handoff between the projects in docs/portfolio.md (codes live there).
+     Written ONLY via soch-scribe. Rows APPEND-only (never delete a row or rewrite ID, Date, From → To, Type, Topic, File).
+     State: OVERWRITE, forward-only, one step at a time, each step with its evidence (table below) — no evidence, the row does not move.
+     Evidence: APPEND inside the cell as `<state>: <ref> (YYYY-MM-DD)`, separated by ` · `.
+     Next id = highest H-NNN in the rows below + 1, read at write time — never from memory or a state file. Re-read before appending;
+     if a parallel session took the id, take the next one and rename the file.
+     One destination per handoff. Commit with explicit paths: the handoff file in the destination's repo, this file in this repo
+     (never `git add -A`; a nested repo is never added to its parent).
+     Not ledger material: session-to-session continuity inside one repo (state.md, soch-retro), subagent delegation prompts
+     (soch-orchestrator rule 6), deliverables to external parties.
+     Libro de handoffs entre proyectos (D-020). Solo lo escribe soch-scribe. Filas solo-AÑADIR; Estado se SOBRESCRIBE hacia adelante,
+     un paso a la vez y con su evidencia — sin evidencia la fila no se mueve. Próximo id = mayor H-NNN + 1, leído del libro al escribir.
+     No entran: continuidad entre sesiones de un mismo repo, prompts de delegación a subagentes, entregables a terceros. -->
+
+## States and evidence / Estados y evidencia
+
+| State / Estado | Evidence required to enter it / Evidencia para entrar | Set by / Lo pone |
+|---|---|---|
+| `emitted` | the handoff file in the destination's inbox + this row / archivo en la bandeja del destino + esta fila | origin / origen |
+| `received` | where the destination registered it (state, backlog or decisions file + section or id); having read it does not count / dónde quedó registrado en el destino; leído no cuenta | destination / destino |
+| `processed` | the action's id (phase, task, suggestion) or a written, justified non-action / id de la acción o no-acción justificada por escrito | destination / destino |
+| `closed` | the return delivered (return handoff id or where the data is), or "nothing asked" / retorno entregado, o no pedía nada | destination, or origin on receiving the return / destino, u origen al recibir el retorno |
+
+Types / Tipos: `request` (the destination must do something / el destino debe hacer algo) · `diff` (the origin already changed something the destination reads or assumes — before → after / el origen ya cambió algo que el destino lee o asume) · `notice` (a future change or live risk, no immediate action; closes via a closing handoff when it takes effect / cambio futuro o riesgo vivo; se cierra con un handoff de cierre cuando rige).
+
+## Ledger / Libro
+
+| ID | Date | From → To | Type | Topic | File | State | Evidence |
+|---|---|---|---|---|---|---|---|
+```
+
+**H — `skills/soch-kickoff/templates/handoff.md`:**
+
+```markdown
+# H-NNN — {request | diff | notice}: {topic in one line}
+
+<!-- Cross-project handoff (D-020), written FOR the destination's agents: they must be able to act without asking back.
+     File: {destination Inbox from docs/portfolio.md}/H-NNN-{from}-to-{to}-{topic-kebab-ascii}.md, committed in the destination's repo.
+     The id is assigned by soch-scribe from the ledger at write time — leave H-NNN for it. One destination per handoff.
+     Write in the emitting session's language. / Handoff entre proyectos (D-020), escrito PARA los agentes del destino.
+     El id lo asigna soch-scribe desde el libro al escribir. Un destino por handoff. Se escribe en el idioma de la sesión emisora. -->
+
+> **From / De:** `{from}` · **To / Para:** `{to}` · **Type / Tipo:** {request | diff | notice} · **Date / Fecha:** {YYYY-MM-DD}
+> **Trigger / Origen:** {the decision, task or phase that caused it, with its id — D-NNN, phase N.M}
+> **Ledger / Libro:** H-NNN in `{relative path to the parent}/docs/handoffs.md` · **State at emission / Estado al emitir:** emitted
+> **Applies from / Aplica desde:** {date, time and environment; "not yet" for a notice / "aún no" para un aviso}
+
+## 1. What is asked, or what changed / Qué se pide, o qué cambió
+{the concrete ask, or before → after}
+
+## 2. Why / Por qué
+{the decision or finding behind it, with its id and source}
+
+## 3. What the destination must know / Lo que el destino debe saber
+{exact names (fields, states, values), measured magnitude, risks, relation to the destination's backlog — and what does NOT change}
+
+## 4. What the destination returns, and when / Qué devuelve el destino, y cuándo
+{a return handoff, data, a confirmation — or "nothing"}
+
+## 5. Closing criterion / Criterio de cierre
+{how anyone can tell this handoff is done}
+```
+
+**P — `skills/soch-kickoff/templates/portfolio.md`:**
+
+```markdown
+# Portfolio / Portafolio
+
+<!-- D-020. Registry of the projects this repo coordinates, including this repo itself (Path `./`). Read by soch-progress
+     (read-only snapshot), by soch-kickoff / soch-migrate (a child's code and inbox for its CLAUDE.md ritual) and by
+     soch-scribe (the destination Inbox when emitting). Paths are relative to this repo. Live state = the file a fresh session
+     reads first (soch projects: docs/state.md; other methods: name their own file). Default Inbox: docs/inbox/.
+     One table with bilingual headers — a registry agents read must have one source of truth (D-003).
+     Registro de los proyectos que este repo coordina, incluido este (Ruta `./`). Rutas relativas a este repo.
+     Bandeja por defecto: docs/inbox/. Una sola tabla con encabezados bilingües. -->
+
+| Code / Código | Path / Ruta | Live state / Estado vivo | Inbox / Bandeja |
+|---|---|---|---|
+| `{code}` | `./` | `docs/state.md` | `docs/inbox/` |
+| `{code}` | `{child}/` | `{child}/docs/state.md` | `{child}/docs/inbox/` |
+```
+
+**S — soch-scribe, bullet appended to "Write disciplines":**
+
+> - **Cross-project handoff ledger (D-020).** The ledger is `docs/handoffs.md` in the portfolio's parent repo (path from the caller, else the nearest ancestor directory that has `docs/handoffs.md`); its header table is the evidence definition. **Emit:** the caller gives you from, to, type, topic and the five filled sections of soch-kickoff's `templates/handoff.md`. Read the ledger and take next id = the highest `H-NNN` in its rows + 1 — never from memory, `state.md`, or the caller. Write `<Inbox>/H-NNN-<from>-to-<to>-<topic-kebab>.md` (Inbox = the destination's row in the parent's `docs/portfolio.md`, default `docs/inbox/`), re-read the ledger, and append the row with State `emitted` and Evidence `emitted: <file path> (YYYY-MM-DD)`; if the id was taken meanwhile, take the next one and rename the file before appending. **Advance:** a row moves forward only (emitted → received → processed → closed); each step needs its own evidence, APPENDED to the Evidence cell as `<state>: <ref> (YYYY-MM-DD)` — several steps in one act are fine when each has its evidence. No evidence → the row does not move: refuse and report which evidence is missing. Rows are APPEND-only — never delete a row or rewrite its ID, Date, From → To, Type, Topic or File; a reopened matter is a new handoff. You do not commit: tell the caller the paths (the handoff file in the destination's repo, the ledger in the parent's).
+
+**S-desc — soch-scribe description** (replace the trigger lists, keep the first sentence): `Use for "update the state file", "log this decision", "mark the milestone done", "emit a cross-project handoff", "advance H-012 to received". ES triggers - actualizar el estado, registrar la decisión, marcar el hito, actualizar el roadmap, emitir un handoff entre proyectos, avanzar el handoff.`
+
+**V — soch-orchestrator rule 6 (replaces the whole rule):**
+
+> 6. **Delegation format.** Every delegation prompt carries: the goal, why it matters, boundaries (what NOT to touch), the relevant files, and the verification criteria. Every result you accept must include evidence (command/test output or file paths), not assertions. A delegation prompt is not a *cross-project handoff*: that term (D-020) names only an `H-NNN` message between repos, recorded by soch-scribe in a portfolio's `docs/handoffs.md` — delegation prompts never enter that ledger.
+
+**V-scribe — orchestrator routing-table line:** `- soch-scribe (sonnet/low) — mechanical doc and state updates, including the cross-project handoff ledger (D-020)`
+
+**G — soch-progress, new section after "Sources of truth":**
+
+> ## Portfolio (D-020) — only if `docs/portfolio.md` exists
+>
+> - **Portfolio.** If `docs/portfolio.md` exists here, first report per project (Current focus, Next action, uncommitted count, last commit) and open handoffs by destination with the evidence each needs to advance, then this repo's own status. Read-only; report ledger/state conflicts, never fix them.
+>
+> How, cheaply:
+> - Per registry row: read only the `## Current focus` and `## Next action` sections of its Live state file — never the whole file. A Live state file without those headings is reported as `non-soch state — see <file>`. Git: `git -C <Path> status --short` (count the lines) and `git -C <Path> log -1 --oneline`; if `git -C <Path> rev-parse --show-toplevel` is this repo, say `shares this repo`. Uncommitted changes in a child flag a possibly open parallel session.
+> - Open handoffs: the rows of `docs/handoffs.md` whose State is not `closed`, grouped by destination, each with the evidence its next state needs (the ledger's header table) and who provides it. No ledger → skip this part silently.
+> - End the block with one line: which repo to open the next session in, and why.
+> - No `docs/portfolio.md` → this section does nothing; the rest of this skill is unchanged.
+
+**G-report — lines added at the top of the report code fence (before `# {project} — M{n}`):**
+
+```
+## Portfolio                                   ← only if docs/portfolio.md exists; this repo's report follows
+- {code}: {Current focus, one line} → {Next action, one line} · git: {n} uncommitted, {last commit}
+- Open → {destination}: H-{nnn} {type} "{topic}" {state} — needs {evidence} from {who}
+- Next session in: {repo} — {why}
+```
+
+**G-integrity — sentence appended to the Integrity paragraph ("Flags don't block the report …"):** `Portfolio discrepancies (a ledger row that contradicts a project's state, e.g. a `received` row whose destination already names a task id for it) are listed here marked "(portfolio — reported only)" and are never offered for fixing: the owning project's session advances the row via soch-scribe.`
+
+**K-3 — sentence appended to kickoff step 3:** `` `portfolio.md`, `handoffs.md` and `handoff.md` in `templates/` are NOT copied here — they belong to step 3b (D-020). ``
+
+**K — kickoff step 3b (inserted between steps 3 and 4):**
+
+> 3b. **Portfolio (D-020) — silent unless one of these holds.**
+>    - **Parent** — the user says this repo coordinates other projects, or ≥2 immediate subdirectories are git repos (`*/.git`): offer in ONE line, in the user's language: *"This repo coordinates other projects — I suggest a portfolio registry and a cross-project handoff ledger (`docs/portfolio.md`, `docs/handoffs.md`); the ledger pays off from the second handoff between projects."* / *"Este repo coordina otros proyectos — sugiero un registro de portafolio y un libro de handoffs entre proyectos (`docs/portfolio.md`, `docs/handoffs.md`); el libro rinde desde el segundo handoff entre proyectos."* Yes → copy `portfolio.md` and `handoffs.md` from `templates/` into `docs/`, one registry row per project (this repo as `./`), default Inbox `docs/inbox/`. No → record `portfolio declined` as a dated Done line in `state.md`; never re-offer.
+>    - **Child** — an ancestor directory has `docs/handoffs.md` (the nearest wins): apply the block below. Take this project's Code and Inbox from the parent's `docs/portfolio.md`; if the registry has no row for this path, show the user the row to add there — kickoff never writes the parent's files.
+>    A re-kickoff (step 1) may run step 3b alone when the user asks ("join the portfolio" / "unir al portafolio").
+>
+> *(then the marked block R)*
+
+**K-desc — kickoff description:** append to the EN list `"set up a project portfolio", "join the parent portfolio"` and to the ES list `montar el portafolio de proyectos, unir al portafolio`.
+
+**R — the marked block (byte-identical in soch-kickoff step 3b and soch-migrate step 4; verify.js compares them):**
+
+```markdown
+<!-- D-020 ritual:start -->
+**Child ritual (D-020).** Write into this project's `CLAUDE.md` — under `## English` / `## Español` when the file has both sections, otherwise in the project's language — filling `{ledger}` (relative path to the parent's `docs/handoffs.md`), `{code}` and `{inbox}`:
+
+> **Cross-project handoffs (D-020).** Ledger: `{ledger}` · this project's code: `{code}` · inbox: `{inbox}`.
+> 1. **On session open**, before the Next action: list `{inbox}/H-*-to-{code}-*.md` and the ledger rows whose destination is `{code}` and whose state is not `closed`. Anything not yet registered in `docs/state.md` is read and decided (action, or a written non-action) before continuing.
+> 2. **On closing a task with an effect outside this repo** (data, contracts, credentials, or configuration another project reads): emit the cross-project handoff in the same step — fill soch-kickoff's `templates/handoff.md`; soch-scribe assigns the id from the ledger, writes the file to the destination's inbox and appends the row.
+
+> **Handoffs entre proyectos (D-020).** Libro: `{ledger}` · código de este proyecto: `{code}` · bandeja: `{inbox}`.
+> 1. **Al abrir sesión**, antes del Next action: listar `{inbox}/H-*-to-{code}-*.md` y las filas del libro con destino `{code}` y estado distinto de `closed`. Lo que no esté registrado en `docs/state.md` se lee y se decide (acción, o no-acción escrita) antes de seguir.
+> 2. **Al cerrar una tarea con efecto fuera del repo** (datos, contratos, credenciales o configuración que otro proyecto lee): emitir el handoff entre proyectos en el mismo paso — llenar `templates/handoff.md` de soch-kickoff; soch-scribe asigna el id desde el libro, escribe el archivo en la bandeja del destino y agrega la fila.
+
+**Permission check (field lesson) — warn, never edit settings.** Read `permissions.additionalDirectories` from `.claude/settings.local.json`, `.claude/settings.json` and `~/.claude/settings.json`. If no entry (resolved against this project's root) equals or contains the parent directory that holds `docs/handoffs.md`, warn in ONE line, in the user's language: *"This project must read and write the parent's ledger, but no settings file lists `{parent}` in `permissions.additionalDirectories` — with `blockReadsOutsideWorkingDirectories` the harness blocks it even in bypass mode (field lesson). Add `\"additionalDirectories\": [\"{parent}\"]` under `permissions` in `.claude/settings.local.json`, or start sessions with `--add-dir {parent}`. I won't edit settings."* / *"Este proyecto debe leer y escribir el libro del padre, pero ningún settings incluye `{parent}` en `permissions.additionalDirectories` — con `blockReadsOutsideWorkingDirectories` el harness lo bloquea incluso en bypass (field lesson). Agrega `\"additionalDirectories\": [\"{parent}\"]` bajo `permissions` en `.claude/settings.local.json`, o abre las sesiones con `--add-dir {parent}`. No edito settings."* Never write a settings file.
+<!-- D-020 ritual:end -->
+```
+
+**M-3 — sentence appended to migrate step 3:** `` Never copy soch-kickoff's D-020 templates (`portfolio.md`, `handoffs.md`, `handoff.md`) here — a parent's portfolio is set up by `/soch-kickoff` step 3b. ``
+
+**M-4 — appended to migrate step 4 (then the marked block R):** `` If an ancestor directory has `docs/handoffs.md` (the nearest wins), also apply this block — the same block as soch-kickoff step 3b, kept identical (verify.js checks it); take Code and Inbox from the parent's `docs/portfolio.md`, and if the registry has no row for this path show the user the row to add there (migrate never writes the parent's files): ``
+
+**C7 — soch-close check 7 (after check 6):**
+
+> 7. **Cross-project handoffs (D-020).** Only when `docs/handoffs.md` exists in this repo or an ancestor directory; otherwise `✓ n/a`. Did any task this session have an effect outside this repo (data, contracts, credentials, or configuration another project reads) without a cross-project handoff emitted? For each one: emit it now (fill soch-kickoff's `templates/handoff.md`; soch-scribe assigns the id from the ledger and appends the row) — or, if the user declines, record the gap in `state.md` Next action.
+
+**D — D-020 entry (heading `## D-020 — Cross-project handoffs and the portfolio snapshot: protocol in templates and the scribe, no new skill (<date>)`):**
+- **Decision:** a repo that coordinates other projects may keep `docs/portfolio.md` (registry: Code, Path, Live state, Inbox) and `docs/handoffs.md` (ledger of cross-project handoffs: `H-NNN` · Date · From → To · Type · Topic · File · State · Evidence). Three types (request / diff / notice), four states entered only with evidence (table E). Two rules: the next id is read from the ledger at write time, never from memory or a state file; no evidence, the row does not move. The file lives in the destination's inbox (default `docs/inbox/`, overridable per registry row) and is committed in the destination's repo; the ledger only indexes. soch-scribe owns ids and rows (emit + advance); the calling session authors the five sections. soch-progress reports a read-only portfolio snapshot first when `docs/portfolio.md` exists (the #9 draft line verbatim) and is unchanged otherwise. soch-kickoff step 3b offers the parent templates (OQ-1 reading) and, in a child whose ancestor has `docs/handoffs.md`, writes the two-line ritual into its CLAUDE.md and warns when `permissions.additionalDirectories` does not cover the parent — it never edits settings; soch-migrate applies the same block. soch-close gains check 7. Vocabulary: the concept is always "cross-project handoff" / "handoff entre proyectos" (`H-NNN`); orchestrator rule 6 becomes "Delegation format" with a one-sentence distinction; debugger and retro drop the word. verify.js check 7 guards templates, citations, close check 7 and the ritual-block sync.
+- **Reason:** issues #8/#9/#10 from client-a's live protocol (since 2026-09-16): before it, 35 handoff files in 6 places with 3 naming conventions, 17 crossing projects with state only deducible from the destination's backlog, one 18 days emitted and in nobody's Next action; after it, 64 handoffs in 14 days (31 closed, 25 processed, 5 received, 3 emitted), round trips in hours, and the evidence rule caught an emitter's own error. The ritual moved a handoff to processed the same afternoon with no extra instruction; without it the ledger exists and nobody reads it. The ledger applies the verifier's evidence-not-assertion philosophy to coordination between projects. Curate verdicts 5/6, 4/6, 5/6, confirmed by the maintainer 2026-09-30. Protocol and tooling were scored separately (learnings 2026-09-30): the evidence proves the convention; `advance` is scribe work and `emit` is filling a template.
+- **Not built:** the `soch-handoff` skill (ITERATE, D-008 — revisit when a second portfolio adopts the protocol or manual friction shows up in client-a); an orchestrator portfolio mode (dropped — no issue or dated request asked for it; learnings 2026-09-30); client-a's PowerShell snapshot script (D-013 — the core reads the files directly).
+- **Extends:** D-005 (ledger disciplines: rows APPEND-only, State OVERWRITE forward-only, Evidence appended in-cell; the registry is edited in place as configuration); D-006 (soch-close now runs 7 checks); D-007 (the ledger is the one file shared across repos, written only via a scribe); D-003 (registry and ledger are one table with bilingual headers — two tables would drift); D-013 (no hook, no script).
+- **Alternatives:** the soch-handoff skill now (ITERATE, above); one ledger per child (rejected — the portfolio needs one index, and each child already has its state.md); states without evidence (rejected — the 18-day case); a counter line in the ledger header for the next id (rejected — a second copy that drifts; the rows are the counter); Spanish state names as in client-a (rejected — core identifiers are English, bodies English per docs/language.md; client-a keeps its own until it migrates); kickoff editing `settings.local.json` (rejected by the verdict — warn only).
+
+**X — verify.js check 7:** constants `D020_TEMPLATES = ['handoffs.md', 'handoff.md', 'portfolio.md']` (under `skills/soch-kickoff/templates/`, each must exist) and `D020_CITES = ['agents/soch-scribe.md', 'agents/soch-orchestrator.md', 'skills/soch-progress/SKILL.md', 'skills/soch-kickoff/SKILL.md', 'skills/soch-migrate/SKILL.md', 'skills/soch-close/SKILL.md', 'skills/soch-kickoff/templates/handoffs.md', 'skills/soch-kickoff/templates/handoff.md', 'skills/soch-kickoff/templates/portfolio.md']` (each must contain `D-020`); progress must contain `docs/portfolio.md` and `Read-only; report ledger/state conflicts, never fix them.`; close must contain `7. **Cross-project handoffs (D-020).**`; kickoff and migrate must each contain exactly one `<!-- D-020 ritual:start -->` and one `<!-- D-020 ritual:end -->`, and the text between them (CRLF→LF, trimEnd per line) must be equal — finding: `skills/soch-migrate/SKILL.md: D-020 ritual block differs from skills/soch-kickoff/SKILL.md at block line <n>`. Missing file / citation / marker findings name the file. Comment: `// D-020 — portfolio + cross-project handoff wiring`.
+
+**CL — CHANGELOG `## [0.15.0] — <date>`:** one-line lead ("The portfolio release (D-020): cross-project handoffs as a protocol — templates and the scribe, no new skill — plus a read-only portfolio snapshot and the child ritual."). **Added:** the three templates (ledger, handoff, registry). **Changed:** soch-scribe (ledger discipline + triggers); soch-progress (portfolio branch, #9 draft verbatim, zero cost without the registry); soch-kickoff (step 3b: parent offer, child ritual, additionalDirectories warning — never edits settings; D-020 templates not copied by default); soch-migrate (same ritual block); soch-close (7 checks); soch-orchestrator (rule 6 → Delegation format, vocabulary distinction); soch-debugger + soch-retro (wording); scripts/verify.js (check 7); README. **Decision:** D-020. **Not included:** soch-handoff skill (ITERATE, #8), orchestrator portfolio mode. Credit line: `Credit: client-a (issues #8, #9, #10). / Crédito: client-a (issues #8, #9, #10).`
+
+**RM — README (both sections, same meaning):** kickoff bullet gains "— and, for a repo that coordinates other projects, a portfolio registry and a cross-project handoff ledger (offered, never default)"; progress bullet gains "plus a read-only portfolio snapshot when `docs/portfolio.md` exists"; close bullet "6-check … roadmap)" → "7-check … roadmap, cross-project handoffs)" (ES "6 verificaciones" → "7 verificaciones", "… roadmap, handoffs entre proyectos)"); one new bullet after the routing bullet: **Cross-project handoffs (D-020)** — ledger + template + the child ritual, evidence-gated states, maintained by soch-scribe; no extra command. ES: **Handoffs entre proyectos (D-020)** with the same content.
+
+### Tasks, scores, waves
+
+| Task | Scope | Score (s/a/b/r) | D-018 executor | Files | Wave |
+|---|---|---|---|---|---|
+| 15-T1 | #8 protocol: ledger + handoff templates, scribe discipline, vocabulary (rule 6, debugger, retro), D-020 | 4 (1/1/1/1) | soch-executor (opus/medium) | 7 | 1 |
+| 15-T2 | #9 + #10: portfolio template, progress branch, kickoff 3b, migrate block, close check 7 | 4 (1/1/1/1) | soch-executor (opus/medium) | 5 | 1 |
+| 15-T3 | verify.js check 7 + negative tests, 0.15.0, CHANGELOG, README | 2 (1/0/1/0) | soch-executor-lite (sonnet/medium) | 5 | 2 |
+
+Shared-file assignment: `skills/soch-kickoff/SKILL.md` (touched by all three issues) → T2 only; the kickoff templates directory → T1 creates `handoffs.md` + `handoff.md`, T2 creates `portfolio.md` (different files); `docs/decisions.md` → T1 only; CHANGELOG, README, versions, verify.js → T3 only. Phase verifier: max score 4 → soch-code-verifier (sonnet/high); it verifies all ten truths, including the grep audits (T-3, T-9, T-10) and the four negative tests (T-8). Orchestrating-context note (carried from v0.14.0): write the wave's `task → score` lines into state.md once and tell both wave-1 executors not to touch state.md.
 
 ### Locked decisions traced
 
-- D-018 (this phase) — every task. D-011 rubric retained verbatim; only the thresholds and the verifier clause change (14a-T1, 14c-T3). D-013 — verify.js extended, no hook (14c-T1); the security auditor is model-level review, not a scanner (14a-T3). D-015 — gate stays, intended profile becomes opus-tier (paragraph A, 14b). D-016 — `gauge.js --model` untouched (verified: it prints the transcript model id and has no tier logic). D-005 — the debugger inherits the session-file write disciplines (14a-T3, 14b-T2). D-007 — single-writer holds: the debugger and auditor never write shared docs; profile clause per OQ-3. D-003 — all new descriptions bilingual, planning.md bilingual. D-017 — architect stays fable/high; the debug skill keeps the advisory offer.
-
-### Canonical texts (paste verbatim — three parallel executors write the gate; drift between them is the failure this section prevents)
-
-**Paragraph A — the model gate (all 8 session-scale skills; heading unchanged):**
-
-> ## Model gate (D-015) — before anything else
->
-> soch's intended session profile is opus-tier (fable passes too): the session context itself runs this skill's gates, difficulty scoring, and routing, and the D-018 routing table assumes that judgment runs on at least opus. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT opus- or fable-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Opus/fable sessions pass silently — the gate costs nothing on the intended profile.
-
-**Table B — D-018 routing (orchestrator rule 7, cycle step 2/3, fleet, global CLAUDE.md, verify.js `ROUTING`):**
-
-| Task score (0–8, four 0–2 signals: steps · ambiguity · blast radius · retry cost) | Executor | Verifier |
-|---|---|---|
-| < 3 | soch-executor-lite (sonnet/medium) | soch-code-verifier-lite (sonnet/medium) |
-| 3 – 7.5 | soch-executor (opus/medium) | soch-code-verifier (sonnet/high) |
-| > 7.5 | soch-executor-deep (opus/high) | soch-code-verifier-deep (fable/high) |
-
-A phase's verifier tier = its highest-scoring task. Fixed roles, score-independent: soch-orchestrator opus/high · soch-planner opus/high · soch-debugger fable/high · soch-security-auditor fable/high · soch-architect fable/high · soch-researcher opus/medium · soch-ui-researcher opus/high · soch-scribe sonnet/low · soch-mapper haiku/low. Unchanged from v0.13.0: researcher, ui-researcher, architect, scribe, mapper.
-
-**Protocol C — soch-debug ↔ soch-debugger.** The skill (main context) owns the user and the shared docs; the agent (fable/high, fresh context) owns the investigation and `docs/debug/<slug>.md`. Skill: gate → create/resume the session file with Symptoms verbatim → spawn the debugger with the file path and the user's language → switch on the returned `status`: `needs-oracle` (ask the listed questions, ≤1 round, append answers to Evidence, re-spawn) · `fix-proposed` with `fix_size: small` (already applied and validated by the debugger; show the output; core-value/financial → user sees it before commit) · `fix-proposed` with `fix_size: bounded` (score the fix per table B, spawn that executor with the session file, then re-spawn the debugger to validate: original repro + one sibling case) · `blocked` (3 attempts spent; present the surviving hypotheses) · `resolved` (skill appends the learnings.md line). A `structural_hypothesis: true` flag triggers the D-017 offer in the skill. Debugger: never asks the user directly, never writes learnings/state/decisions, fills the five-field reasoning gate before any fix, applies small fixes itself, returns ≤10 lines: status, next_action, hypothesis, evidence refs, and either the questions or the fix + validation commands.
-
-**Protocol D — soch-security-auditor.** Read-only (Read, Grep, Glob, Bash). Stance: the named surface is exploitable until evidence proves otherwise. Scope is the diff or surface the caller names — never the whole repo unless asked. Checks: trust boundaries on input · authn/authz paths · secrets and config exposure · injection classes (SQL, command, template, path) · dependency provenance (the slopsquatting rule the executors already carry) · PII in logs/errors · crypto misuse · for agentic code, prompt-injection and tool-permission surface. Evidence: file:line plus the input that triggers it, or the command run. Two severities like the verifier — BLOCKER (exploitable, data exposure) / WARNING (hardening) — so cycle/fleet fold them identically. Never fixes. Ends `VERDICT: PASS | FAIL (<n> blockers)`. Model-level review per D-013, not a runtime scanner.
-
-**Content G — D-018 entry.** Decision: table B + fixed roles; cut-offs 3/7.5 on the D-011 rubric (integer consequence stated); phase verifier = max task score; soch-debug routes to soch-debugger; D-015 intended profile = opus-tier; explicit `model:` on every agent (OQ-1); profile retired (OQ-3); verify.js enforces the table and variant body sync (S-003 resolved). Reason: the maintainer 2026-09-30 — "Opus 5.5 is cost-efficient and a great executor"; the 5–7.5 band drops from high to medium on purpose; D-011's detectability principle is kept but re-priced — sonnet/high verifies opus/medium execution (his cost/quality trade, already in his global CLAUDE.md), fable is reserved for the roles where a wrong answer is least detectable and most expensive: diagnosis, security, top-band verification, architecture; the <3 verifier at sonnet/medium is an explicit, dated override of "never downgrade a verifier" (a fable verifier on a 2-point task is the ~15x waste rule 1 warns about; the lite band is ≤3 steps, fully specified, reversible). Supersedes: D-001's tier table; D-007's profile clause and "verifier tier is not profile-reachable" (the score is the lever now); D-011's ≥5 threshold and verifier-never-downgraded clause; D-015's inherit rationale paragraph (the gate itself stands). Alternatives: keep the fable planner (rejected — cost; plans are checked by the verifier chain and the user); per-call effort via Workflow scripts (still rejected — D-011); one verifier tier at sonnet/high (rejected — a >7.5 task needs a verifier that out-thinks an opus/high executor); security scanners (rejected — D-013).
-
-### Sub-phases, tasks, scores, waves
-
-One `/soch-cycle` per sub-phase, in order 14a → 14b → 14c (14c's verify.js asserts the roster 14a creates and the CHANGELOG describes 14b). Inside each sub-phase every task's `files_modified` set is disjoint, so each sub-phase is **one wave of three parallel executors**. Note for the orchestrating context: executors' "update state.md before starting" collides in a parallel wave — write the wave's Current focus (with the task scores) once from the orchestrating context and tell each executor not to touch state.md (D-007 single-writer; operational guidance, not a contract change).
-
-| Sub-phase | Task | Score (s/a/b/r) | D-018 executor | Files |
-|---|---|---|---|---|
-| 14a agents + decision | T1 orchestrator + planner retier, rule 7, routing table, planner difficulty field, D-018 | 4 (1/1/1/1) | soch-executor | 3 |
-| | T2 executor + verifier families, comment sweep | 2 (1/0/1/0) | soch-executor-lite | 8 |
-| | T3 soch-debugger + soch-security-auditor | 5 (1/2/1/1) | soch-executor (medium — by design) | 2 |
-| 14b skills routing + gate | T1 cycle + fleet routing, integration tier, profile removal, gate | 4 (1/1/1/1) | soch-executor | 2 |
-| | T2 soch-debug → soch-debugger | 4 (1/1/1/1) | soch-executor | 1 |
-| | T3 gate ×5, forge tier rule, profile retirement ×3 | 2 (1/0/1/0) | soch-executor-lite | 7 |
-| 14c verify + docs + global | T1 verify.js table + sync + negative tests | 3 (1/1/1/0) | soch-executor | 1 |
-| | T2 versions, CHANGELOG, README, manifests, CLAUDE.md, S-003 | 2 (1/0/1/0) | soch-executor-lite | 7 |
-| | T3 global ~/.claude/CLAUDE.md | 2 (0/1/1/0) | soch-executor-lite | 1 |
-
-Phase verifier tiers (max task score): 14a → 5, 14b → 4, 14c → 3 — all `soch-code-verifier` (sonnet/high) under D-018. This cycle runs on the installed v0.13.0 roster, so the fable verifier verifies all three (a superset tier); `soch-executor` stands in for the not-yet-installed lite variant. Verification of each sub-phase must include the grep truths (T-a6, T-b4) and, for 14c, the four negative tests.
+D-020 (this phase) — every task. D-005 — ledger write disciplines (S, L). D-006 — close grows to 7 checks (C7). D-007 — single writer: only the scribe writes the ledger; parallel wave executors never write state.md. D-008 — soch-handoff stays ITERATE (D). D-003 / docs/language.md — bilingual descriptions (S-desc, K-desc), bilingual README and plan, one-table bilingual registries (P, L), history untranslated (CHANGELOG). D-012 — untouched (the scribe's AM bullet stays). D-013 — verify.js extended (X), no hook, no script. D-015 / S-004 — gate and gauge sections untouched (T-9). D-017 — kickoff's step 4b advisory unchanged; 3b follows its one-line/decline-once pattern. D-018 — per-task difficulty, routing, verifier tier.
 
 ### Out of scope (with reason)
 
-- **S-004** (verify.js check that the 8 session-scale skills carry the gate + gauge sections) — a deferred suggestion, not in the locked spec; 14c-T1 gives it a natural home later, but it is not pulled in. **S-005** — unrelated.
-- **learnings.md** retro entry for the routing change — soch-retro's job at close, not a task.
-- **v0.15.0 portfolio / v0.16.0 TypeSafe** — separate releases; the 7.5 cut-off anticipates v0.16.0's continuous scores but nothing TypeSafe lands here.
-- **gauge.js / lib.js** — verified untouched: `--model` prints the transcript model id only; lib.js's fable→1M rule is window inference (D-014/D-016), not the gate.
-- **bin/install.js, .github/workflows/verify.yml** — no change needed; propagation is the post-step.
-- **docs/roadmap.md, docs/state.md** — written by the scribe at each Document stage.
-- **Historical CHANGELOG entries** (0.7.0's "≥5") — history is not rewritten.
-- **Agents with unchanged tiers** (researcher, ui-researcher, architect, scribe, mapper) — only stale "fable planner/verifier" comment wording is touched (14a-T2).
+- **soch-handoff skill, orchestrator portfolio mode** — locked out by the curate verdicts / untraceable (D-020 "Not built").
+- **S-004 as a verify.js check** — a filed suggestion, not in the locked scope; this release protects the shared sections with truth T-9 instead. It would cost about ten lines in 15-T3 if the maintainer wants it pulled in.
+- **`.claude-plugin/plugin.json` mojibake** — its description has been double-encoded UTF-8 (`agÃ©ntico`, `SebastiÃ¡n`) since v0.8.0 (`aeb65d7`). Pre-existing and not traced to #8–#10; 15-T3 changes the version line only. Flagged for the maintainer (a one-line fix or an S-entry).
+- **client-a's adoption** — its live protocol lives in `legacy-handoffs/` with Spanish states and per-project inboxes; migrating it to the core paths is a client-a-side decision (post-step line).
+- **A child-side progress branch** — children see their open handoffs through the ritual (#10), not through soch-progress; #9 is parent-only.
+- **docs/state.md, docs/roadmap.md, learnings** — scribe/retro at the Document stage. **bin/install.js, verify.yml, marketplace.json** — no change needed (counts unchanged; templates ride inside soch-kickoff).
 
 ### Riskiest assumption
 
-OQ-3 (retiring the D-007 profile) — it touches a user-facing interview question, the migrate flow, and the project template, and it amends a locked decision; if the maintainer wants the lever kept under a new definition, 14b-T1 and 14b-T3 change text but not files.
+That the fixed core paths (`docs/handoffs.md`, `docs/portfolio.md`, English state names) are what a real portfolio will adopt: the only live portfolio (client-a) runs `legacy-handoffs/HANDOFFS.md` with Spanish states, so the child-ritual condition keys on a path no existing project has yet — until client-a migrates, v0.15.0's ritual and close check 7 stay inert everywhere (by design zero cost, but also zero live evidence).
 
 ---
 
 ## Español
 
-**Objetivo:** v0.14.0 — reestructura de ruteo (D-018): puntaje de dificultad continuo (rúbrica D-011, 4 señales 0–2, suma 0–8) con cortes en 3 y 7.5 que elige el nivel del ejecutor Y del verificador por tarea (nivel del verificador de la fase = tarea de mayor puntaje); orquestador y planner a opus/high; depuración y seguridad con agentes fable/high nuevos (soch-debugger, soch-security-auditor; soch-debug rutea al debugger); la compuerta D-015 acepta opus-tier como perfil previsto; verify.js exige la tabla D-018 y la sincronía de cuerpos entre variantes; docs, versiones, roster del README y el CLAUDE.md global quedan alineados.
+**Objetivo:** v0.15.0 — portafolio + handoffs entre proyectos, alcance reducido (D-020; issues #8/#9/#10 según los veredictos de curate del 2026-09-30): un repo que coordina otros proyectos puede llevar un registro (`docs/portfolio.md`) y un libro de handoffs entre proyectos con estados que exigen evidencia (`docs/handoffs.md`: 3 tipos, 4 estados, id leído del libro, sin evidencia la fila no se mueve), mantenido por soch-scribe; soch-progress muestra una instantánea de solo lectura cuando existe el registro y no cuesta nada si no existe; los proyectos hijos reciben el ritual de dos líneas en su CLAUDE.md desde kickoff/migrate más un aviso de permisos (nunca edita settings), y soch-close gana el chequeo 7; "handoff" deja de chocar con el formato de delegación del orquestador; verify.js protege el cableado nuevo; versión 0.15.0.
 
-**Preguntas abiertas (resolver antes de actuar; el plan asume la lectura indicada y los archivos por tarea no cambian con la respuesta):** OQ-1 `model: opus` explícito vs `inherit` en orquestador/planner (lectura: explícito). OQ-2 cómo se alcanza soch-security-auditor: A = tabla de ruteo del orquestador + disparadores propios, nunca automático (lectura), o B = cycle/fleet lo lanzan para tareas con radio de impacto 2 por seguridad. OQ-3 el perfil `quality`/`budget` (D-007) contradice la especificación: retirar (lectura) o redefinir. OQ-4 (menor) verificador de integración del fleet = mayor puntaje de fase del hito. Consecuencia declarada: con la rúbrica entera actual, la banda >7.5 solo se alcanza con 8/8 — elegido a sabiendas, anticipa los puntajes continuos de v0.16.0.
+**Desambiguación:** el concepto nuevo es siempre "handoff entre proyectos" / "cross-project handoff" (`H-NNN`, en `docs/handoffs.md`); la regla 6 del orquestador pasa a "Delegation format" con una frase que los distingue; soch-debugger y soch-retro dejan de usar la palabra. El encabezado del libro lista lo que no entra (continuidad entre sesiones del mismo repo, prompts de delegación, entregables a terceros).
 
-**Subfases (un `/soch-cycle` cada una, en orden; cada subfase es una ola de 3 ejecutores paralelos con archivos disjuntos):**
-- **14a agentes + decisión:** T1 orquestador + planner a opus/high, regla 7 con tabla B, tabla de ruteo de 15 agentes, campo de dificultad por tarea en el planner, D-018 (puntaje 4). T2 familias lite/estándar/deep de ejecutor y verificador con cuerpos idénticos, barrido de comentarios obsoletos (2). T3 soch-debugger y soch-security-auditor (5; corre en medium a propósito).
-- **14b skills ruteo + compuerta:** T1 cycle + fleet con bandas para ejecutor y verificador, puntajes escritos en state.md antes de la ola, verificador de integración, tabla de perfil retirada, párrafo A (4). T2 soch-debug rutea a soch-debugger según el protocolo C (4). T3 párrafo A en progress/close/kickoff/migrate/retro, regla de niveles de soch-forge, retiro del perfil en kickoff/migrate/plantilla (2).
-- **14c verify + docs + global:** T1 verify.js con tabla `ROUTING`, roster exacto, sincronía de cuerpos y cuatro pruebas negativas (3). T2 versión 0.14.0, CHANGELOG, README EN+ES con quince agentes, manifiestos, regla 4 del CLAUDE.md del repo, S-003 cerrada (2). T3 CLAUDE.md global: secciones de ruteo de modelo y esfuerzo reescritas a D-018 (2).
+**Tareas (un `/soch-cycle`, dos olas):**
+- **Ola 1, en paralelo (archivos disjuntos):** 15-T1 (#8) plantillas del libro y del handoff, disciplina del libro en soch-scribe, vocabulario (regla 6, debugger, retro), D-020 — puntaje 4, soch-executor. 15-T2 (#9 + #10) plantilla del portafolio, rama de portafolio en soch-progress (el borrador tal cual), paso 3b de kickoff (oferta al padre, ritual del hijo, aviso de `additionalDirectories`), mismo bloque en migrate, chequeo 7 de soch-close — puntaje 4, soch-executor.
+- **Ola 2:** 15-T3 chequeo 7 de verify.js (plantillas, citas de D-020, chequeo 7 de close, bloque del ritual idéntico en kickoff y migrate) con cuatro pruebas negativas, versión 0.15.0, CHANGELOG, README EN+ES — puntaje 2, soch-executor-lite. Va después porque verifica lo que crean T1 y T2.
+- Verificador de la fase: puntaje máximo 4 → soch-code-verifier (sonnet/high).
 
-**Criterios de terminado:** las verdades T-a1…T-c4 del frontmatter, con evidencia (diffs vacíos entre cuerpos de variantes, greps vacíos de menciones obsoletas, las cuatro salidas FAIL y el PASS final de verify.js, versiones iguales). **Paso posterior (operativo, tras el commit):** `node bin/install.js` global y con `CLAUDE_CONFIG_DIR=C:/Users/<profile-b>/.claude` (28 ítems: 15 agentes + 13 skills), tag v0.14.0 + push, CI verde, reiniciar sesiones abiertas, una línea en el state.md de project-x. **Fuera de alcance:** S-004/S-005, entrada de learnings (retro), v0.15/v0.16, gauge.js/lib.js e install.js (verificados sin cambios), roadmap/state (scribe), historial del CHANGELOG. **Supuesto más riesgoso:** OQ-3.
+**Archivos compartidos:** `skills/soch-kickoff/SKILL.md` → solo T2; en `templates/` T1 crea `handoffs.md` y `handoff.md`, T2 crea `portfolio.md`; `docs/decisions.md` → solo T1; CHANGELOG, README, versiones y verify.js → solo T3.
+
+**Pregunta abierta (no bloqueante):** OQ-1: ¿cuándo ofrece kickoff las plantillas del padre? Lectura de trabajo: oferta de una línea si el usuario dice que el repo coordina otros proyectos o si hay ≥2 subdirectorios que son repos git; el rechazo se registra una vez. Alternativa: solo bajo pedido explícito. Cambia una cláusula de T2, no los archivos.
+
+**Fuera de alcance:** skill soch-handoff (ITERATE), modo portafolio del orquestador, S-004 como chequeo de verify.js (se cubre con la verdad T-9), el mojibake de `plugin.json` (existe desde v0.8.0; se marca, no se arregla), la adopción en client-a (decisión de client-a), rama de progress en los hijos. **Supuesto más riesgoso:** que las rutas fijas del núcleo (`docs/handoffs.md`, estados en inglés) sean las que adopte un portafolio real. El único vivo (client-a) usa `legacy-handoffs/` y estados en español, así que el ritual queda inerte hasta que client-a migre.
