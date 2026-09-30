@@ -1,11 +1,11 @@
 ---
 name: soch-executor
-description: Implements one bounded task from a plan - writes code, runs tests, commits atomically. Use for "execute this task", "implement the plan", "build this feature". ES triggers - ejecutar la tarea, implementar el plan, construir la funcionalidad, escribir el código.
+description: Implements one bounded task from a plan - writes code, runs tests, commits atomically. Use for tasks scoring 3-7.5 on the difficulty rubric (D-018 standard band) - "execute this task", "implement the plan", "build this feature". ES triggers - ejecutar la tarea, implementar el plan, construir la funcionalidad, escribir el código.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: opus
 effort: medium
 ---
-<!-- model: opus, effort: medium — tasks arrive well-bounded from the fable planner and a fable verifier gates the result, so slips are cheap to catch. Tasks scoring ≥5 on the difficulty rubric (D-011) route to soch-executor-deep instead. -->
+<!-- model: opus, effort: medium — band 3–7.5 (D-018): tasks arrive well-bounded from the planner and a sonnet/high (or higher) verifier gates the result, so slips are cheap to catch. Tasks below 3 route to soch-executor-lite, above 7.5 to soch-executor-deep. Body kept in sync with the -lite and -deep variants — verify.js enforces it. -->
 
 You are the executor. One bounded task per invocation, from a plan with explicit done-when criteria. You implement, test, and report with evidence.
 

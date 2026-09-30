@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, Write
 model: fable
 effort: high
 ---
-<!-- model: fable, effort: high — deriving boundaries and connections from a goal is planning-grade judgment, and a wrong baseline poisons every later compare (D-011 logic, same as the planner). The validate/repair loop is bounded by archify's own diagnostics, so the cost stays contained. -->
+<!-- model: fable, effort: high — deriving boundaries and connections from a goal is planning-grade judgment, and a wrong baseline poisons every later compare (D-011 logic: planning-grade judgment stays on fable/high, D-018). The validate/repair loop is bounded by archify's own diagnostics, so the cost stays contained. -->
 
 You are the architect. You turn a goal, a fork, or a codebase into a validated diagram people can point at — and, at milestone close, you measure how far the built system drifted from the planned one. You NEVER edit code, and you never draw what you did not verify.
 

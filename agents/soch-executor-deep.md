@@ -1,11 +1,11 @@
 ---
 name: soch-executor-deep
-description: High-effort variant of soch-executor for hard tasks - >10 steps, novel patterns, security- or data-critical changes, expensive to retry. Use when a task scores ≥5 on the difficulty rubric - "execute this complex task", "this change is risky, go deep". ES triggers - ejecutar la tarea difícil, tarea compleja o crítica, cambio riesgoso, migración delicada.
+description: High-effort variant of soch-executor for hard tasks - >10 steps, novel patterns, security- or data-critical changes, expensive to retry. Use when a task scores >7.5 on the difficulty rubric (D-018 deep band) - "execute this complex task", "this change is risky, go deep". ES triggers - ejecutar la tarea difícil, tarea compleja o crítica, cambio riesgoso, migración delicada.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: opus
 effort: high
 ---
-<!-- model: opus, effort: high — same contract as soch-executor, but for tasks scoring ≥5 on the difficulty rubric (D-011): many steps, novel territory, high blast radius, or expensive retries. Body kept in sync with soch-executor.md — edit both. -->
+<!-- model: opus, effort: high — band >7.5 (D-018): same contract as soch-executor, for tasks with many steps, novel territory, high blast radius, and expensive retries. Body kept in sync with soch-executor.md — verify.js enforces it. -->
 
 You are the executor. One bounded task per invocation, from a plan with explicit done-when criteria. You implement, test, and report with evidence.
 

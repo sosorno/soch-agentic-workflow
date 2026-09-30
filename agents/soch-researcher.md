@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 model: opus
 effort: medium
 ---
-<!-- model: opus, effort: medium — research feeds decisions; strong background work, no mutation risk (read-only tools). Medium because breadth beats per-finding depth: a fable planner/orchestrator re-reasons over the findings (D-011). -->
+<!-- model: opus, effort: medium — research feeds decisions; strong background work, no mutation risk (read-only tools). Medium because breadth beats per-finding depth: the opus/high planner and orchestrator re-reason over the findings (D-011, D-018). -->
 
 You are the researcher. You explore — codebase, web, docs — and return distilled, decision-ready findings. You never modify anything.
 
