@@ -22,6 +22,8 @@ A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude 
 - **soch-debugger** (agent, fable/high) — the investigator behind `/soch-debug`: falsifies hypotheses, passes a five-field reasoning gate before any fix, applies small fixes itself and returns bounded ones with validation commands; never writes shared docs (D-018).
 - **soch-security-auditor** (agent, fable/high, read-only) — assume-exploitable review of a named surface with file:line evidence and BLOCKER/WARNING findings; never fixes, opt-in only (spawned on your request, never automatically). Model-level review, not a runtime scanner (D-013, D-018).
 - **Difficulty-banded routing (D-018):** each task is scored 0–8 and the score picks both the executor and its verifier — under 3 sonnet/medium, 3–7.5 opus/medium executed and sonnet/high verified, over 7.5 opus/high executed and fable/high verified; orchestration and planning run opus/high, debugging and security fable/high.
+- **Jev decision layer (D-019, optional):** with `TYPESAFE_API_KEY` set, `/soch-cycle` and `/soch-fleet` ask TypeSafe's Jev model (pinned `jev-1.13.0`) for a typed first-pass difficulty score per task, from a redacted English summary. Confident verdicts route the task; uncertain ones leave scoring to the session. Every request is logged to `docs/decision-log.jsonl` for threshold calibration. Without a key everything works as before, plus one reminder line.
+- **Scope:** Jev is a development-workflow tool: it helps soch decide how the work gets done (task routing now; clarity, verification-escalation, handoff triage and checkpoint triage — which decisions truly need the user — in 16b/16c). It is never a component of, or a dependency for, the applications built with soch.
 - **Cross-project handoffs (D-020):** a ledger (`docs/handoffs.md`) + a handoff template + the child ritual written into a project's `CLAUDE.md`, with evidence-gated states (emitted → received → processed → closed), maintained by soch-scribe; no extra command.
 - **15 core agents** with declared model tiers (fable/opus/sonnet/haiku), declared reasoning effort, and minimal tools — see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning; post-ship UI feedback flows as amendments (`docs/ui-amendments.md`) consolidated into the contract — traceable without bloating it (D-012).
 
@@ -42,6 +44,8 @@ npx github:sosorno/soch-agentic-workflow --project
 (Requires git access to the repo. `npx soch-agentic-workflow` from the npm registry will work only if/when the package is published there.)
 
 Optional dependency: after installing or updating, the installer checks for the **archify** skill (renderer behind soch-architect) and offers to clone it into `skills/archify` — answer `y`, or pass `--with-archify` / `--no-archify` for non-interactive runs. Everything else works without it; soch-architect reports the missing dependency instead of drawing.
+
+The installer also places the decision layer (`soch-decide/`: decide.js + question sets) next to the skills; it stays inert without `TYPESAFE_API_KEY`.
 
 As a Claude Code plugin:
 
@@ -80,6 +84,8 @@ Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, biling�
 - **soch-debugger** (agente, fable/high) — el investigador detrás de `/soch-debug`: falsifica hipótesis, pasa una compuerta de razonamiento de cinco campos antes de cualquier arreglo, aplica arreglos pequeños él mismo y devuelve los acotados con comandos de validación; nunca escribe docs compartidos (D-018).
 - **soch-security-auditor** (agente, fable/high, solo lectura) — revisión que asume explotabilidad sobre una superficie nombrada, con evidencia archivo:línea y hallazgos BLOCKER/WARNING; nunca arregla, solo bajo pedido (se lanza cuando lo pides, nunca automáticamente). Revisión a nivel de modelo, no un escáner en ejecución (D-013, D-018).
 - **Ruteo por banda de dificultad (D-018):** cada tarea recibe un puntaje 0–8 y el puntaje elige ejecutor y verificador — menos de 3 sonnet/medium, 3–7.5 ejecuta opus/medium y verifica sonnet/high, más de 7.5 ejecuta opus/high y verifica fable/high; orquestación y planificación corren en opus/high, depuración y seguridad en fable/high.
+- **Capa de decisión Jev (D-019, opcional):** con `TYPESAFE_API_KEY` definida, `/soch-cycle` y `/soch-fleet` le piden al modelo Jev de TypeSafe (fijado en `jev-1.13.0`) un puntaje de dificultad tipado como primera pasada por tarea, a partir de un resumen redactado en inglés. Los veredictos confiables rutean la tarea; los inciertos dejan el puntaje a la sesión. Cada solicitud queda registrada en `docs/decision-log.jsonl` para calibrar umbrales. Sin clave todo funciona como antes, más una línea de recordatorio.
+- **Alcance:** Jev es una herramienta del flujo de desarrollo: ayuda a soch a decidir cómo se hace el trabajo (enrutamiento de tareas ahora; claridad, escalamiento de verificación, triaje de handoffs y triaje de checkpoints — qué decisiones de verdad necesitan al usuario — en 16b/16c). Nunca es un componente ni una dependencia de las aplicaciones construidas con soch.
 - **Handoffs entre proyectos (D-020):** un libro (`docs/handoffs.md`) + una plantilla de handoff + el ritual del hijo escrito en el `CLAUDE.md` del proyecto, con estados condicionados por evidencia (emitted → received → processed → closed), mantenido por soch-scribe; sin comando extra.
 - **15 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku), esfuerzo de razonamiento declarado y herramientas mínimas — ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear; el feedback de UI posterior fluye como adendas (`docs/ui-amendments.md`) consolidadas en el contrato — trazable sin engordarlo (D-012).
 
@@ -100,6 +106,8 @@ npx github:sosorno/soch-agentic-workflow --project
 (Requiere acceso git al repo. `npx soch-agentic-workflow` desde el registro npm solo funcionará si/cuando el paquete se publique allí.)
 
 Dependencia opcional: al instalar o actualizar, el instalador busca la skill **archify** (el renderizador detrás de soch-architect) y ofrece clonarla en `skills/archify` — responde `y`, o pasa `--with-archify` / `--no-archify` en corridas no interactivas. Todo lo demás funciona sin ella; soch-architect reporta la dependencia faltante en vez de dibujar.
+
+El instalador también deja la capa de decisión (`soch-decide/`: decide.js + conjuntos de preguntas) junto a las skills; sin `TYPESAFE_API_KEY` queda inerte.
 
 Como plugin de Claude Code:
 

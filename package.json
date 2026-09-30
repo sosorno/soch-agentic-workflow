@@ -1,6 +1,6 @@
 {
   "name": "soch-agentic-workflow",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Minimal, bilingual (EN/ES) agentic workflow system for Claude Code: 15 core agents, plan-act-verify cycles, skill-forge meta-skill, and a continuous learning loop. / Sistema agéntico mínimo y bilingüe para Claude Code.",
   "bin": {
     "soch-agentic-workflow": "bin/install.js"
@@ -11,7 +11,9 @@
     "skills",
     "docs",
     "CLAUDE.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "scripts/decide.js",
+    "decisions"
   ],
   "scripts": {
     "test": "node scripts/verify.js"

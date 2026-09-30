@@ -1,0 +1,27 @@
+{
+  "set": "task-routing",
+  "decision": "D-019",
+  "policy": { "mode": "live", "min_confidence": 0.60, "confidence_margin": 0.10, "range_floor": 0.10, "band_margin": 0.20, "noul_threshold": 0.70, "cutoffs": [3, 7.5] },
+  "questions": {
+    "steps": { "type": "score", "instructions": "How much distinct work does the task described in `task` involve?",
+      "criteria": ["A single small change, or up to about three closely related edits",
+                   "Several coordinated edits, roughly four to ten, across a handful of files",
+                   "Many edits, more than about ten, or a change that cuts across most of the codebase"] },
+    "ambiguity": { "type": "score", "instructions": "How fully does `task` specify what to build?",
+      "criteria": ["Fully specified: the change is trivial or stated exactly, or an existing pattern shows exactly how to do it",
+                   "Mostly specified, but the person doing it must make some judgment calls",
+                   "Open-ended: new design with no existing pattern to follow"] },
+    "blast_radius": { "type": "score", "instructions": "If the change described in `task` were done wrong, how far would the damage reach?",
+      "criteria": ["Contained and easily reversed; a later check catches it before it matters",
+                   "Spread across several files or shared parts that others depend on; undoing it takes real work",
+                   "Touches security, money, credentials or data in a way that is hard or impossible to undo"] },
+    "retry_cost": { "type": "score", "instructions": "If the attempt at `task` failed, how costly would it be to try again?",
+      "criteria": ["Cheap: simply run it again",
+                   "Moderate: some rework or cleanup before retrying",
+                   "Expensive: a failure wastes the whole work cycle"] },
+    "security": { "type": "noul", "instructions": "Does `task` change how software handles authentication, authorization, secrets or credentials, untrusted input, or sensitive personal or financial data?",
+      "criteria": { "true": "Yes, it changes at least one of these", "false": "No, it changes none of these" } },
+    "debug": { "type": "noul", "instructions": "Is `task` mainly about finding the unknown cause of a failure or bug, rather than building or changing something already understood?",
+      "criteria": { "true": "Yes, the cause is still unknown and must be found", "false": "No, what to change is already known" } }
+  }
+}

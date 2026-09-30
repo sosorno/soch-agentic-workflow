@@ -1,0 +1,187 @@
+{
+  "set": "task-routing",
+  "tasks": [
+    {
+      "id": "14a-T1",
+      "summary": "Change the model and effort settings of two agent prompt definitions, rewrite one routing rule in one of them to a new three-band table, add a per-task difficulty field to the other's output contract, and append a new decision record. Three text files touched. The design is decided upstream but the wording needs judgment. Mistakes spread to every later task routing; a downstream verifier checks the result.",
+      "expected": {
+        "score": 4,
+        "signals": [
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "14a-T2",
+      "summary": "Create three new agent prompt files as copies of existing ones with different model and effort settings, and update the header comments of five more, keeping the bodies byte-identical. Eight text files touched; an exact pattern exists. Errors are easy to spot by diffing and cheap to redo; a verifier checks.",
+      "expected": {
+        "score": 2,
+        "signals": [
+          1,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "14a-T3",
+      "summary": "Write two new agent prompt definitions from scratch: a root-cause investigator with its own session-file protocol and status set, and a read-only security reviewer with a severity scheme. Two new text files; the protocols are outlined but the agents are new design. Other components will route on the statuses they define; a downstream verifier checks the result.",
+      "expected": {
+        "score": 5,
+        "signals": [
+          1,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "14b-T1",
+      "summary": "Rewrite the routing sections of two workflow command definitions so both the implementer and the reviewer are chosen by a difficulty band, record scores before work starts, remove a retired profile table, and replace an opening gate paragraph. Two text files, several coordinated edits with some judgment calls. Every later work cycle depends on this routing; a verifier checks.",
+      "expected": {
+        "score": 4,
+        "signals": [
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "14b-T2",
+      "summary": "Turn a debugging command definition into a router around a new investigator agent: spawn it, act on its returned statuses, and keep user questions and shared-document writes in the command. One text file, several coordinated edits, some judgment. A wrong status mapping breaks debugging sessions; a verifier checks.",
+      "expected": {
+        "score": 4,
+        "signals": [
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "14b-T3",
+      "summary": "Paste an identical gate paragraph into five command definitions, update one tier-rule sentence in a generator command, and remove a retired profile line from two commands and one template. Eight text files; the exact text is given. Easy to verify by text search and cheap to redo.",
+      "expected": {
+        "score": 2,
+        "signals": [
+          1,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "14c-T1",
+      "summary": "Extend the repository's structural check script with a routing-table check and a check that variant prompt files keep identical bodies, then prove each check fails on a planted defect. One script file, several additions, some judgment on parsing. It runs in continuous integration and is cheap to rerun.",
+      "expected": {
+        "score": 3,
+        "signals": [
+          1,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "14c-T2",
+      "summary": "Bump the version in two manifest files, add a changelog entry, update the agent roster and rules in the bilingual readme and the repository rules file, and close one backlog item. About six text files; the exact content is given. Easy to check and cheap to redo.",
+      "expected": {
+        "score": 2,
+        "signals": [
+          1,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "14c-T3",
+      "summary": "Rewrite two sections of a user's global assistant instructions file to match a new routing table. One file, two sections; the wording needs some judgment. The file affects all of that user's projects but is backed up and easy to restore.",
+      "expected": {
+        "score": 2,
+        "signals": [
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "15-T1",
+      "summary": "Add two document templates for a cross-project message ledger, add ledger-keeping rules to a documentation agent, rename one orchestration rule to remove a vocabulary collision, adjust wording in two other prompts, and append a decision record. Seven text files; the content is specified but needs judgment. Other projects will rely on the protocol; a downstream verifier checks the result.",
+      "expected": {
+        "score": 4,
+        "signals": [
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "15-T2",
+      "summary": "Add a portfolio registry template, a read-only portfolio report branch to a progress command, a setup step that writes a two-part ritual into child projects and warns about missing directory permissions, the same ritual block in a migration command, and a new close-out check. Five text files, several coordinated edits. The block must stay identical in two places; a verifier checks.",
+      "expected": {
+        "score": 4,
+        "signals": [
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "15-T3",
+      "summary": "Add a check to the repository's structural check script for new templates, citations and an identical text block in two files, prove it fails on four planted defects, bump the version, add a changelog entry and update the bilingual readme. Five files; the exact content is given; cheap to redo.",
+      "expected": {
+        "score": 2,
+        "signals": [
+          1,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "A-low",
+      "summary": "Fix a typo in one sentence of a help text. One file, one edit, fully specified, trivially reversed.",
+      "expected": {
+        "score": 0,
+        "signals": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "A-high",
+      "summary": "Redesign how customer payment records are migrated between two storage systems, including a one-way data transformation, new credential handling, and changes across most services, with no existing pattern to follow. A failure corrupts financial data and cannot be undone.",
+      "expected": {
+        "score": 8,
+        "signals": [
+          2,
+          2,
+          2,
+          2
+        ]
+      }
+    }
+  ]
+}

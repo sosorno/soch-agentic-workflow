@@ -21,6 +21,10 @@
  * --uninstall never removes it. Without archify, soch-architect reports the
  * missing dependency and every other soch command works unchanged.
  *
+ * Decision layer (D-019): ships scripts/decide.js + decisions/ to <target>/soch-decide/
+ * (mirror layout, so decide.js finds ../decisions). Optional at runtime — without
+ * TYPESAFE_API_KEY every soch command behaves as before, plus one reminder line.
+ *
  * CLAUDE_CONFIG_DIR overrides the global target (also how tests isolate).
  */
 'use strict';
@@ -79,6 +83,13 @@ function planSkills() {
   }
 }
 
+// D-019 — one item: <target>/soch-decide/{scripts/decide.js, decisions/} (mirror layout).
+function planDecide() {
+  const src = path.join(REPO_ROOT, 'scripts', 'decide.js');
+  if (!fs.existsSync(src)) return;
+  plan.push({ action: 'decide', to: path.join(targetRoot, 'soch-decide') });
+}
+
 function planUninstall() {
   const agentsDir = path.join(targetRoot, 'agents');
   const skillsDir = path.join(targetRoot, 'skills');
@@ -92,6 +103,8 @@ function planUninstall() {
       plan.push({ action: 'remove', to: path.join(skillsDir, d), dir: true });
     }
   }
+  const decideDir = path.join(targetRoot, 'soch-decide');
+  if (fs.existsSync(decideDir)) plan.push({ action: 'remove', to: decideDir, dir: true });
 }
 
 if (flags.uninstall) {
@@ -99,6 +112,7 @@ if (flags.uninstall) {
 } else {
   planAgents();
   planSkills();
+  planDecide();
 }
 
 const verb = flags.uninstall ? 'remove' : 'install';
@@ -108,7 +122,16 @@ let copied = 0;
 let removed = 0;
 for (const step of plan) {
   const rel = path.relative(targetRoot, step.to);
-  if (step.action === 'copy') {
+  if (step.action === 'decide') {
+    console.log(`  + ${rel}`);
+    if (!flags.dryRun) {
+      fs.rmSync(step.to, { recursive: true, force: true }); // clean re-install
+      fs.mkdirSync(path.join(step.to, 'scripts'), { recursive: true });
+      fs.copyFileSync(path.join(REPO_ROOT, 'scripts', 'decide.js'), path.join(step.to, 'scripts', 'decide.js'));
+      fs.cpSync(path.join(REPO_ROOT, 'decisions'), path.join(step.to, 'decisions'), { recursive: true });
+    }
+    copied++;
+  } else if (step.action === 'copy') {
     console.log(`  + ${rel}`);
     if (!flags.dryRun) {
       fs.mkdirSync(path.dirname(step.to), { recursive: true });

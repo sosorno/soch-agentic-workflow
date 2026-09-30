@@ -2,6 +2,34 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.16.0] — 2026-09-30
+
+The decision-layer release (D-019), part 1 of 3: Jev (TypeSafe System One) gives task routing a typed, logged first opinion — optional, pinned, never a hook.
+
+### Added
+- **`scripts/decide.js`** — MODEL pinned `jev-1.13.0`; `--status`; batch verdicts; shadow/replay for upgrades; fallbacks; redaction guard; append-only `docs/decision-log.jsonl`.
+- **`decisions/task-routing.json`** + `decisions/calibration/` fixtures.
+- **`scripts/decide.test.js`** — mock-server suite (36 cases), run by verify.js.
+- **Hardening (16a security audit)** — error bodies scrubbed before truncation and stripped of key-shaped tokens; redirects refused; API-returned model, request id, usage and answers validated (ids, finite in-range numbers) or dropped; task ids constrained; no parser messages echoed; wider redaction guard (control chars, drive/relative paths, hostnames, digit runs, cloud/JWT tokens, `.env`); skills pass the task JSON via `--in <file>` written with the Write tool, never a shell heredoc.
+- **Final hardening** — only the global `soch-decide/` copy is ever run (no project copy; a `CLAUDE_CONFIG_DIR` inside the repo is ignored); model and request id accepted only as `jev-X.Y.Z` / `req_<32 hex>` and dropped if they share 8+ chars with the key; error bodies logged as `{error_type, scrubbed message}` or `{len, sha256}`, never raw (encoded echoes included); responses read to 64 KB, linear JWT pattern; redaction guard rebalanced to path-shaped rules, IPv4/IPv6 and LatAm ccTLDs, with a tech-name allow-list.
+- **Scope + no API free text (last pass)** — D-019 and the README (EN/ES) state the scope: Jev is a development-workflow tool that helps soch decide how the work gets done, never a component of or a dependency for the applications built with soch (verify 8j). 4xx error bodies are now logged only as `{error_type, len, truncated, sha256}`, JSON or not: no message/detail text at all (supersedes the scrubbed-message logging above; `error_type` kept only as `^[a-z_]{1,40}$`); "Unknown model" is detected in memory and only the fixed notice is emitted. The skills locate the global copy with one verbatim `node -e` realpath one-liner (verify 8f).
+
+### Changed
+- **soch-cycle, soch-fleet** — "Jev first pass (D-019)": decided verdicts become the score (raise-only override), anything else leaves today's scoring, one notice line per command.
+- **bin/install.js** — ships `soch-decide/`, which uninstall removes.
+- **scripts/verify.js** — check 8.
+- **package.json** — `files`.
+- **README**
+
+### Decision
+- **D-019**
+
+### Without a key / Sin clave
+- Every command works as before; the only difference is one reminder line at the end of /soch-cycle and /soch-fleet. / Todo funciona como antes; la única diferencia es una línea de recordatorio al final de /soch-cycle y /soch-fleet.
+
+### Not included
+- clarity-gate, verify-escalation (16b, v0.16.1); handoff-triage, curate-score (16c, v0.16.2).
+
 ## [0.15.0] — 2026-09-30
 
 The portfolio release (D-020): cross-project handoffs as a protocol — templates and the scribe, no new skill — plus a read-only portfolio snapshot and the child ritual.
