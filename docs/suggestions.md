@@ -10,10 +10,11 @@ trigger: README's npx-from-npm instruction was unshippable (repo private, packag
 sketch: When M2's external half lands, decide: publish to npm (public package name reserved?), make the GitHub repo public, or both. Until then the npx github: form is the documented path. Ties into task #9 (release channel).
 
 ## S-002 — GSD uninstall helper (2026-07-18)
-status: new
+status: done
 type: skill
 trigger: Transition period runs gsd-* and soch-* side by side; once all projects migrate, ~70 gsd skills/agents remain as trigger noise.
 sketch: Small script or soch-forge job: after the last GSD project migrates, remove gsd-* from ~/.claude (a private archive repo already preserves everything for restore). Low urgency — namespaces coexist safely.
+- 2026-09-30 — resolved: GSD fully uninstalled 2026-08-03 (archived in a private archive repo, restorable via sync.ps1 -Mode restore).
 
 ## S-003 — Watch effort-routing granularity; Workflow per-call effort is the fallback (2026-07-27)
 status: new
