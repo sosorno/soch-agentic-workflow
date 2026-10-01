@@ -2,6 +2,13 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [0.16.3] — 2026-10-01
+
+Statusline context window fix: the bar now reads the window size Claude Code reports instead of guessing it from the model name.
+
+### Fixed
+- **soch-context `statusline.js`** — uses the harness's `context_window.context_window_size` from stdin as the authoritative window. A session whose model is set to plain `opus` (no `[1m]`, so no "(1M context)" in the display name) was shown against 200k even when running 1M. `SOCH_CONTEXT_WINDOW` still wins; the name-based inference in `lib.js` stays as the fallback for harnesses that do not send the field. `/soch-context` (`gauge.js`) has no stdin and keeps the name-based inference.
+
 ## [0.16.2] — 2026-09-30
 
 The decision-layer release, part 3 of 3 (D-022): Jev flags which open cross-project handoffs need action, gives /soch-curate a second rubric opinion, and a review tool checks every question set against criteria registered before the data.

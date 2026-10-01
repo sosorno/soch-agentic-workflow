@@ -3,7 +3,7 @@
  * soch-context statusline — the PERSISTENT context bar, GSD-style.
  *
  * Claude Code runs this via the `statusLine` setting and pipes session JSON
- * on stdin (model, workspace, transcript_path). We read the exact transcript
+ * on stdin (model, workspace, transcript_path, context_window). We read the exact transcript
  * the harness hands us — no directory heuristics — and render one line:
  *
  *   Fable 5 · soch-agentic-workflow · ▓▓▓░░░░░░░ 27% ~272k/1000k healthy
@@ -50,9 +50,17 @@ function main() {
     return;
   }
   const modelId = usage.model || (input.model && input.model.id) || '';
-  // The display name is the only place the 1M/200k distinction survives — the
-  // transcript's model id has the `[1m]` suffix stripped. Pass it as the hint.
-  const window = contextWindow(modelId, modelName);
+  // The harness reports the live window in `context_window.context_window_size`
+  // — the only authoritative source (a model chosen as plain `opus` may run 1M
+  // with no "(1M context)" in its display name). Fall back to inferring from
+  // the display name: the transcript's model id has the `[1m]` suffix stripped.
+  // SOCH_CONTEXT_WINDOW still wins over both.
+  const reported = input.context_window && Number(input.context_window.context_window_size);
+  const envWindow = parseInt(process.env.SOCH_CONTEXT_WINDOW, 10);
+  const window =
+    !(Number.isInteger(envWindow) && envWindow > 0) && reported > 0
+      ? reported
+      : contextWindow(modelId, modelName);
   const ratio = Math.min(usage.tokens / window, 1);
   const percent = Math.min(Math.round(ratio * 100), 100);
   const state = classify(ratio);
