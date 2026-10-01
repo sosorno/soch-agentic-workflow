@@ -48,3 +48,9 @@ status: new
 type: script
 trigger: the 2026-09-30 security audit found B1 (inherited property names in API answers copied free text into the log), pre-existing since v0.16.0 and missed by 36→61 hand-written mock cases; the auditor noted a fuzzer over validAnswers/rebuild would have caught it.
 sketch: a zero-dep property-based fuzz in decide.test.js (or a separate verify.js check) that mutates valid 200 bodies per set kind (prototype names, arrays-for-objects, numeric-string keys, oversized labels, key-window strings) and asserts the log line holds only the set's question ids and no API free text.
+
+## S-008 — One source of truth for the context window across gauge.js and statusline.js (2026-10-01)
+status: new
+type: script
+trigger: v0.16.3 made statusline.js trust the harness's context_window_size, but gauge.js (/soch-context and every skill footer) has no stdin and still infers 1M/200k from the model name — the two can disagree on the same session (profile-b with model `opus`).
+sketch: have statusline.js cache the last reported window per transcript (a tiny sidecar keyed by transcript path) that gauge.js reads first — weigh against D-014's "no state written anywhere" amendment; alternative: document `opus[1m]` / SOCH_CONTEXT_WINDOW as the required profile setting.
