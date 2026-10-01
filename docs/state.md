@@ -70,12 +70,10 @@ Previous: v0.14.0 SHIPPED (routing overhaul, D-018). Commits 4b9f393 (14a agents
 
 ## Next action
 
-**Resume here (v0.16.0 released):**
-A. Human-verify in a fresh session after restarting Claude Code in both profiles: one /soch-cycle with TYPESAFE_API_KEY unset → routing identical to v0.15.0 plus exactly one reminder line right above the gauge; then with the key → score lines tagged jev and decision-log lines appended.
-B. Security audit: DONE 2026-09-30 (see Done). Release soon — installed v0.16.0 still carries B1.
-C. Human-verify v0.16.2 in a fresh session after restarting Claude Code (both profiles): keyless /soch-cycle = v0.16.0 behavior (one reminder line) and nothing about Jev from /soch-progress, /soch-close, /soch-curate; with the key, state.md shows a clarity line and any answered decision checkpoint appends one checkpoint-triage line carrying actual. (Also covers the older item A.)
-C2. Checkpoint-triage go-live: once real use accumulates, run node scripts/decide.js --review (pool client-a's log with --log); when checkpoint-triage passes its pre-registered criteria (≥30 pairs, would_auto ≥15, 0 auto_redirects, auto_miss_rate ≤0.10, auto_hit_share ≥0.20, fallback ≤0.20), flip policy.mode via a new one-line decision entry. Same run re-reviews the live sets.
-D. Operational: the maintainer decides #8 (close, or keep open labeled `iterating`); commit the client-a parent state.md Done line from a profile-b session (git refuses the profile-a user there: dubious ownership); ask TypeSafe for their deprecation/retirement policy and any end-of-life date for `jev-1.13.0`; client-a pilot of the D-020 ledger (map `legacy-handoffs/` Spanish states to emitted→received→processed→closed; log friction as evidence for S-006).
+**Resume here (v0.16.2 released):**
+A. Human-verify v0.16.2 in a fresh session after restarting Claude Code (both profiles): keyless /soch-cycle = v0.16.0 behavior (one reminder line) and nothing about Jev from /soch-progress, /soch-close, /soch-curate; with the key, state.md shows a clarity line and any answered decision checkpoint appends one checkpoint-triage line carrying actual. (Also covers the older item A.)
+B. Checkpoint-triage go-live: once real use accumulates, run node scripts/decide.js --review (pool client-a's log with --log); when checkpoint-triage passes its pre-registered criteria (≥30 pairs, would_auto ≥15, 0 auto_redirects, auto_miss_rate ≤0.10, auto_hit_share ≥0.20, fallback ≤0.20), flip policy.mode via a new one-line decision entry. Same run re-reviews the live sets. Watch items for that same review: verify-escalation passed CG at confidence jitter exactly 0.10 (the limit); curate-score Noul jitter 0.07 (0.03 headroom).
+C. Operational: the maintainer decides #8 (close, or keep open labeled `iterating`); commit the client-a parent state.md Done line from a profile-b session (git refuses the profile-a user there: dubious ownership); ask TypeSafe for their deprecation/retirement policy and any end-of-life date for `jev-1.13.0`; client-a pilot of the D-020 ledger (map `legacy-handoffs/` Spanish states to emitted→received→processed→closed; log friction as evidence for S-006).
 
 Older queue (item 0 removed — superseded by the v0.14/v0.15 restart + client-a lines):
 

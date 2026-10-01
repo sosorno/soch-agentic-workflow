@@ -42,3 +42,9 @@ status: new
 type: agent
 trigger: the maintainer runs several dev projects at once (client-a portfolio) that need coordination, and wants two modes: work inside a nested repo trusting everything is communicated (v0.15.0 / D-020 covers this — ledger, child ritual, close check 7), AND execute from the parent repo. v0.15.0 gives the parent only a read-only snapshot (soch-progress portfolio branch); the orchestrator portfolio mode was dropped at curate for lack of issue evidence.
 sketch: Collect evidence first — during the client-a pilot of the D-020 ledger (migrate its `legacy-handoffs/` + Spanish states to `docs/handoffs.md` + English state tokens), log every moment the user wanted to run a child's cycle from the parent. If it recurs: soch-orchestrator portfolio mode — reads `docs/portfolio.md`, runs child cycles (per-child plan/act/verify in the child's own docs, needs `additionalDirectories` — kickoff already warns), cross-project handoffs as the ONLY channel between children, integration gate at the parent. Candidate to ship alongside the ITERATE'd soch-handoff skill (#8) via harvest → curate.
+
+## S-007 — Fuzz the decide.js response parser (2026-09-30)
+status: new
+type: script
+trigger: the 2026-09-30 security audit found B1 (inherited property names in API answers copied free text into the log), pre-existing since v0.16.0 and missed by 36→61 hand-written mock cases; the auditor noted a fuzzer over validAnswers/rebuild would have caught it.
+sketch: a zero-dep property-based fuzz in decide.test.js (or a separate verify.js check) that mutates valid 200 bodies per set kind (prototype names, arrays-for-objects, numeric-string keys, oversized labels, key-window strings) and asserts the log line holds only the set's question ids and no API free text.
