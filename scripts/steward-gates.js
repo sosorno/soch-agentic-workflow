@@ -78,7 +78,7 @@ if (vb && vh && vb !== vh) {
 } else if (files.some((f) => /^(agents|skills)\//.test(f))) failures.push('agents/skills changed without a version bump');
 
 // 3. sensitive content in added lines (outside docs prose)
-const added = git('diff', '-U0', mergeBase, 'HEAD', '--', 'agents', 'skills', 'scripts').split('\n').filter((l) => /^\+(?!\+)/.test(l));
+const added = git('diff', '-U0', mergeBase, 'HEAD', '--', 'agents', 'skills', 'scripts').split('\n').filter((l) => /^\+(?!\+)/.test(l)).map((l) => l.slice(1));
 for (const [name, re] of SENSITIVE) {
   const n = added.filter((l) => re.test(l)).length;
   if (n) exceptions.push(`${name}: ${n} added line(s) match`);
