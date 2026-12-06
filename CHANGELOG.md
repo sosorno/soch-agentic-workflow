@@ -2,7 +2,7 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
-## [1.0.0] — 2026-12-06
+## [0.17.0] — 2026-12-06
 
 The public core. soch becomes a public repository that anyone can install and tune per project without touching the core, and that an autonomous steward keeps small. / El núcleo público. soch pasa a ser un repositorio público que cualquiera puede instalar y ajustar por proyecto sin tocar el núcleo, y que un steward autónomo mantiene pequeño.
 

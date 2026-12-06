@@ -1,6 +1,6 @@
 {
   "date": "2026-12-06T18:07:32.167Z",
-  "soch_version": "1.0.0",
+  "soch_version": "0.17.0",
   "claude_version": "2.1.337 (Claude Code)",
   "pinned_subagents": false,
   "models": {

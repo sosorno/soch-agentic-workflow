@@ -4,7 +4,7 @@
 
 A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Fifteen core agents, thirteen skills, file-based state, and goal-backward verification. No sprawl.
 
-**Version 1.0.0** (2026-12-06). In development since 2026-07-16 (v0.1.0), with 20 releases before going public. History: [CHANGELOG.md](CHANGELOG.md).
+**Version 0.17.0** (2026-12-06) — the first public release. soch was developed in a private repository from 2026-07-16 (v0.1.0) to v0.16.3. This repository is a clone of that private repository, published here for the first time with its 20 earlier versions and its history, cleaned of private project details. History: [CHANGELOG.md](CHANGELOG.md).
 
 ### Origin
 
@@ -153,7 +153,7 @@ MIT. See [LICENSE](LICENSE).
 
 Un sistema de flujos de trabajo agénticos para Claude Code, mínimo, bilingüe (EN/ES) y agnóstico al stack, diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Quince agentes centrales, trece skills, estado en archivos y verificación desde el objetivo hacia atrás. Sin sobrecarga.
 
-**Versión 1.0.0** (2026-12-06). En desarrollo desde 2026-07-16 (v0.1.0), con 20 versiones antes de hacerse público. Historial: [CHANGELOG.md](CHANGELOG.md).
+**Versión 0.17.0** (2026-12-06) — la primera versión pública. soch se desarrolló en un repositorio privado desde 2026-07-16 (v0.1.0) hasta la v0.16.3. Este repositorio es un clon de ese repositorio privado, que se publica aquí por primera vez con sus 20 versiones anteriores y su historial, sin los detalles de proyectos privados. Historial: [CHANGELOG.md](CHANGELOG.md).
 
 ### Origen
 

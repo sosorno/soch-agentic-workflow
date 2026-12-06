@@ -13,4 +13,4 @@ Public core preparation. Earlier session notes were reset when the core went pub
 
 ## Next action
 
-Publish v1.0.0, then let soch-steward run its first dry-run cycle (`gh workflow run steward`) before setting the repository variable `STEWARD_MODE` to `live`.
+Let soch-steward run its first dry-run cycle (`gh workflow run steward`) before setting the repository variable `STEWARD_MODE` to `live`.

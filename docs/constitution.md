@@ -14,7 +14,7 @@ When two priorities conflict, the lower number wins.
 
 ### Hard budgets (checked in CI by `scripts/budget.js`)
 
-The numbers live in `scripts/budgets.json`. They are ceilings, set to the size of the core at v1.0.0.
+The numbers live in `scripts/budgets.json`. They are ceilings, set to the size of the core at v0.17.0.
 
 - **Roster:** a maximum number of agents and of skills. To add one, remove or merge another in the same change.
 - **Size per file:** a line and byte limit for every agent and every `SKILL.md`.
@@ -71,7 +71,7 @@ Cuando dos prioridades chocan, gana la de número menor.
 
 ### Presupuestos duros (verificados en CI por `scripts/budget.js`)
 
-Los números viven en `scripts/budgets.json`. Son techos, fijados en el tamaño del núcleo en v1.0.0.
+Los números viven en `scripts/budgets.json`. Son techos, fijados en el tamaño del núcleo en v0.17.0.
 
 - **Plantilla:** un número máximo de agentes y de skills. Para agregar uno hay que quitar o fusionar otro en el mismo cambio.
 - **Tamaño por archivo:** un límite de líneas y de bytes para cada agente y cada `SKILL.md`.
