@@ -157,7 +157,7 @@ tc('TC-3', async () => {
   const r = o.results[0];
   ok(r.status === 'decided' && r.reason === null, `status ${r.status}/${r.reason}`);
   ok(approx(r.total, 1.29) && r.band === 'lite', `total ${r.total} band ${r.band}`);
-  ok(r.executor === 'soch-executor-lite' && r.verifier === 'soch-code-verifier-lite', 'lite roles');
+  ok(r.executor === 'soch-executor' && r.verifier === 'soch-code-verifier', 'lite roles');
   ok(o.notice === null, 'notice should be null');
   ok(hits.length === 1, `hits ${hits.length}`);
   ok(hits[0].headers.authorization === `Bearer ${FAKE_KEY}`, 'Authorization header');
@@ -198,7 +198,7 @@ tc('TC-7', async () => {
   script = () => ({ status: 200, body: answers({ steps: firm(2), ambiguity: firm(2), blast_radius: firm(2), retry_cost: firm(2) }) });
   let r = one(await run(['task-routing'], { cwd: tmpCwd() })).results[0];
   ok(r.status === 'decided' && r.band === 'deep' && r.total === 8, `8.0: ${r.status} ${r.band}`);
-  ok(r.executor === 'soch-executor-deep' && r.verifier === 'soch-code-verifier-deep', 'deep roles');
+  ok(r.executor === 'soch-executor' && r.verifier === 'soch-code-verifier', 'deep roles');
   script = () => ({ status: 200, body: answers({ steps: firm(2), ambiguity: firm(2), blast_radius: firm(2), retry_cost: firm(1.6) }) });
   r = one(await run(['task-routing'], { cwd: tmpCwd() })).results[0];
   ok(approx(r.total, 7.6) && r.status === 'low-confidence' && r.reason === 'loose-band', `7.6: ${r.status}`);

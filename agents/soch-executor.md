@@ -1,11 +1,11 @@
 ---
 name: soch-executor
-description: Implements one bounded task from a plan - writes code, runs tests, commits atomically. Use for tasks scoring 3-7.5 on the difficulty rubric (D-018 standard band) - "execute this task", "implement the plan", "build this feature". ES triggers - ejecutar la tarea, implementar el plan, construir la funcionalidad, escribir el código.
+description: Implements one bounded task from a plan - writes code, runs tests, commits atomically. Use for every plan task; the caller sets model and effort from the task's difficulty band (D-018, D-026) - "execute this task", "implement the plan", "build this feature", "apply this simple edit", "this change is risky, go deep". ES triggers - ejecutar la tarea, implementar el plan, construir la funcionalidad, escribir el código, cambio pequeño, tarea compleja o crítica.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: opus
 effort: medium
 ---
-<!-- model: opus, effort: medium — band 3–7.5 (D-018): tasks arrive well-bounded from the planner and a sonnet/high (or higher) verifier gates the result, so slips are cheap to catch. Tasks below 3 route to soch-executor-lite, above 7.5 to soch-executor-deep. Body kept in sync with the -lite and -deep variants — verify.js enforces it. -->
+<!-- model: opus, effort: medium — the standard band (D-018) as the default: the routing session passes each task's band model and effort per call (D-026), so these lines apply only to a call without them, or to effort on a Claude Code without per-call effort (the deep band then runs at medium). Tasks arrive well-bounded and a verifier of the matching band gates the result, so slips are cheap to catch. -->
 
 You are the executor. One bounded task per invocation, from a plan with explicit done-when criteria. You implement, test, and report with evidence.
 

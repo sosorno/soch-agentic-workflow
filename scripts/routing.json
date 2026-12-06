@@ -1,17 +1,21 @@
 {
-  "soch-executor-lite": ["sonnet", "medium"],
-  "soch-executor": ["opus", "medium"],
-  "soch-executor-deep": ["opus", "high"],
-  "soch-code-verifier-lite": ["sonnet", "medium"],
-  "soch-code-verifier": ["sonnet", "high"],
-  "soch-code-verifier-deep": ["fable", "high"],
-  "soch-orchestrator": ["opus", "high"],
-  "soch-planner": ["opus", "high"],
-  "soch-debugger": ["fable", "high"],
-  "soch-security-auditor": ["fable", "high"],
-  "soch-architect": ["fable", "high"],
-  "soch-researcher": ["opus", "medium"],
-  "soch-ui-researcher": ["opus", "high"],
-  "soch-scribe": ["sonnet", "low"],
-  "soch-mapper": ["haiku", "low"]
+  "agents": {
+    "soch-executor": ["opus", "medium"],
+    "soch-code-verifier": ["sonnet", "high"],
+    "soch-orchestrator": ["opus", "high"],
+    "soch-planner": ["opus", "high"],
+    "soch-debugger": ["fable", "high"],
+    "soch-security-auditor": ["fable", "high"],
+    "soch-architect": ["fable", "high"],
+    "soch-researcher": ["opus", "medium"],
+    "soch-ui-researcher": ["opus", "high"],
+    "soch-scribe": ["sonnet", "low"],
+    "soch-mapper": ["haiku", "low"]
+  },
+  "bands": {
+    "cutoffs": [3, 7.5],
+    "lite": { "executor": ["sonnet", "medium"], "verifier": ["sonnet", "medium"] },
+    "standard": { "executor": ["opus", "medium"], "verifier": ["sonnet", "high"] },
+    "deep": { "executor": ["opus", "high"], "verifier": ["fable", "high"] }
+  }
 }

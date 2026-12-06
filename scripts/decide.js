@@ -482,9 +482,9 @@ function bandOf(total) {
   return 'deep';
 }
 const ROLES = {
-  lite: ['soch-executor-lite', 'soch-code-verifier-lite'],
+  lite: ['soch-executor', 'soch-code-verifier'],
   standard: ['soch-executor', 'soch-code-verifier'],
-  deep: ['soch-executor-deep', 'soch-code-verifier-deep'],
+  deep: ['soch-executor', 'soch-code-verifier'],
 };
 
 const inRange = (x, lo, hi) => typeof x === 'number' && Number.isFinite(x) && x >= lo - EPS && x <= hi + EPS;

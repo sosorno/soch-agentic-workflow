@@ -7,9 +7,9 @@
  *  2b. every /soch-<name> command named in shipped text is an existing skill.
  *  3. Every bilingual doc has both "## English" and "## Español" sections.
  *  4. Plugin manifests parse and versions match package.json.
- *  5. Routing (D-018): the agents/soch-*.md roster equals the ROUTING keys exactly, and
- *     every agent's model/effort matches its ROUTING entry (effort required for all).
- *  6. Variant body sync (S-003): each SYNC_FAMILIES member's body equals the first member's.
+ *  5. Routing (D-018, D-026): routing.json's agents roster equals agents/soch-*.md exactly, every agent's model/effort matches it, and soch-executor / soch-code-verifier match the standard band cell.
+ *  6. Band text (D-026): cycle and orchestrator carry table B rendered from routing.json bands; fleet and debug carry its compact lines; all four carry the per-call rule; the verifier reports its model.
+ *  6b. no shipped text names an item the installer's RETIRED list retired.
  *  7. D-020 portfolio + cross-project handoff wiring: templates exist, citations carry D-020,
  *     progress/close wiring strings present, and the ritual block is identical in kickoff and migrate.
  *  8. D-019/D-021/D-022 decision layer: decide.js pins MODEL (cited in decisions.md), is
@@ -49,12 +49,12 @@ const failures = [];
 
 // D-018 — the single copy of the routing table (data, so a routing re-tune is a reviewable one-file change)
 const ROUTING = JSON.parse(fs.readFileSync(path.join(__dirname, 'routing.json'), 'utf8'));
-// S-003 — variant families whose bodies (everything below the frontmatter and the
-// one-line reason comment) must stay identical to the first member.
-const SYNC_FAMILIES = [
-  ['soch-executor', 'soch-executor-lite', 'soch-executor-deep'],
-  ['soch-code-verifier', 'soch-code-verifier-lite', 'soch-code-verifier-deep'],
-];
+// D-026 — one agent per role; the band sets model and effort per call
+const BANDED = { 'soch-executor': 'executor', 'soch-code-verifier': 'verifier' };
+const BAND_NAMES = ['lite', 'standard', 'deep'];
+const PER_CALL = "set `model` and `effort` explicitly to the band's values";
+const RAISE = 'never below, with a one-line reason';
+const VERIFIER_MODEL = 'Verifier model:';
 
 // D-020 — portfolio + cross-project handoff wiring
 const D020_TEMPLATES = ['handoffs.md', 'handoff.md', 'portfolio.md'];
@@ -137,19 +137,6 @@ function frontmatter(file) {
     if (kv) fm[kv[1]] = kv[2].trim();
   }
   return fm;
-}
-
-// Body = text after the closing frontmatter '---', first <!-- … --> comment removed,
-// CRLF→LF, trailing whitespace trimmed (per line and at the end).
-function body(file) {
-  const text = fs.readFileSync(file, 'utf8').replace(/^﻿/, '').replace(/\r\n/g, '\n');
-  const m = text.match(/^---\n[\s\S]*?\n---\n?/);
-  const rest = m ? text.slice(m[0].length) : text;
-  return rest
-    .replace(/<!--[\s\S]*?-->/, '')
-    .split('\n').map((l) => l.trimEnd()).join('\n')
-    .replace(/^\n+/, '')
-    .trimEnd();
 }
 
 // Spanish is detectable by our convention marker "ES" plus at least one
@@ -235,10 +222,40 @@ for (const rel of ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.jso
   }
 }
 
-// 5: routing (D-018) — roster exactness + model/effort per agent (effort required)
+// 5: routing (D-018, D-026) — routing.json shape, roster exactness + model/effort per agent
+// (effort required), and the two banded agents default to the standard band
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const CALL_MODELS = VALID_MODELS.filter((m) => m !== 'inherit');
+const CALL_EFFORTS = VALID_EFFORTS.filter((e) => e !== 'inherit');
+const isCell = (v) => Array.isArray(v) && v.length === 2 && CALL_MODELS.includes(v[0]) && CALL_EFFORTS.includes(v[1]);
+const RAGENTS = isObj(ROUTING.agents) ? ROUTING.agents : {};
+const BANDS = isObj(ROUTING.bands) ? ROUTING.bands : null;
+let bandsOk = true;
+{
+  const bad = (what) => { failures.push(`scripts/routing.json: ${what} (D-026)`); bandsOk = false; };
+  if (!isObj(ROUTING.agents)) bad('agents must be an object');
+  if (!BANDS) bad('bands must be an object');
+  else {
+    const c = BANDS.cutoffs;
+    if (!(Array.isArray(c) && c.length === 2 && c.every((x) => typeof x === 'number' && x >= 0 && x <= 8) && c[0] < c[1])) {
+      bad('bands.cutoffs must be two ascending numbers within 0..8');
+    }
+    for (const band of BAND_NAMES) {
+      if (!isObj(BANDS[band])) { bad(`bands.${band} must be an object with executor and verifier`); continue; }
+      for (const role of Object.values(BANDED)) {
+        if (!isCell(BANDS[band][role])) bad(`bands.${band}.${role} must be a [model, effort] pair (models ${CALL_MODELS.join('|')}, efforts ${CALL_EFFORTS.join('|')})`);
+      }
+    }
+  }
+  if (bandsOk) {
+    for (const [name, role] of Object.entries(BANDED)) {
+      if (!deepEqual(RAGENTS[name], BANDS.standard[role])) failures.push(`scripts/routing.json: agents.${name} must equal bands.standard.${role} — the frontmatter default is the standard band (D-026)`);
+    }
+  }
+}
 const agentFiles = fs.readdirSync(agentsDir).filter((f) => /^soch-.*\.md$/.test(f));
 for (const f of agentFiles) {
-  const expected = ROUTING[f.replace(/\.md$/, '')];
+  const expected = RAGENTS[f.replace(/\.md$/, '')];
   if (!expected) { failures.push(`agents/${f}: not in the D-018 ROUTING table`); continue; }
   const fm = frontmatter(path.join(agentsDir, f));
   if (!fm) continue; // already reported by check 1
@@ -247,26 +264,69 @@ for (const f of agentFiles) {
   const want = expected.join('/');
   if (got !== want) failures.push(`agents/${f}: model/effort ${got} != D-018 ${want}`);
 }
-for (const name of Object.keys(ROUTING)) {
+for (const name of Object.keys(RAGENTS)) {
   if (!agentFiles.includes(`${name}.md`)) failures.push(`agents/${name}.md: in the D-018 ROUTING table but the file is missing`);
 }
 
-// 6: variant body sync (S-003) — every member's body must equal the first member's
-for (const [first, ...rest] of SYNC_FAMILIES) {
-  const firstFile = path.join(agentsDir, `${first}.md`);
-  if (!fs.existsSync(firstFile)) continue; // already reported by check 5
-  const ref = body(firstFile).split('\n');
-  for (const member of rest) {
-    const memberFile = path.join(agentsDir, `${member}.md`);
-    if (!fs.existsSync(memberFile)) continue; // already reported by check 5
-    const lines = body(memberFile).split('\n');
-    const n = Math.max(ref.length, lines.length);
-    for (let i = 0; i < n; i++) {
-      if (ref[i] !== lines[i]) {
-        failures.push(`agents/${member}.md: body differs from agents/${first}.md at body line ${i + 1}`);
-        break;
+// 6: band text (D-026) — table B rows and compact lines rendered from routing.json bands
+if (bandsOk) {
+  const [c0, c1] = BANDS.cutoffs;
+  const cell = (band, role) => BANDS[band][role].join('/');
+  const ROWS = [
+    `| < ${c0} | lite | ${cell('lite', 'executor')} | ${cell('lite', 'verifier')} |`,
+    `| ${c0} – ${c1} | standard | ${cell('standard', 'executor')} | ${cell('standard', 'verifier')} |`,
+    `| > ${c1} | deep | ${cell('deep', 'executor')} | ${cell('deep', 'verifier')} |`,
+  ];
+  const line = (role) => `${role} <${c0} ${cell('lite', role)} · ${c0}–${c1} ${cell('standard', role)} · >${c1} ${cell('deep', role)}`;
+  const EXEC_LINE = line('executor');
+  const VERIF_LINE = line('verifier');
+  const readText = (rel) => {
+    const p = path.join(ROOT, rel);
+    if (!fs.existsSync(p)) { failures.push(`${rel}: missing (D-026)`); return null; }
+    return fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+  };
+  const needs = {
+    'skills/soch-cycle/SKILL.md': { rows: true, needles: [PER_CALL, RAISE, VERIFIER_MODEL] },
+    'agents/soch-orchestrator.md': { rows: true, needles: [PER_CALL, RAISE, VERIFIER_MODEL] },
+    'skills/soch-fleet/SKILL.md': { needles: [EXEC_LINE, VERIF_LINE, PER_CALL] },
+    'skills/soch-debug/SKILL.md': { needles: [EXEC_LINE, PER_CALL] },
+    'agents/soch-code-verifier.md': { needles: [`\`${VERIFIER_MODEL} <your model name>\``] },
+  };
+  for (const [rel, need] of Object.entries(needs)) {
+    const text = readText(rel);
+    if (text === null) continue;
+    if (need.rows) {
+      for (const row of ROWS) {
+        if (text.split(row).length - 1 !== 1) failures.push(`${rel}: band table row missing or changed: '${row}' (D-026, scripts/routing.json)`);
       }
     }
+    for (const n of need.needles) if (!text.includes(n)) failures.push(`${rel}: missing '${n}' (D-026)`);
+  }
+}
+
+// 6b: retired names (D-025, D-026) — no shipped text names an item of the installer's RETIRED list
+{
+  const installer = fs.readFileSync(path.join(ROOT, 'bin', 'install.js'), 'utf8').split(/\r?\n/);
+  const retiredLine = installer.find((l) => /^const RETIRED = \[/.test(l));
+  if (!retiredLine) failures.push("bin/install.js: no 'const RETIRED = [' line (D-025)");
+  const names = retiredLine ? [...retiredLine.matchAll(/'([^']+)'/g)].map((m) => path.posix.basename(m[1]).replace(/\.md$/, '')) : [];
+  const walk = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)])) : []);
+  const pluginDir = path.join(ROOT, '.claude-plugin');
+  const scoped = [
+    ...['agents', 'skills', 'decisions'].flatMap((d) => walk(path.join(ROOT, d))),
+    ...['bin/install.js', 'scripts/decide.js', 'scripts/decide.test.js', 'scripts/routing.json',
+      'README.md', 'CUSTOMIZING.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CLAUDE.md', 'package.json',
+      'evals/run.js', 'evals/README.md', 'evals/suite.json', '.claude/agents/soch-steward.md'].map((rel) => path.join(ROOT, rel)),
+    ...(fs.existsSync(pluginDir) ? fs.readdirSync(pluginDir).filter((f) => f.endsWith('.json')).map((f) => path.join(pluginDir, f)) : []),
+  ];
+  const patterns = names.map((n) => [n, new RegExp(`(?<![a-z0-9-])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9-])`)]);
+  for (const file of scoped) {
+    if (!fs.existsSync(file)) continue;
+    const rel = path.relative(ROOT, file).split(path.sep).join('/');
+    let text = fs.readFileSync(file, 'utf8');
+    if (rel === 'bin/install.js') text = text.split(/\r?\n/).filter((l) => l !== retiredLine).join('\n');
+    for (const [n, re] of patterns) if (re.test(text)) failures.push(`${rel}: names ${n}, a retired core item (RETIRED in bin/install.js, D-026)`);
   }
 }
 
@@ -682,8 +742,10 @@ function read019(rel) {
   need('skills/soch-forge/SKILL.md', ['.soch/skills.local/', '.soch/agents.local/', '.soch/profile.json', '--local']);
   need('skills/soch-harvest/SKILL.md', ['Redaction — mandatory', 'redact.js', 'File nothing until it prints `redact: clean`', '.soch/redact.txt']);
   need('skills/soch-harvest/redact.js', ['.soch', 'redact: clean']);
-  need('skills/soch-cycle/SKILL.md', ['Project profile (D-023)']);
-  need('agents/soch-orchestrator.md', ['Project profile (D-023)']);
+  need('skills/soch-cycle/SKILL.md', ['Project profile (D-023)', 'routing.bands.<band>.<executor|verifier>']);
+  need('agents/soch-orchestrator.md', ['Project profile (D-023)', 'routing.bands.<band>.<executor|verifier>']);
+  need('skills/soch-fleet/SKILL.md', ['`routing.bands`']);
+  need('skills/soch-debug/SKILL.md', ['`routing.bands`']);
   need('bin/install.js', ['.soch', '--local']);
   for (const suite of ['scripts/install.test.js', 'scripts/redact.test.js']) {
     const t = spawnSync(process.execPath, [suite], { cwd: ROOT, encoding: 'utf8', timeout: 600000 });
@@ -739,4 +801,4 @@ if (failures.length) {
   for (const f of failures) console.error(`  ✗ ${f}`);
   process.exit(1);
 }
-console.log('PASS — agents, skills, bilingual docs, manifests, D-018 routing, variant body sync, D-020 portfolio wiring, the D-019/D-021/D-022 decision layer, the D-023 local layer, and the D-024 steward wiring all conform.');
+console.log('PASS — agents, skills, bilingual docs, manifests, D-018/D-026 routing and band text, retired names, D-020 portfolio wiring, the D-019/D-021/D-022 decision layer, the D-023 local layer, and the D-024 steward wiring all conform.');

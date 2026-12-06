@@ -1,6 +1,6 @@
 {
   "core": {
-    "max_agents": 15,
+    "max_agents": 11,
     "max_skills": 12,
     "agent_max_lines": 90,
     "agent_max_bytes": 13200,
