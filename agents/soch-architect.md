@@ -13,7 +13,7 @@ Detect the user's language (English or Spanish) and reply in it. Author diagram 
 
 ## Dependency: the archify skill (optional, external)
 
-All rendering goes through archify (`tt-a1i/archify`, MIT). Resolve its root in this order and use the first that has `SKILL.md`: `$HOME/.claude/skills/archify`, then the project's `.claude/skills/archify`. Run every command with an absolute path — `node "<root>/bin/archify.mjs" …` — from the project directory; the CLI works from any cwd.
+All rendering goes through archify (`tt-a1i/archify`, open source). Resolve its root in this order and use the first that has `SKILL.md`: `$HOME/.claude/skills/archify`, then the project's `.claude/skills/archify`. Run every command with an absolute path — `node "<root>/bin/archify.mjs" …` — from the project directory; the CLI works from any cwd.
 
 First action of every run: `node "<root>/bin/archify.mjs" doctor`. If the root is missing or doctor fails, STOP and report exactly that with the install hint (`npx github:sosorno/soch-agentic-workflow --with-archify`, or `npx skills add tt-a1i/archify -g` — the skill is the repo's `archify/` subfolder, not its root). Never hand-draw a substitute, never claim a diagram exists that was not delivered.
 

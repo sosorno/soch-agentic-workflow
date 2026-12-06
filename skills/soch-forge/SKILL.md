@@ -19,11 +19,14 @@ Besides direct requests, check `docs/suggestions.md` for `new`/`iterating` entri
 
 ## Generation contract
 
-Read `docs/` and enough code to ground the new artifact in THIS project's domain. Then produce, following repo conventions exactly:
+Read `docs/` and enough code to ground the new artifact in THIS project's domain. Then produce, following repo conventions exactly. Everything you generate goes into the project's local layer, `.soch/` (D-023) — never into the core's files, and never straight into `.claude/`, which is a generated copy that installs and updates overwrite:
 
-- **For a skill:** a folder under `.claude/skills/<name>/` with SKILL.md — frontmatter `name` + pushy bilingual `description` (EN and ES trigger phrases; test phrases a real user would type), body in English with detect-and-reply-in-user's-language.
-- **For an agent:** `.claude/agents/<name>.md` — frontmatter `name`, bilingual `description`, minimal `tools`, declared `model` (+ `effort` if not default) with a one-line reason comment. Route by tier (D-018): orchestration/planning/research/execution → opus by difficulty band, debugging/security/top-band verification → fable, mechanical → sonnet/haiku, verification tiered sonnet→fable by band.
+- **For a skill:** a folder under `.soch/skills.local/<name>/` with SKILL.md — frontmatter `name` + pushy bilingual `description` (EN and ES trigger phrases; test phrases a real user would type), body in English with detect-and-reply-in-user's-language.
+- **For an agent:** `.soch/agents.local/<name>.md` — frontmatter `name`, bilingual `description`, minimal `tools`, declared `model` (+ `effort` if not default) with a one-line reason comment. Route by tier (D-018): orchestration/planning/research/execution → opus by difficulty band, debugging/security/top-band verification → fable, mechanical → sonnet/haiku, verification tiered sonnet→fable by band.
 - **For a loop:** a skill whose body sequences existing agents with a verification gate. A loop with no gate is not a loop, it's a hope.
+- **To change a core agent or skill for this project:** never edit the core. For a model or effort change, set it in `.soch/profile.json`. For a different body, put a file with the SAME name in `.soch/agents.local/` or `.soch/skills.local/` — local wins by name.
+
+Then materialize the layer so Claude Code loads it: `npx github:sosorno/soch-agentic-workflow --local` (it copies the local layer into `.claude/` and applies the profile; it never writes inside `.soch/`). A new agent or skill is visible after the session restarts. If the installer warns that a global skill of the same name wins, rename the local skill.
 
 Every generated artifact MUST include a **verification section**: how to check it works (for skills: a trigger test in both languages + expected behavior; for agents: a sample delegation with expected output shape).
 
@@ -31,4 +34,4 @@ Every generated artifact MUST include a **verification section**: how to check i
 
 1. Run the verification you defined; show the evidence.
 2. Log to `docs/decisions.md` (what was created, why, model tier rationale) and `docs/learnings.md` (the need pattern that triggered it).
-3. If this artifact seems useful beyond this project, note it as a candidate for the soch-agentic-workflow repo (milestone M3 optional bundles).
+3. If this artifact seems useful beyond this project, note it in `docs/suggestions.md` as a `core-candidate` for `/soch-harvest`.

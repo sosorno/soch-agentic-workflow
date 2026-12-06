@@ -1,0 +1,344 @@
+#!/usr/bin/env node
+/**
+ * install.test.js — behavioral suite for bin/install.js and the D-023 local layer, IT-0..IT-17.
+ * Zero-dependency: every case builds a temp project (cwd) and a temp global dir passed as
+ * CLAUDE_CONFIG_DIR, spawns the installer with --no-archify, and cleans up. The repo is
+ * never written. Key invariant: installs/updates/uninstalls never touch ./.soch.
+ * Last line: `install.test.js: PASS (N cases)` or `install.test.js: FAIL <IT-n>: <why>` (exit 1).
+ */
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { spawnSync } = require('child_process');
+
+const REPO = path.resolve(__dirname, '..');
+const INSTALL = path.join(REPO, 'bin', 'install.js');
+const CORE_AGENTS = fs.readdirSync(path.join(REPO, 'agents')).filter((f) => f.startsWith('soch-') && f.endsWith('.md'));
+const CORE_SKILLS = fs.readdirSync(path.join(REPO, 'skills')).filter((d) => d.startsWith('soch-'));
+const CORE_ITEMS = CORE_AGENTS.length + CORE_SKILLS.length + 1; // + soch-decide/
+const SRC_EXEC = path.join(REPO, 'agents', 'soch-executor.md');
+
+// --- helpers ---------------------------------------------------------------------
+function check(cond, why) { if (!cond) throw new Error(why); }
+/** Every file under dir → { relpath: sha256 }, plus directory entries; {} when absent. */
+function tree(dir) {
+  const out = {};
+  if (!fs.existsSync(dir)) return out;
+  (function walk(d) {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      const rel = path.relative(dir, p).replace(/\\/g, '/');
+      if (e.isDirectory()) { out[`${rel}/`] = 'dir'; walk(p); } else out[rel] = crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+    }
+  })(dir);
+  return out;
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function write(root, rel, content) {
+  const p = path.join(root, rel);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, content);
+}
+const AGENT = (name) => `---\r\nname: ${name}\r\ndescription: local test agent\r\nmodel: haiku\r\neffort: low\r\n---\r\nLocal body for ${name}.\r\n`;
+const SKILL = (name) => `---\nname: ${name}\ndescription: local test skill\n---\nLocal skill ${name}.\n`;
+
+/** Runs fn({ proj, glob, run }) in fresh temp dirs; run(...args) spawns the installer. */
+function withEnv(fn) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'soch-it-'));
+  const proj = path.join(base, 'proj');
+  const glob = path.join(base, 'global');
+  fs.mkdirSync(proj); fs.mkdirSync(glob);
+  const run = (...args) => {
+    const r = spawnSync(process.execPath, [INSTALL, ...args, '--no-archify'], {
+      cwd: proj, encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: glob },
+    });
+    return { code: r.status, out: `${r.stdout}${r.stderr}` };
+  };
+  try { return fn({ proj, glob, run, claude: path.join(proj, '.claude'), soch: path.join(proj, '.soch') }); } finally { fs.rmSync(base, { recursive: true, force: true }); }
+}
+const doneCount = (out) => Number((out.match(/Done: (\d+) item\(s\)/) || [])[1]);
+const fm = (text, key) => (text.match(new RegExp(`^${key}: *([^\\r\\n]*)`, 'm')) || [])[1];
+
+// --- cases ---------------------------------------------------------------------------
+const cases = [];
+const it = (fn) => cases.push(fn);
+
+// IT-0 negative self-check: the helpers must detect a wrong expectation.
+it(() => {
+  let caught = false;
+  try { check(1 === 2, 'deliberately wrong'); } catch { caught = true; }
+  check(caught, 'check() did not fail on a false condition');
+  withEnv(({ proj }) => {
+    write(proj, 'a.txt', 'x'); const before = tree(proj);
+    write(proj, 'a.txt', 'y');
+    check(!same(before, tree(proj)), 'tree() did not detect a changed file');
+  });
+});
+
+// IT-1 plain --project, no .soch: same item count and layout as before D-023.
+it(() => withEnv(({ run, claude }) => {
+  const r = run('--project');
+  check(r.code === 0, `exit ${r.code}: ${r.out}`);
+  check(doneCount(r.out) === CORE_ITEMS, `Done count ${doneCount(r.out)} != ${CORE_ITEMS}`);
+  check(same(fs.readdirSync(path.join(claude, 'agents')).sort(), [...CORE_AGENTS].sort()), 'agents differ from core');
+  check(same(fs.readdirSync(path.join(claude, 'skills')).sort(), [...CORE_SKILLS].sort()), 'skills differ from core');
+  check(fs.existsSync(path.join(claude, 'soch-decide', 'scripts', 'decide.js')), 'soch-decide missing');
+  check(!/^ {2}[~^!=] /m.test(r.out), 'local-layer lines printed without .soch');
+  const installed = fs.readFileSync(path.join(claude, 'agents', 'soch-executor.md'));
+  check(installed.equals(fs.readFileSync(SRC_EXEC)), 'core agent not a byte copy');
+}));
+
+// IT-2 profile rewrites model+effort of the INSTALLED copy; repo source byte-identical; EOLs kept.
+it(() => withEnv(({ run, proj, claude }) => {
+  const srcBefore = fs.readFileSync(SRC_EXEC);
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'sonnet', effort: 'high' }, 'soch-planner': { effort: 'max' } } }));
+  const r = run('--project');
+  check(r.code === 0, `exit ${r.code}: ${r.out}`);
+  check(r.out.includes('~ agents/soch-executor.md  (profile: model sonnet, effort high)'), 'profile line not printed');
+  check(doneCount(r.out) === CORE_ITEMS, 'profile rewrite changed the item count');
+  const got = fs.readFileSync(path.join(claude, 'agents', 'soch-executor.md'), 'utf8');
+  check(fm(got, 'model') === 'sonnet' && fm(got, 'effort') === 'high', 'model/effort not rewritten');
+  const src = srcBefore.toString('utf8');
+  check(got.replace(/^model: .*$/m, '').replace(/^effort: .*$/m, '') === src.replace(/^model: .*$/m, '').replace(/^effort: .*$/m, ''), 'more than model/effort changed');
+  check((got.match(/\r\n/g) || []).length === (src.match(/\r\n/g) || []).length, 'line endings changed');
+  const planner = fs.readFileSync(path.join(claude, 'agents', 'soch-planner.md'), 'utf8');
+  const plannerSrc = fs.readFileSync(path.join(REPO, 'agents', 'soch-planner.md'), 'utf8');
+  check(fm(planner, 'effort') === 'max' && fm(planner, 'model') === fm(plannerSrc, 'model'), 'effort-only entry wrong');
+  check(fs.readFileSync(SRC_EXEC).equals(srcBefore), 'repo source file modified');
+}));
+
+// IT-3 local agent overrides a core agent by name; the profile does not alter it.
+it(() => withEnv(({ run, proj, claude }) => {
+  write(proj, '.soch/agents.local/soch-executor.md', AGENT('soch-executor'));
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'opus' } } }));
+  const r = run('--project');
+  check(r.code === 0, `exit ${r.code}: ${r.out}`);
+  check(r.out.includes('^ agents/soch-executor.md  (local)'), 'local line not printed');
+  check(r.out.includes('profile not applied'), 'skip note not printed');
+  check(fs.readFileSync(path.join(claude, 'agents', 'soch-executor.md'), 'utf8') === AGENT('soch-executor'), 'local agent not byte-copied');
+}));
+
+// IT-4 new local agent and new local skill (with nested file) are added; core skill overridable.
+it(() => withEnv(({ run, proj, claude }) => {
+  write(proj, '.soch/agents.local/my-reviewer.md', AGENT('my-reviewer'));
+  write(proj, '.soch/skills.local/my-skill/SKILL.md', SKILL('my-skill'));
+  write(proj, '.soch/skills.local/my-skill/ref/notes.md', 'nested');
+  write(proj, '.soch/skills.local/soch-close/SKILL.md', SKILL('soch-close'));
+  const r = run('--project');
+  check(r.code === 0, `exit ${r.code}: ${r.out}`);
+  check(fs.readFileSync(path.join(claude, 'agents', 'my-reviewer.md'), 'utf8') === AGENT('my-reviewer'), 'local agent missing');
+  check(fs.readFileSync(path.join(claude, 'skills', 'my-skill', 'ref', 'notes.md'), 'utf8') === 'nested', 'nested skill file missing');
+  check(same(Object.keys(tree(path.join(claude, 'skills', 'soch-close'))), ['SKILL.md']), 'core skill not replaced by local one');
+  check(doneCount(r.out) === CORE_ITEMS + 2, `Done count ${doneCount(r.out)}`);
+}));
+
+// IT-5 key invariant: .soch byte-identical across install, re-install, --local, dry-run, uninstalls.
+it(() => withEnv(({ run, proj, soch }) => {
+  write(proj, '.soch/profile.json', '﻿{"language":"es","agents":{"soch-scribe":{"model":"haiku"}},"routing":{"cutoffs":[2.5,7]}}\r\n');
+  write(proj, '.soch/agents.local/soch-debugger.md', AGENT('soch-debugger'));
+  write(proj, '.soch/agents.local/extra.md', AGENT('extra'));
+  write(proj, '.soch/skills.local/extra-skill/SKILL.md', SKILL('extra-skill'));
+  write(proj, '.soch/notes.txt', 'user notes');
+  const before = tree(soch);
+  for (const args of [['--project'], ['--project'], ['--local'], ['--project', '--dry-run'], ['--local', '--uninstall'], ['--project', '--uninstall'], ['--local'], ['--project', '--uninstall', '--dry-run']]) {
+    const r = run(...args);
+    check(r.code === 0, `${args.join(' ')} exit ${r.code}: ${r.out}`);
+    check(same(before, tree(soch)), `.soch changed after ${args.join(' ')}`);
+  }
+}));
+
+// IT-6 each validation failure exits 1, names the problem, writes nothing.
+it(() => {
+  const bad = [
+    ['{not json', 'not valid JSON'],
+    ['[]', 'must be a JSON object'],
+    ['{"langauge":"en"}', 'unknown key "langauge"'],
+    ['{"language":"fr"}', 'language "fr"'],
+    ['{"agents":{"soch-nope":{"model":"opus"}}}', 'not a core agent'],
+    ['{"agents":{"soch-executor":{"model":"gpt"}}}', 'agents.soch-executor.model "gpt"'],
+    ['{"agents":{"soch-executor":{"effort":"extreme"}}}', 'agents.soch-executor.effort "extreme"'],
+    ['{"agents":{"soch-executor":{"tools":"Read"}}}', 'unknown key "tools"'],
+    ['{"agents":{"soch-executor":{}}}', 'must be an object setting model and/or effort'],
+    ['{"agents":[]}', 'agents must be an object'],
+    ['{"routing":{"cutoffs":[7.5,3]}}', 'routing.cutoffs'],
+    ['{"routing":{"cutoffs":[3]}}', 'routing.cutoffs'],
+    ['{"routing":{"cutoffs":[3,9]}}', 'routing.cutoffs'],
+    ['{"routing":{"cutoffs":["3",7]}}', 'routing.cutoffs'],
+    ['{"routing":{"cut":[3,7]}}', 'unknown key "cut"'],
+  ];
+  for (const [json, msg] of bad) {
+    for (const mode of ['--project', '--local']) {
+      withEnv(({ run, proj, claude }) => {
+        write(proj, '.soch/profile.json', json);
+        const r = run(mode);
+        check(r.code === 1, `${json} ${mode}: exit ${r.code}`);
+        check(r.out.includes(msg), `${json}: message lacks ${JSON.stringify(msg)}: ${r.out}`);
+        check(r.out.includes('nothing was written'), `${json}: no "nothing was written"`);
+        check(!fs.existsSync(claude), `${json} ${mode}: .claude was written`);
+      });
+    }
+  }
+  // Several problems → one line each.
+  withEnv(({ run, proj }) => {
+    write(proj, '.soch/profile.json', '{"language":"x","routing":{"cutoffs":[1]}}');
+    const r = run('--project');
+    check(r.code === 1 && (r.out.match(/^ {2}x /gm) || []).length === 2, `expected 2 problem lines: ${r.out}`);
+  });
+});
+
+// IT-7 traversal-style / malformed overlay names are rejected, nothing written.
+it(() => {
+  const bad = [
+    ['.soch/agents.local/..md', '..md'],
+    ['.soch/agents.local/a.b.md', 'a.b.md'],
+    ['.soch/agents.local/Upper.md', 'Upper.md'],
+    ['.soch/agents.local/notes.txt', 'notes.txt'],
+    ['.soch/agents.local/sub/x.md', 'agents.local/sub'],
+    ['.soch/skills.local/..x/SKILL.md', '..x'],
+    ['.soch/skills.local/my.skill/SKILL.md', 'my.skill'],
+    ['.soch/skills.local/stray.md', 'stray.md'],
+    ['.soch/skills.local/no-skill/README.md', 'missing SKILL.md'],
+  ];
+  for (const [rel, msg] of bad) {
+    withEnv(({ run, proj, claude }) => {
+      write(proj, rel, 'x');
+      const r = run('--project');
+      check(r.code === 1 && r.out.includes(msg), `${rel}: exit ${r.code}: ${r.out}`);
+      check(!fs.existsSync(claude), `${rel}: .claude was written`);
+    });
+  }
+});
+
+// IT-8 --local writes only local-layer items (no core, no soch-decide).
+it(() => withEnv(({ run, proj, claude }) => {
+  write(proj, '.soch/profile.json', JSON.stringify({ language: 'auto', agents: { 'soch-executor': { model: 'sonnet' } } }));
+  write(proj, '.soch/agents.local/my-agent.md', AGENT('my-agent'));
+  write(proj, '.soch/skills.local/my-skill/SKILL.md', SKILL('my-skill'));
+  const r = run('--local');
+  check(r.code === 0, `exit ${r.code}: ${r.out}`);
+  check(same(Object.keys(tree(claude)).sort(), ['agents/', 'agents/my-agent.md', 'agents/soch-executor.md', 'skills/', 'skills/my-skill/', 'skills/my-skill/SKILL.md']), `unexpected tree: ${Object.keys(tree(claude))}`);
+  const got = fs.readFileSync(path.join(claude, 'agents', 'soch-executor.md'), 'utf8');
+  check(fm(got, 'model') === 'sonnet', 'profile not applied in --local');
+  check(!/archify/.test(r.out), 'archify step ran in --local');
+  check(doneCount(r.out) === 3, `Done count ${doneCount(r.out)}`);
+}));
+
+// IT-9 global-skill shadow warning (and none when there is no global copy).
+it(() => withEnv(({ run, proj, glob }) => {
+  write(proj, '.soch/skills.local/my-skill/SKILL.md', SKILL('my-skill'));
+  write(proj, '.soch/skills.local/other-skill/SKILL.md', SKILL('other-skill'));
+  write(glob, 'skills/my-skill/SKILL.md', SKILL('my-skill'));
+  for (const mode of ['--project', '--local']) {
+    const r = run(mode);
+    check(r.code === 0, `exit ${r.code}`);
+    check(/! skills\/my-skill: .*GLOBAL one will win.*Rename the local skill or uninstall the global copy/.test(r.out), `${mode}: no shadow warning: ${r.out}`);
+    check(!r.out.includes('! skills/other-skill'), `${mode}: spurious warning`);
+  }
+}));
+
+// IT-10 --project --uninstall removes soch-* and materialized local items; keeps .soch and user files.
+it(() => withEnv(({ run, proj, claude, soch }) => {
+  write(proj, '.soch/agents.local/my-agent.md', AGENT('my-agent'));
+  write(proj, '.soch/skills.local/my-skill/SKILL.md', SKILL('my-skill'));
+  check(run('--project').code === 0, 'install failed');
+  write(proj, '.claude/agents/user-own.md', 'mine');
+  write(proj, '.claude/settings.json', '{}');
+  const before = tree(soch);
+  const r = run('--project', '--uninstall');
+  check(r.code === 0, `exit ${r.code}: ${r.out}`);
+  check(same(Object.keys(tree(claude)).sort(), ['agents/', 'agents/user-own.md', 'settings.json', 'skills/']), `left: ${Object.keys(tree(claude))}`);
+  check(doneCount(r.out) === CORE_ITEMS + 2, `Done count ${doneCount(r.out)}`);
+  check(same(before, tree(soch)), '.soch changed');
+}));
+
+// IT-11 --dry-run writes nothing (project, local, uninstall).
+it(() => withEnv(({ run, proj, claude, glob }) => {
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'sonnet' } } }));
+  write(proj, '.soch/agents.local/my-agent.md', AGENT('my-agent'));
+  for (const args of [['--project', '--dry-run'], ['--local', '--dry-run'], ['--dry-run']]) {
+    const r = run(...args);
+    check(r.code === 0 && r.out.includes('would be installed'), `${args}: ${r.out}`);
+    check(!fs.existsSync(claude), `${args}: .claude written`);
+    check(same(tree(glob), {}), `${args}: global dir written`);
+  }
+  check(run('--project').code === 0, 'install failed');
+  const snap = tree(claude);
+  for (const args of [['--project', '--uninstall', '--dry-run'], ['--local', '--uninstall', '--dry-run']]) {
+    const r = run(...args);
+    check(r.code === 0 && r.out.includes('would be removed'), `${args}: ${r.out}`);
+    check(same(snap, tree(claude)), `${args}: .claude changed`);
+  }
+}));
+
+// IT-12 a global install run from a project containing .soch ignores it completely.
+it(() => withEnv(({ run, proj, claude, glob }) => {
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'sonnet' } } }));
+  write(proj, '.soch/agents.local/my-agent.md', AGENT('my-agent'));
+  write(proj, '.soch/skills.local/my-skill/SKILL.md', SKILL('my-skill'));
+  const r = run();
+  check(r.code === 0, `exit ${r.code}: ${r.out}`);
+  check(!fs.existsSync(claude), 'project .claude written by a global install');
+  check(doneCount(r.out) === CORE_ITEMS, `Done count ${doneCount(r.out)}`);
+  check(fs.readFileSync(path.join(glob, 'agents', 'soch-executor.md')).equals(fs.readFileSync(SRC_EXEC)), 'profile applied globally');
+  check(!fs.existsSync(path.join(glob, 'agents', 'my-agent.md')) && !fs.existsSync(path.join(glob, 'skills', 'my-skill')), 'overlay applied globally');
+  // An invalid .soch must not block a global install either.
+  write(proj, '.soch/profile.json', '{bad');
+  check(run().code === 0, 'global install blocked by invalid .soch');
+}));
+
+// IT-13 --local without .soch: says so, exit 0, writes nothing.
+it(() => withEnv(({ run, claude }) => {
+  const r = run('--local');
+  check(r.code === 0 && r.out.includes('no ./.soch folder'), `${r.code}: ${r.out}`);
+  check(!fs.existsSync(claude), '.claude written');
+}));
+
+// IT-14 --local --uninstall removes only the materialized items.
+it(() => withEnv(({ run, proj, claude }) => {
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'sonnet' } } }));
+  write(proj, '.soch/agents.local/my-agent.md', AGENT('my-agent'));
+  write(proj, '.soch/skills.local/my-skill/SKILL.md', SKILL('my-skill'));
+  check(run('--local').code === 0, 'local install failed');
+  write(proj, '.claude/agents/soch-planner.md', 'not materialized by --local');
+  write(proj, '.claude/agents/user-own.md', 'mine');
+  const r = run('--local', '--uninstall');
+  check(r.code === 0, `exit ${r.code}: ${r.out}`);
+  check(same(Object.keys(tree(claude)).sort(), ['agents/', 'agents/soch-planner.md', 'agents/user-own.md', 'skills/']), `left: ${Object.keys(tree(claude))}`);
+}));
+
+// IT-15 BOM + CRLF profile.json accepted; re-install is idempotent.
+it(() => withEnv(({ run, proj, claude }) => {
+  write(proj, '.soch/profile.json', '﻿{\r\n  "language": "en",\r\n  "agents": { "soch-mapper": { "model": "inherit", "effort": "inherit" } },\r\n  "routing": { "cutoffs": [0, 8] }\r\n}\r\n');
+  check(run('--project').code === 0, 'BOM profile rejected');
+  const first = tree(claude);
+  check(run('--project').code === 0, 're-install failed');
+  check(same(first, tree(claude)), 're-install not idempotent');
+  check(fm(fs.readFileSync(path.join(claude, 'agents', 'soch-mapper.md'), 'utf8'), 'model') === 'inherit', 'inherit not applied');
+}));
+
+// IT-16 --help documents --local and the local layer; unknown options still rejected.
+it(() => withEnv(({ run }) => {
+  const h = spawnSync(process.execPath, [INSTALL, '--help'], { encoding: 'utf8' }).stdout;
+  check(h.includes('--local') && h.includes('.soch/profile.json') && h.includes('agents.local') && h.includes('skills.local'), 'help lacks local layer');
+  const r = run('--bogus');
+  check(r.code === 1 && r.out.includes('Unknown option(s): --bogus'), `unknown option: ${r.out}`);
+}));
+
+// IT-17 the installer source still ships soch-decide (D-019 guard).
+it(() => {
+  const src = fs.readFileSync(INSTALL, 'utf8');
+  check(src.includes('soch-decide'), 'soch-decide missing from installer');
+});
+
+// --- runner --------------------------------------------------------------------------
+let n = 0;
+for (const [i, fn] of cases.entries()) {
+  try { fn(); n++; console.log(`ok   IT-${i}`); } catch (e) {
+    console.log(`install.test.js: FAIL IT-${i}: ${e.message}`);
+    process.exit(1);
+  }
+}
+console.log(`install.test.js: PASS (${n} cases)`);

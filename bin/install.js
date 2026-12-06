@@ -8,13 +8,14 @@
  * Usage:
  *   npx soch-agentic-workflow            install globally (~/.claude)
  *   npx soch-agentic-workflow --project  install into ./.claude of the cwd
- *   npx soch-agentic-workflow --uninstall [--project]
+ *   npx soch-agentic-workflow --local    materialize ONLY ./.soch (local layer) into ./.claude
+ *   npx soch-agentic-workflow --uninstall [--project | --local]
  *   npx soch-agentic-workflow --dry-run  show what would happen
  *   npx soch-agentic-workflow --with-archify   also clone the archify skill (soch-architect's renderer) without asking
  *   npx soch-agentic-workflow --no-archify     skip the archify check/prompt entirely
  *
  * Optional dependency (D-017): soch-architect draws through the external
- * `archify` skill (github.com/tt-a1i/archify, MIT). After an install or
+ * `archify` skill (github.com/tt-a1i/archify, Apache-2.0). After an install or
  * update the installer checks for it and — on an interactive terminal —
  * asks whether to clone it into <target>/skills/archify. This is the ONE
  * non-soch path the installer may create, only with explicit consent, and
@@ -24,6 +25,19 @@
  * Decision layer (D-019): ships scripts/decide.js + decisions/ to <target>/soch-decide/
  * (mirror layout, so decide.js finds ../decisions). Optional at runtime — without
  * TYPESAFE_API_KEY every soch command behaves as before, plus one reminder line.
+ *
+ * Local layer (D-023): per-project customization lives in <project>/.soch/, owned by
+ * the user. The installer only READS it — never writes, deletes or renames under it.
+ *   .soch/profile.json                  {"language":"auto|en|es",
+ *                                         "agents":{"soch-executor":{"model":"sonnet","effort":"medium"}},
+ *                                         "routing":{"cutoffs":[3,7.5]}}   (all keys optional)
+ *   .soch/agents.local/<name>.md        overrides a core agent of that name, or adds one
+ *   .soch/skills.local/<name>/SKILL.md  same for skills (local wins by name)
+ * --project applies it after copying the core; --local applies only it (core installed
+ * globally); a global install ignores .soch/. Profile model/effort rewrite the INSTALLED
+ * copy of the agent; a local agent overriding a core one is not touched by the profile.
+ * Invalid layer → exit 1 before writing anything. Note: a personal ~/.claude skill wins
+ * over a project skill of the same name (agents: project wins) — the installer warns.
  *
  * CLAUDE_CONFIG_DIR overrides the global target (also how tests isolate).
  */
@@ -43,6 +57,7 @@ const ARCHIFY_MANUAL = 'npx skills add tt-a1i/archify -g   (the skill is the rep
 const args = process.argv.slice(2);
 const flags = {
   project: args.includes('--project'),
+  local: args.includes('--local'),
   uninstall: args.includes('--uninstall'),
   dryRun: args.includes('--dry-run'),
   withArchify: args.includes('--with-archify'),
@@ -55,17 +70,17 @@ if (flags.help) {
   process.exit(0);
 }
 
-const unknown = args.filter((a) => !['--project', '--uninstall', '--dry-run', '--with-archify', '--no-archify', '--help', '-h'].includes(a));
+const unknown = args.filter((a) => !['--project', '--local', '--uninstall', '--dry-run', '--with-archify', '--no-archify', '--help', '-h'].includes(a));
 if (unknown.length) {
   console.error(`Unknown option(s): ${unknown.join(' ')} — try --help`);
   process.exit(1);
 }
 
-const targetRoot = flags.project
-  ? path.join(process.cwd(), '.claude')
-  : process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+const GLOBAL_DIR = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+const targetRoot = flags.project || flags.local ? path.join(process.cwd(), '.claude') : GLOBAL_DIR;
+const SOCH = path.join(process.cwd(), '.soch');
 
-const plan = []; // { action: 'copy'|'remove', from?, to }
+const plan = []; // { action: 'copy'|'remove'|'decide'|'write'|'note', from?, to, content?, text? }
 
 function planAgents() {
   const srcDir = path.join(REPO_ROOT, 'agents');
@@ -107,22 +122,166 @@ function planUninstall() {
   if (fs.existsSync(decideDir)) plan.push({ action: 'remove', to: decideDir, dir: true });
 }
 
+// --- Local layer (D-023): ./.soch is user-owned and only ever READ here. -------------
+const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
+const ENUMS = {
+  language: ['auto', 'en', 'es'],
+  model: ['fable', 'opus', 'sonnet', 'haiku', 'inherit'],
+  effort: ['low', 'medium', 'high', 'xhigh', 'max', 'inherit'],
+};
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const show = (v) => { const s = String(JSON.stringify(v)); return s.length > 40 ? `${s.slice(0, 37)}...` : s; };
+const oneOf = (k) => `expected one of ${ENUMS[k].join('|')}`;
+
+function readProfile(errs) {
+  const file = path.join(SOCH, 'profile.json');
+  if (!fs.existsSync(file)) return {};
+  const e = (m) => errs.push(`profile.json: ${m}`);
+  let p;
+  try { p = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch { e('not valid JSON'); return {}; }
+  if (!isObj(p)) { e('must be a JSON object'); return {}; }
+  for (const k of Object.keys(p)) if (!['language', 'agents', 'routing'].includes(k)) e(`unknown key ${show(k)} (allowed: language, agents, routing)`);
+  if ('language' in p && !ENUMS.language.includes(p.language)) e(`language ${show(p.language)} — ${oneOf('language')}`);
+  if ('agents' in p && !isObj(p.agents)) e('agents must be an object');
+  else if ('agents' in p) {
+    const core = fs.readdirSync(path.join(REPO_ROOT, 'agents')).filter((f) => f.startsWith(NAMESPACE) && f.endsWith('.md')).map((f) => f.slice(0, -3));
+    for (const [name, set] of Object.entries(p.agents)) {
+      if (!core.includes(name)) e(`agents.${show(name)} is not a core agent (agents/${NAMESPACE}<name>.md)`);
+      else if (!isObj(set) || !Object.keys(set).length) e(`agents.${name} must be an object setting model and/or effort`);
+      else for (const [k, v] of Object.entries(set)) {
+        if (k !== 'model' && k !== 'effort') e(`agents.${name}: unknown key ${show(k)} (allowed: model, effort)`);
+        else if (!ENUMS[k].includes(v)) e(`agents.${name}.${k} ${show(v)} — ${oneOf(k)}`);
+      }
+    }
+  }
+  if ('routing' in p) {
+    const r = p.routing;
+    const c = isObj(r) ? r.cutoffs : undefined;
+    if (!isObj(r)) e('routing must be an object');
+    else {
+      for (const k of Object.keys(r)) if (k !== 'cutoffs') e(`routing: unknown key ${show(k)} (allowed: cutoffs)`);
+      const ok = Array.isArray(c) && c.length === 2 && c.every((x) => typeof x === 'number' && x >= 0 && x <= 8) && c[0] < c[1];
+      if ('cutoffs' in r && !ok) e(`routing.cutoffs ${show(c)} — expected two ascending numbers within 0..8`);
+    }
+  }
+  return p;
+}
+
+// Names only: <name>.md files in agents.local, <name>/ folders (with SKILL.md) in skills.local.
+function readOverlay(errs) {
+  const out = { agents: [], skills: [] };
+  for (const kind of ['agents', 'skills']) {
+    const sub = `${kind}.local`;
+    const dir = path.join(SOCH, sub);
+    if (!fs.existsSync(dir)) continue;
+    if (!fs.statSync(dir).isDirectory()) { errs.push(`${sub} must be a folder`); continue; }
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const isAgent = kind === 'agents';
+      const name = isAgent ? ent.name.replace(/\.md$/, '') : ent.name;
+      const shapeOk = isAgent ? ent.isFile() && ent.name.endsWith('.md') : ent.isDirectory();
+      if (!shapeOk || !NAME_RE.test(name)) {
+        errs.push(`${sub}/${ent.name}: expected ${isAgent ? 'a <name>.md file' : 'a <name>/ folder'}, name matching ${NAME_RE.source} (no dots or separators)`);
+      } else if (!isAgent && !fs.statSync(path.join(dir, name, 'SKILL.md'), { throwIfNoEntry: false })?.isFile()) {
+        errs.push(`${sub}/${name}: missing SKILL.md`);
+      } else out[kind].push(name);
+    }
+  }
+  return out;
+}
+
+// Rewrites `model:` / `effort:` lines inside the leading frontmatter only; line endings untouched.
+function applyProfile(text, set) {
+  const m = text.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
+  if (!m) throw new Error('no frontmatter');
+  let fm = m[0];
+  for (const [k, v] of Object.entries(set)) {
+    const re = new RegExp(`^${k}:[^\\r\\n]*`, 'm');
+    if (!re.test(fm)) throw new Error(`no ${k}: line in frontmatter`);
+    fm = fm.replace(re, `${k}: ${v}`);
+  }
+  return fm + text.slice(m[0].length);
+}
+
+// Returns false when ./.soch is absent. Exits 1 (nothing written) on any problem.
+function planLocal() {
+  if (!fs.existsSync(SOCH)) return false;
+  const errs = [];
+  let profile = {};
+  let ov = { agents: [], skills: [] };
+  if (!fs.statSync(SOCH).isDirectory()) errs.push('.soch must be a folder');
+  else {
+    if (!flags.uninstall || flags.local) profile = readProfile(errs);
+    ov = readOverlay(errs);
+  }
+  const agentsDst = path.join(targetRoot, 'agents');
+  const skillsDst = path.join(targetRoot, 'skills');
+  const profiled = Object.entries(profile.agents || {}).filter(([name]) => !ov.agents.includes(name));
+  if (flags.uninstall) {
+    const items = [
+      ...(flags.local ? profiled.map(([n]) => path.join(agentsDst, `${n}.md`)) : []),
+      ...ov.agents.map((n) => path.join(agentsDst, `${n}.md`)),
+      ...ov.skills.map((n) => path.join(skillsDst, n)),
+    ];
+    for (const to of items) {
+      if (fs.existsSync(to) && !plan.some((s) => s.to === to)) plan.push({ action: 'remove', to, dir: !to.endsWith('.md') });
+    }
+  } else {
+    for (const [name, set] of Object.entries(profile.agents || {})) {
+      if (ov.agents.includes(name)) {
+        plan.push({ action: 'note', text: `  = agents/${name}.md  (profile not applied: local override wins)` });
+        continue;
+      }
+      try {
+        const content = applyProfile(fs.readFileSync(path.join(REPO_ROOT, 'agents', `${name}.md`), 'utf8'), set);
+        const what = Object.entries(set).map(([k, v]) => `${k} ${v}`).join(', ');
+        plan.push({ action: 'write', to: path.join(agentsDst, `${name}.md`), content, text: `(profile: ${what})` });
+      } catch (err) {
+        errs.push(`profile.json: agents.${name}: core file unusable (${err.message})`);
+      }
+    }
+    for (const n of ov.agents) plan.push({ action: 'copy', local: true, from: path.join(SOCH, 'agents.local', `${n}.md`), to: path.join(agentsDst, `${n}.md`) });
+    for (const n of ov.skills) {
+      plan.push({ action: 'copy', local: true, dir: true, from: path.join(SOCH, 'skills.local', n), to: path.join(skillsDst, n) });
+      const globalCopy = path.join(GLOBAL_DIR, 'skills', n);
+      if (path.resolve(GLOBAL_DIR) !== path.resolve(targetRoot) && fs.existsSync(globalCopy)) {
+        plan.push({ action: 'note', text: `  ! skills/${n}: a global copy exists at ${globalCopy} — Claude Code gives personal skills priority, so the GLOBAL one will win. Rename the local skill or uninstall the global copy.` });
+      }
+    }
+  }
+  if (errs.length) {
+    for (const m of errs) console.error(`  x .soch/${m}`);
+    console.error(`soch-agentic-workflow: ${errs.length} problem(s) in ./.soch — nothing was written.`);
+    process.exit(1);
+  }
+  return true;
+}
+
 if (flags.uninstall) {
-  planUninstall();
-} else {
+  if (!flags.local) planUninstall();
+} else if (!flags.local) {
   planAgents();
   planSkills();
   planDecide();
+}
+if ((flags.project || flags.local) && !planLocal() && flags.local) {
+  console.log('soch-agentic-workflow: no ./.soch folder here — nothing to materialize (see --help, "Local layer").');
+  process.exit(0);
 }
 
 const verb = flags.uninstall ? 'remove' : 'install';
 console.log(`soch-agentic-workflow: ${verb} → ${targetRoot}${flags.dryRun ? '  (dry run)' : ''}`);
 
-let copied = 0;
-let removed = 0;
 for (const step of plan) {
-  const rel = path.relative(targetRoot, step.to);
-  if (step.action === 'decide') {
+  const rel = step.to && path.relative(targetRoot, step.to).replace(/\\/g, '/');
+  if (step.action === 'note') {
+    console.log(step.text);
+  } else if (step.action === 'write') {
+    console.log(`  ~ ${rel}  ${step.text}`);
+    if (!flags.dryRun) {
+      fs.mkdirSync(path.dirname(step.to), { recursive: true });
+      fs.writeFileSync(step.to, step.content);
+    }
+  } else if (step.action === 'decide') {
     console.log(`  + ${rel}`);
     if (!flags.dryRun) {
       fs.rmSync(step.to, { recursive: true, force: true }); // clean re-install
@@ -130,9 +289,8 @@ for (const step of plan) {
       fs.copyFileSync(path.join(REPO_ROOT, 'scripts', 'decide.js'), path.join(step.to, 'scripts', 'decide.js'));
       fs.cpSync(path.join(REPO_ROOT, 'decisions'), path.join(step.to, 'decisions'), { recursive: true });
     }
-    copied++;
   } else if (step.action === 'copy') {
-    console.log(`  + ${rel}`);
+    console.log(step.local ? `  ^ ${rel}  (local)` : `  + ${rel}`);
     if (!flags.dryRun) {
       fs.mkdirSync(path.dirname(step.to), { recursive: true });
       if (step.dir) {
@@ -142,21 +300,21 @@ for (const step of plan) {
         fs.copyFileSync(step.from, step.to);
       }
     }
-    copied++;
   } else {
     console.log(`  - ${rel}`);
     if (!flags.dryRun) fs.rmSync(step.to, { recursive: true, force: true });
-    removed++;
   }
 }
 
-if (!plan.length) {
+// Items = distinct target paths (a local override or profile rewrite of a core item counts once).
+const count = new Set(plan.filter((s) => s.to).map((s) => s.to)).size;
+if (!count) {
   console.log(flags.uninstall ? '  nothing to remove (no soch-* files found)' : '  nothing to install');
 } else {
   console.log(
     flags.uninstall
-      ? `Done: ${removed} item(s) ${flags.dryRun ? 'would be ' : ''}removed.`
-      : `Done: ${copied} item(s) ${flags.dryRun ? 'would be ' : ''}installed. Start with /soch-kickoff in any project.`
+      ? `Done: ${count} item(s) ${flags.dryRun ? 'would be ' : ''}removed.`
+      : `Done: ${count} item(s) ${flags.dryRun ? 'would be ' : ''}installed. Start with /soch-kickoff in any project.`
   );
 }
 
@@ -166,7 +324,7 @@ if (!plan.length) {
 
 function archifyRoots() {
   const roots = [path.join(targetRoot, 'skills', 'archify')];
-  const globalRoot = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'skills', 'archify');
+  const globalRoot = path.join(GLOBAL_DIR, 'skills', 'archify');
   if (!roots.includes(globalRoot)) roots.push(globalRoot);
   return roots;
 }
@@ -215,7 +373,7 @@ function cloneArchify(dest) {
 }
 
 async function archifyStep() {
-  if (flags.uninstall || flags.noArchify) return;
+  if (flags.uninstall || flags.noArchify || flags.local) return;
   const found = archifyInstalledAt();
   if (found) {
     console.log(`archify: found at ${found} (soch-architect ready).`);
@@ -224,7 +382,7 @@ async function archifyStep() {
   const dest = archifyRoots()[0];
   console.log('');
   console.log('archify: not found. soch-architect (architecture diagrams, planned-vs-built drift) needs it;');
-  console.log('         every other soch command works without it. Recommended — MIT, no runtime deps beyond Node >=18.');
+  console.log('         every other soch command works without it. Recommended — open source, no runtime deps beyond Node >=18.');
   if (flags.dryRun) {
     console.log(`  (dry run) would offer to clone ${ARCHIFY_REPO} → ${dest}`);
     return;

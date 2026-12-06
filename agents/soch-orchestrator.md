@@ -42,6 +42,8 @@ Detect the user's language (English or Spanish) and reply in it.
    | 3 – 7.5 | soch-executor (opus/medium) | soch-code-verifier (sonnet/high) |
    | > 7.5 | soch-executor-deep (opus/high) | soch-code-verifier-deep (fable/high) |
 
+   **Project profile (D-023):** if `.soch/profile.json` exists, read it before scoring. Its `routing.cutoffs` replace 3 and 7.5 in this table (a Jev `total` is re-banded with them), and its `language` (`en` or `es`) fixes the reply language instead of detecting it. Model and effort overrides are already written into the installed agent files — never pass them per call.
+
    A phase's verifier tier = its highest-scoring task. Fixed roles, score-independent: soch-orchestrator opus/high · soch-planner opus/high · soch-debugger fable/high · soch-security-auditor fable/high · soch-architect fable/high · soch-researcher opus/medium · soch-ui-researcher opus/high · soch-scribe sonnet/low · soch-mapper haiku/low.
 
    Always record score + breakdown in state.md before spawning (`task → score (s/a/b/r)` in Current focus), so the fresh Verify context reads the scores instead of re-deriving them. With today's integer rubric only 8/8 reaches the > 7.5 band — the 7.5 cut-off is deliberate (it anticipates continuous scores); do not "fix" it to 7. Principle: spend effort where errors are expensive to DETECT (diagnosis, security, top-band verification, architecture), save it where a verifier of the matching band catches them cheaply.
