@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * install.test.js — behavioral suite for bin/install.js and the D-023 local layer, IT-0..IT-17.
+ * install.test.js — behavioral suite for bin/install.js and the D-023 local layer, IT-0..IT-29.
  * Zero-dependency: every case builds a temp project (cwd) and a temp global dir passed as
  * CLAUDE_CONFIG_DIR, spawns the installer with --no-archify, and cleans up. The repo is
  * never written. Key invariant: installs/updates/uninstalls never touch ./.soch.
@@ -454,6 +454,93 @@ it(() => {
   check(h.includes('npx github:sosorno/soch-agentic-workflow') && !/npx soch-agentic/.test(h), 'help lacks the npx github: form');
   check(!/Only soch-\* files are ever/.test(h) && h.includes('symbolic link'), 'help scope wording not updated');
 });
+
+// D-025 retired items. Both states of the core pass: soch-retro still shipped (its copy is
+// replaced, no "(retired)" line) or retired (the stale copy is removed and reported).
+const RETIRED_RE = /^(skills\/soch-[a-z0-9-]+|agents\/soch-[a-z0-9-]+\.md)$/;
+const RETRO_SHIPPED = fs.existsSync(path.join(REPO, 'skills', 'soch-retro'));
+const RETRO_SRC = path.join(REPO, 'skills', 'soch-retro', 'SKILL.md');
+
+// IT-26 global and --project update: a retired item goes, user and unknown soch-* items stay.
+it(() => {
+  for (const mode of [[], ['--project']]) {
+    withEnv(({ run, glob, claude }) => {
+      const target = mode.length ? claude : glob;
+      write(target, 'skills/soch-retro/SKILL.md', 'old');
+      write(target, 'skills/soch-mine/SKILL.md', SKILL('soch-mine'));
+      write(target, 'skills/other/SKILL.md', SKILL('other'));
+      write(target, 'agents/other.md', AGENT('other'));
+      write(target, 'agents/soch-mine.md', AGENT('soch-mine'));
+      const keep = (t) => Object.fromEntries(Object.entries(tree(t)).filter(([k]) => /^(skills\/(soch-mine|other)\/|agents\/(other|soch-mine)\.md$)/.test(k)));
+      const before = keep(target);
+      const r = run(...mode);
+      const tag = mode.join(' ') || 'global';
+      check(r.code === 0, `${tag}: exit ${r.code}: ${r.out}`);
+      check(doneCount(r.out) === CORE_ITEMS, `${tag}: Done count ${doneCount(r.out)} != ${CORE_ITEMS}`);
+      check(Object.keys(before).length === 6 && same(before, keep(target)), `${tag}: user or unknown soch-* items changed`);
+      const retro = path.join(target, 'skills', 'soch-retro');
+      if (RETRO_SHIPPED) {
+        check(fs.readFileSync(path.join(retro, 'SKILL.md')).equals(fs.readFileSync(RETRO_SRC)), `${tag}: shipped soch-retro not the core copy`);
+        check(!r.out.includes('(retired)'), `${tag}: (retired) line for a current core item: ${r.out}`);
+      } else {
+        check(!fs.existsSync(retro), `${tag}: retired soch-retro not removed`);
+        check(r.out.includes('- skills/soch-retro  (retired)') && r.out.includes('1 retired core item(s) removed.'), `${tag}: retired output missing: ${r.out}`);
+      }
+    });
+  }
+});
+
+// IT-27 the local layer wins: a local soch-retro is installed, never removed; --local removes nothing.
+it(() => withEnv(({ run, proj, claude, soch }) => {
+  write(proj, '.soch/skills.local/soch-retro/SKILL.md', SKILL('soch-retro'));
+  write(proj, '.claude/skills/soch-retro/SKILL.md', 'stale');
+  const before = tree(soch);
+  const r = run('--project');
+  check(r.code === 0, `--project exit ${r.code}: ${r.out}`);
+  check(fs.readFileSync(path.join(claude, 'skills', 'soch-retro', 'SKILL.md'), 'utf8') === SKILL('soch-retro'), 'local soch-retro not installed');
+  check(!r.out.includes('(retired)'), `--project: (retired) line for a local item: ${r.out}`);
+  check(same(before, tree(soch)), '.soch changed');
+  for (const overlay of [true, false]) {
+    if (!overlay) fs.rmSync(path.join(soch, 'skills.local', 'soch-retro'), { recursive: true, force: true });
+    write(proj, '.soch/skills.local/my-skill/SKILL.md', SKILL('my-skill'));
+    write(proj, '.claude/skills/soch-retro/SKILL.md', 'stale');
+    const l = run('--local');
+    check(l.code === 0, `--local exit ${l.code}: ${l.out}`);
+    check(!l.out.includes('(retired)') && !/retired core item/.test(l.out), `--local (overlay ${overlay}): removal reported: ${l.out}`);
+    if (!overlay) check(fs.readFileSync(path.join(claude, 'skills', 'soch-retro', 'SKILL.md'), 'utf8') === 'stale', '--local removed a stale copy');
+  }
+}));
+
+// IT-28 dry run writes nothing; a junction at the retired entry is refused, outside untouched.
+it(() => withEnv(({ run, proj, glob }) => {
+  write(glob, 'skills/soch-retro/SKILL.md', 'old');
+  const snap = tree(glob);
+  const r = run('--dry-run');
+  check(r.code === 0, `dry run exit ${r.code}: ${r.out}`);
+  check(same(snap, tree(glob)), 'dry run changed the target');
+  if (RETRO_SHIPPED) check(!r.out.includes('(retired)'), `dry run: (retired) line for a current core item: ${r.out}`);
+  else check(r.out.includes('- skills/soch-retro  (retired)') && r.out.includes('1 retired core item(s) would be removed.'), `dry run: ${r.out}`);
+  fs.rmSync(path.join(glob, 'skills'), { recursive: true, force: true });
+  const out = outside(proj);
+  linkDir(path.join(out, 'mydata'), path.join(glob, 'skills', 'soch-retro'));
+  const before = tree(out);
+  refused(run(), 'global, retired entry is a junction');
+  check(same(before, tree(out)), 'outside changed');
+  check(!fs.existsSync(path.join(glob, 'agents')), 'global agents written before the refusal');
+}));
+
+// IT-29 static RETIRED shape; every decisions/ file ships under soch-decide/decisions/.
+it(() => withEnv(({ run, claude }) => {
+  const line = fs.readFileSync(INSTALL, 'utf8').split(/\r?\n/).find((l) => /^const RETIRED = \[/.test(l));
+  check(line, 'no RETIRED line in the installer');
+  const entries = [...line.matchAll(/'([^']*)'/g)].map((m) => m[1]);
+  check(entries.length && entries.every((e) => RETIRED_RE.test(e)), `bad RETIRED entries: ${line}`);
+  check(run('--project').code === 0, 'install failed');
+  const src = tree(path.join(REPO, 'decisions'));
+  const got = tree(path.join(claude, 'soch-decide', 'decisions'));
+  const missing = Object.keys(src).filter((k) => got[k] !== src[k]);
+  check(Object.keys(src).length && !missing.length, `decisions/ not shipped byte-identical: ${missing.join(', ')}`);
+}));
 
 // --- runner --------------------------------------------------------------------------
 let n = 0;

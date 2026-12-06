@@ -103,7 +103,7 @@ One caveat. For skills, Claude Code prefers a personal copy in `~/.claude/skills
 ### What updates touch
 
 - **Never** `.soch/`. Your layer survives every install, update and uninstall.
-- `.claude/agents/soch-*`, `.claude/skills/soch-*` and `.claude/soch-decide/` are generated copies. Installs replace them. Do not edit them; edit `.soch/` and re-apply.
+- `.claude/agents/soch-*`, `.claude/skills/soch-*` and `.claude/soch-decide/` are generated copies. Installs replace them. Updates also remove the ones a release retired. Do not edit them; edit `.soch/` and re-apply.
 
 ### Uninstalling
 
@@ -232,7 +232,7 @@ Una advertencia. Para las skills, Claude Code prefiere una copia personal en `~/
 ### Qué tocan las actualizaciones
 
 - **Nunca** `.soch/`. Tu capa sobrevive a cada instalación, actualización y desinstalación.
-- `.claude/agents/soch-*`, `.claude/skills/soch-*` y `.claude/soch-decide/` son copias generadas. Las instalaciones las reemplazan. No las edites; edita `.soch/` y vuelve a aplicar.
+- `.claude/agents/soch-*`, `.claude/skills/soch-*` y `.claude/soch-decide/` son copias generadas. Las instalaciones las reemplazan. Las actualizaciones también borran las que un release retiró. No las edites; edita `.soch/` y vuelve a aplicar.
 
 ### Desinstalar
 

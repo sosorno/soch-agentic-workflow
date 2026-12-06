@@ -29,6 +29,12 @@
  * (mirror layout, so decide.js finds ../decisions). Optional at runtime — without
  * TYPESAFE_API_KEY every soch command behaves as before, plus one reminder line.
  *
+ * Retired core items (D-025): an install or update (global or --project) also removes the
+ * core items a release retired, listed in RETIRED, so a stale copy cannot keep answering its
+ * old triggers. Only soch-* names; never a current core item; never a local-layer item named
+ * in ./.soch; never through a link. --local never removes one; --uninstall already removes
+ * every soch-* entry.
+ *
  * Local layer (D-023): per-project customization lives in <project>/.soch/, owned by
  * the user. The installer only READS it — never writes, deletes or renames under it.
  *   .soch/profile.json                  {"language":"auto|en|es",
@@ -58,6 +64,13 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const NAMESPACE = 'soch-';
 const ARCHIFY_REPO = 'https://github.com/tt-a1i/archify';
 const ARCHIFY_MANUAL = 'npx skills add tt-a1i/archify -g   (the skill is the repo\'s archify/ subfolder → ~/.claude/skills/archify)';
+// Core items a release retired (D-025); an install/update removes a stale copy. Append-only.
+const RETIRED = ['skills/soch-retro'];
+const RETIRED_RE = /^(skills\/soch-[a-z0-9-]+|agents\/soch-[a-z0-9-]+\.md)$/;
+if (!RETIRED.every((e) => RETIRED_RE.test(e))) {
+  console.error('bug: bad RETIRED entry');
+  process.exit(1);
+}
 
 const args = process.argv.slice(2);
 const flags = {
@@ -125,6 +138,20 @@ function planUninstall() {
   }
   const decideDir = path.join(targetRoot, 'soch-decide');
   if (fs.existsSync(decideDir)) plan.push({ action: 'remove', to: decideDir, dir: true });
+}
+
+// D-025 — retired core items: skip a name the core still ships, a name in the project's
+// .soch overlay, and a missing entry (lstat, so a link is found and the guard refuses it).
+function planRetired() {
+  const has = (p) => !!fs.lstatSync(p, { throwIfNoEntry: false });
+  for (const entry of RETIRED) {
+    if (has(path.join(REPO_ROOT, ...entry.split('/')))) continue;
+    const name = path.basename(entry, '.md');
+    if (flags.project && (has(path.join(SOCH, 'skills.local', name)) || has(path.join(SOCH, 'agents.local', `${name}.md`)))) continue;
+    const to = path.join(targetRoot, ...entry.split('/'));
+    if (!has(to)) continue;
+    plan.push({ action: 'remove', to, dir: entry.startsWith('skills/'), retired: true });
+  }
 }
 
 // --- Local layer (D-023): ./.soch is user-owned and only ever READ here. -------------
@@ -281,6 +308,7 @@ if ((flags.project || flags.local) && !planLocal() && flags.local) {
   console.log('soch-agentic-workflow: no ./.soch folder here — nothing to materialize (see --help, "Local layer").');
   process.exit(0);
 }
+if (!flags.uninstall && !flags.local) planRetired(); // after planLocal(): the overlay is known
 
 // Link guard over every planned write/delete, before the first one (TOCTOU aside). Project mode:
 // lstat each component below the project root, real parent must be inside it. Global: the entry.
@@ -342,13 +370,15 @@ for (const step of plan) {
       }
     }
   } else {
-    console.log(`  - ${rel}`);
+    console.log(`  - ${rel}${step.retired ? '  (retired)' : ''}`);
     if (!flags.dryRun) fs.rmSync(step.to, { recursive: true, force: true });
   }
 }
 
 // Items = distinct target paths (a local override or profile rewrite of a core item counts once).
-const count = new Set(plan.filter((s) => s.to).map((s) => s.to)).size;
+// Retired removals are reported on their own line, not in the Done count.
+const count = new Set(plan.filter((s) => s.to && !s.retired).map((s) => s.to)).size;
+const retiredCount = plan.filter((s) => s.retired).length;
 if (!count) {
   console.log(flags.uninstall ? '  nothing to remove (no soch-* files found)' : '  nothing to install');
 } else {
@@ -358,6 +388,7 @@ if (!count) {
       : `Done: ${count} item(s) ${flags.dryRun ? 'would be ' : ''}installed. Start with /soch-kickoff in any project.`
   );
 }
+if (retiredCount) console.log(`${retiredCount} retired core item(s) ${flags.dryRun ? 'would be ' : ''}removed.`);
 
 // ---------------------------------------------------------------------------
 // Optional dependency: archify (renderer behind soch-architect, D-017).
