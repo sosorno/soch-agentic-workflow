@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * install.test.js — behavioral suite for bin/install.js and the D-023 local layer, IT-0..IT-32.
+ * install.test.js — behavioral suite for bin/install.js and the D-023 local layer, IT-0..IT-34.
  * Zero-dependency: every case builds a temp project (cwd) and a temp global dir passed as
  * CLAUDE_CONFIG_DIR, spawns the installer with --no-archify, and cleans up. The repo is
  * never written. Key invariant: installs/updates/uninstalls never touch ./.soch.
@@ -634,6 +634,33 @@ it(() => withEnv(({ run, proj, claude }) => {
   const fableAgents = fs.readdirSync(path.join(claude, 'agents')).filter((f) => f.endsWith('.md') && fm(fs.readFileSync(path.join(claude, 'agents', f), 'utf8'), 'model') === 'fable');
   check(!fableAgents.length, `installed agents still declare fable: ${fableAgents.join(', ')}`);
 }));
+
+// IT-33 autonomy false (D-027): valid, read at run time only — installed core agents are byte copies, .soch unchanged.
+it(() => withEnv(({ run, proj, claude, soch }) => {
+  write(proj, '.soch/profile.json', '{"autonomy": false}');
+  const before = tree(soch);
+  const r = run('--project');
+  check(r.code === 0, `autonomy false: exit ${r.code}: ${r.out}`);
+  for (const a of CORE_AGENTS) {
+    check(fs.readFileSync(path.join(claude, 'agents', a)).equals(fs.readFileSync(path.join(REPO, 'agents', a))), `autonomy false: ${a} not a byte copy`);
+  }
+  check(same(before, tree(soch)), 'autonomy false: .soch changed');
+}));
+
+// IT-34 a non-boolean autonomy → exit 1 with one message, nothing written (--project and --local).
+it(() => {
+  for (const json of ['{"autonomy":"no"}', '{"autonomy":0}', '{"autonomy":null}']) {
+    for (const mode of ['--project', '--local']) {
+      withEnv(({ run, proj, claude }) => {
+        write(proj, '.soch/profile.json', json);
+        const r = run(mode);
+        check(r.code === 1, `${json} ${mode}: exit ${r.code}: ${r.out}`);
+        check(r.out.includes('autonomy') && r.out.includes('expected true or false'), `${json} ${mode}: no autonomy message: ${r.out}`);
+        check(!fs.existsSync(claude), `${json} ${mode}: .claude was written`);
+      });
+    }
+  }
+});
 
 // --- runner --------------------------------------------------------------------------
 let n = 0;

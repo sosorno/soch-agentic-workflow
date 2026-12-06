@@ -13,7 +13,7 @@ soch has two layers:
 
 ```
 .soch/
-├── profile.json          language, per-agent model and effort, routing cut-offs and bands
+├── profile.json          language, per-agent model and effort, routing cut-offs and bands, autonomy
 ├── agents.local/
 │   └── <name>.md         a new agent, or a replacement for a core agent of the same name
 ├── skills.local/
@@ -53,6 +53,7 @@ Every key is optional. Unknown keys are an error.
 | `routing.cutoffs` | two ascending numbers between 0 and 8, e.g. `[3, 7.5]` | Read by the routing steps of `/soch-cycle`, `/soch-fleet`, `/soch-debug` and soch-orchestrator: they replace the default difficulty band limits (3 and 7.5) that pick each task's band. A Jev score is re-banded with them too. |
 | `routing.bands.<band>.<role>.model` | `fable`, `opus`, `sonnet`, `haiku` | `<band>` is `lite`, `standard` or `deep`; `<role>` is `executor` or `verifier`. Replaces that cell of the band table: the same routing steps read it when they run and pass it on each Agent call to `soch-executor` or `soch-code-verifier`. Nothing is written into the installed agent files. |
 | `routing.bands.<band>.<role>.effort` | `low`, `medium`, `high`, `xhigh`, `max` | Same, for effort. Needs Claude Code 2.1.292 or later (see below). |
+| `autonomy` | `true`, `false` | Read by `scripts/decide.js` when Jev is on (D-027). `false`: every decision is asked, as without Jev; Jev's pick is still logged for review. `true` (or no key): a reversible decision that Jev scores confidently may proceed without asking, and is listed in the closing summary. |
 
 Each entry under `agents`, and each `<role>` under `routing.bands`, must set `model`, `effort`, or both. `soch-executor` and `soch-code-verifier` get their model and effort from the band of each task, so an `agents` entry for either of them, or for one of the four variant agents that 1.0.0 retired, is an error whose message names the `routing.bands` key to use. If the layer has any error, the installer prints every problem and stops before writing anything.
 
@@ -155,7 +156,7 @@ soch tiene dos capas:
 
 ```
 .soch/
-├── profile.json          idioma, modelo y esfuerzo por agente, cortes y bandas del ruteo
+├── profile.json          idioma, modelo y esfuerzo por agente, cortes y bandas del ruteo, autonomía
 ├── agents.local/
 │   └── <name>.md         un agente nuevo, o el reemplazo de un agente del núcleo con el mismo nombre
 ├── skills.local/
@@ -195,6 +196,7 @@ Todas las claves son opcionales. Una clave desconocida es un error.
 | `routing.cutoffs` | dos números ascendentes entre 0 y 8, p. ej. `[3, 7.5]` | Los leen los pasos de ruteo de `/soch-cycle`, `/soch-fleet`, `/soch-debug` y soch-orchestrator: reemplazan los límites de banda de dificultad por defecto (3 y 7.5) que eligen la banda de cada tarea. Un puntaje de Jev también se reubica con ellos. |
 | `routing.bands.<band>.<role>.model` | `fable`, `opus`, `sonnet`, `haiku` | `<band>` es `lite`, `standard` o `deep`; `<role>` es `executor` o `verifier`. Reemplaza esa celda de la tabla de bandas: los mismos pasos de ruteo la leen al correr y la pasan en cada llamada Agent a `soch-executor` o `soch-code-verifier`. No se escribe nada en los archivos instalados de los agentes. |
 | `routing.bands.<band>.<role>.effort` | `low`, `medium`, `high`, `xhigh`, `max` | Igual, para el esfuerzo. Requiere Claude Code 2.1.292 o posterior (ver abajo). |
+| `autonomy` | `true`, `false` | Lo lee `scripts/decide.js` cuando Jev está encendido (D-027). `false`: toda decisión se pregunta, como sin Jev; la elección de Jev igual se registra para revisión. `true` (o sin la clave): una decisión reversible que Jev puntúa con confianza puede seguir sin preguntar, y aparece en el resumen de cierre. |
 
 Cada entrada bajo `agents`, y cada `<role>` bajo `routing.bands`, debe definir `model`, `effort` o ambos. `soch-executor` y `soch-code-verifier` toman su modelo y esfuerzo de la banda de cada tarea, así que una entrada de `agents` para cualquiera de ellos, o para uno de los cuatro agentes variantes que retiró la 1.0.0, es un error cuyo mensaje nombra la clave de `routing.bands` que corresponde. Si la capa tiene algún error, el instalador muestra todos los problemas y se detiene antes de escribir nada.
 

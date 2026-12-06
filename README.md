@@ -40,7 +40,7 @@ and then gets out of the way.
 - **soch-debugger** (agent, fable/high) — the investigator behind `/soch-debug`: falsifies hypotheses, passes a five-field reasoning gate before any fix, applies small fixes itself and returns larger ones with validation commands. Never writes shared docs (D-018).
 - **soch-security-auditor** (agent, fable/high, read-only) — an assume-exploitable review of a named surface, with file:line evidence and BLOCKER/WARNING findings. Never fixes. Runs only when you ask. It is a model-level review, not a runtime scanner (D-013, D-018).
 - **Difficulty-banded routing (D-018):** each task is scored 0–8 and the score picks both the executor and its verifier. Under 3: sonnet/medium. From 3 to 7.5: opus/medium executes, sonnet/high verifies. Over 7.5: opus/high executes, fable/high verifies. Orchestration and planning run on opus/high; debugging and security on fable/high. One `soch-executor` and one `soch-code-verifier` serve every band: the session passes the band's model and effort on each call (D-026).
-- **Jev decision layer (optional):** typed second opinions for routing, the clarity gate, escalation and handoff triage. See [Integrations](#integrations-jev-and-archify).
+- **Jev autonomy layer (optional):** with a key from a third-party API, the session settles reversible decisions on its own and tells you afterwards; Jev also gives typed second opinions for routing, the clarity gate, escalation and handoff triage. See [Integrations](#integrations-jev-and-archify).
 - **Cross-project handoffs (D-020):** a ledger (`docs/handoffs.md`), a handoff template and a short ritual written into each child project's `CLAUDE.md`, with evidence-gated states (emitted → received → processed → closed), maintained by soch-scribe. No extra command.
 - **11 core agents** with declared model tiers (fable/opus/sonnet/haiku), declared reasoning effort and minimal tools; see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning. UI feedback after shipping arrives as amendments (`docs/ui-amendments.md`) that are consolidated into the contract, so it stays traceable without growing (D-012).
 
@@ -90,27 +90,34 @@ soch expects an opus-tier session model or above. On a smaller model, the work c
 
 soch has two optional integrations. Each does one job the core should not do itself. Each can be left out, and soch still works.
 
-#### Jev (TypeSafe) — the decision layer
+#### Jev (TypeSafe) — the autonomy layer
 
-TypeSafe's Jev "System One" model does not return free text. It returns typed judgments (a score, a yes/no with a probability, or a choice from a list) together with how confident it is. That lets soch ask a second, independent opinion at a few decision points, and lets it log and check those opinions over time.
+TypeSafe's Jev "System One" model does not return free text. It returns typed judgments (a score, a yes/no with a probability, or a choice from a list) together with how confident it is. soch uses those judgments so a session can settle on its own the decisions it can settle, and keeps asking you the ones that are yours.
 
 How soch uses it:
 
+- **Decisions without asking (D-027).** At a decision point in `/soch-cycle`, `/soch-fleet`, `/soch-debug` or soch-orchestrator, the session lists two to four options and its own pick. Jev scores the options; it cannot invent new ones. When Jev is confident, agrees with the session's pick by a clear margin, and judges every option reversible and not a question only you can answer, the session goes ahead. Every decision taken this way is logged and listed in the closing summary, with how to undo it. Otherwise you are asked, as before. `/soch-close`'s retro and `/soch-forge` use the same scoring to rank improvement proposals; a change to the instructions agents follow (`CLAUDE.md`, a skill, an agent) still waits for your OK.
 - **Task routing (D-019).** `/soch-cycle` and `/soch-fleet` ask Jev for a first-pass difficulty score per task. A confident verdict picks the executor and verifier; an unsure one leaves scoring to the session. The session may raise the band, never lower it.
-- **Judgment checks (D-021).** Raise-only second opinions on the cycle's clarity gate and its verification failure ladder: Jev can add a `/soch-clarify` or an escalation, never skip or lower one. In shadow mode it also records whether each decision checkpoint truly needed you, next to your actual answer. You are still asked every time.
+- **Judgment checks (D-021).** Raise-only second opinions on the cycle's clarity gate and its verification failure ladder: Jev can add a `/soch-clarify` or an escalation, never skip or lower one.
 - **Triage, rubric and review (D-022).** In a portfolio, `/soch-progress` and `/soch-close` ask Jev which open cross-project handoffs need action (listed first, marked `(jev)`). Jev never hides a row, advances a handoff or writes the ledger. `/soch-curate` shows Jev's rubric scores next to its own; a lower Jev score must be addressed, and Jev never accepts or rejects a candidate: the constitution and the merge gates do (D-024). `decide.js --review` checks the logged real verdicts of each question set against criteria registered before the data.
+
+What always stays with you:
+
+- Anything that pushes, publishes, deploys, deletes data, sends a message outside the session, touches security, credentials or access, spends money not already approved, or changes a recorded decision. The session checks this before it calls Jev, and never sends such a decision.
+- Confirming finished work (`human-verify`), steps only you can do (`human-action`), interviews (`/soch-kickoff`, `/soch-clarify`) and curate verdicts.
+- Decisions that need your preferences, priorities or knowledge.
 
 Properties:
 
-- **Optional.** Set `TYPESAFE_API_KEY` to turn it on. Without it, everything works as before, plus one reminder line.
+- **Optional, third-party, paid.** Jev is a paid API run by TypeSafe, a third party: you need your own key, and TypeSafe bills its use. Set `TYPESAFE_API_KEY` to turn it on. Without it, everything works and asks exactly as before, plus one reminder line.
+- **Your switch.** Autonomy is on whenever the key is set. Put `"autonomy": false` in `.soch/profile.json` to keep Jev's other checks but be asked at every decision; Jev's pick is still logged for review.
+- **Not calibrated yet.** Autonomy went live before the planned 30 real calibration pairs, by the maintainer's choice (D-027). The thresholds are deliberately strict, and `decide.js --review` reports how often you overrode a decision taken without asking.
 - **Pinned.** The model version is fixed (`jev-1.13.0`), never an alias. A new version comes in only through a new decision entry.
 - **Zero dependencies.** One Node script, `scripts/decide.js`, using Node built-ins.
-- **Minimal data.** Only a short, redacted English summary is sent: no names, paths, code or data. The key is read from the environment and never logged.
+- **Minimal data.** Only a short, redacted English summary leaves your machine: no names, paths, code or data. The key is read from the environment and never logged.
 - **Logged.** Every request is logged to the project's `docs/decision-log.jsonl`, so thresholds are calibrated, not asserted.
-- **Raise-only.** Jev can add caution. It never lowers a gate.
-- **Fenced.** Irreversible or outward-facing actions, security questions, changes to locked decisions and unapproved spending are never sent to Jev.
 
-**Scope:** Jev is a development-workflow tool: it helps soch decide how the work gets done (task routing, clarity, verification escalation, cross-project handoff triage, a curate rubric consult and, in shadow mode, checkpoint triage). It is never a component of, or a dependency for, the applications built with soch.
+**Scope:** Jev is a development-workflow tool: it helps soch decide how the work gets done (decisions during a cycle, task routing, clarity, verification escalation, cross-project handoff triage, ranking improvement proposals and a curate rubric consult). It is never a component of, or a dependency for, the applications built with soch.
 
 #### Archify — architecture you can see
 
@@ -130,7 +137,7 @@ Both stay integrations, not core, because the core stays zero-dependency and nee
 
 The core is never edited per project. Each project's own adjustments live in a `.soch/` folder at its root:
 
-- `.soch/profile.json` — language, per-agent model and effort, routing cut-offs and band models. Without the `fable` tier, start from `profiles/no-fable.json`.
+- `.soch/profile.json` — language, per-agent model and effort, routing cut-offs and band models, the autonomy switch. Without the `fable` tier, start from `profiles/no-fable.json`.
 - `.soch/agents.local/` and `.soch/skills.local/` — your own agents and skills, or replacements for core ones. Local wins by name.
 
 Installs and updates never touch `.soch/`. `/soch-forge` writes its output there. Apply the layer with `--project` (core and layer together) or `--local` (only the layer, when the core is installed globally). Full guide: [CUSTOMIZING.md](CUSTOMIZING.md).
@@ -190,7 +197,7 @@ verificar, y luego se quita del camino.
 - **soch-debugger** (agente, fable/high) — el investigador detrás de `/soch-debug`: falsifica hipótesis, pasa una compuerta de razonamiento de cinco campos antes de cualquier arreglo, aplica él mismo los arreglos pequeños y devuelve los más grandes con comandos de validación. Nunca escribe docs compartidos (D-018).
 - **soch-security-auditor** (agente, fable/high, solo lectura) — una revisión que asume que todo es explotable sobre una superficie nombrada, con evidencia archivo:línea y hallazgos BLOCKER/WARNING. Nunca arregla. Corre solo cuando lo pides. Es una revisión a nivel de modelo, no un escáner en ejecución (D-013, D-018).
 - **Ruteo por banda de dificultad (D-018):** cada tarea recibe un puntaje de 0 a 8 y el puntaje elige el ejecutor y su verificador. Menos de 3: sonnet/medium. De 3 a 7.5: ejecuta opus/medium y verifica sonnet/high. Más de 7.5: ejecuta opus/high y verifica fable/high. La orquestación y la planificación corren en opus/high; la depuración y la seguridad, en fable/high. Un solo `soch-executor` y un solo `soch-code-verifier` sirven a todas las bandas: la sesión pasa el modelo y el esfuerzo de la banda en cada llamada (D-026).
-- **Capa de decisión Jev (opcional):** segundas opiniones tipadas para el ruteo, la compuerta de claridad, la escalada y el triaje de handoffs. Ver [Integraciones](#integraciones-jev-y-archify).
+- **Capa de autonomía Jev (opcional):** con una clave de una API de terceros, la sesión resuelve sola las decisiones reversibles y te lo cuenta después; Jev también da segundas opiniones tipadas para el ruteo, la compuerta de claridad, la escalada y el triaje de handoffs. Ver [Integraciones](#integraciones-jev-y-archify).
 - **Handoffs entre proyectos (D-020):** un libro (`docs/handoffs.md`), una plantilla de handoff y un ritual corto escrito en el `CLAUDE.md` de cada proyecto hijo, con estados que exigen evidencia (emitted → received → processed → closed), mantenido por soch-scribe. Sin comando extra.
 - **11 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku), esfuerzo de razonamiento declarado y herramientas mínimas; ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear. El feedback de UI después de entregar llega como adendas (`docs/ui-amendments.md`) que se consolidan en el contrato, así queda trazable sin crecer (D-012).
 
@@ -240,27 +247,34 @@ soch espera un modelo de sesión de nivel opus o superior. Con un modelo menor, 
 
 soch tiene dos integraciones opcionales. Cada una hace un trabajo que el núcleo no debería hacer por su cuenta. Las dos se pueden dejar afuera y soch sigue funcionando.
 
-#### Jev (TypeSafe) — la capa de decisión
+#### Jev (TypeSafe) — la capa de autonomía
 
-El modelo Jev "System One" de TypeSafe no devuelve texto libre. Devuelve juicios tipados (un puntaje, un sí/no con probabilidad, o una opción de una lista) junto con su nivel de confianza. Eso le permite a soch pedir una segunda opinión independiente en algunos puntos de decisión, y registrar y revisar esas opiniones con el tiempo.
+El modelo Jev "System One" de TypeSafe no devuelve texto libre. Devuelve juicios tipados (un puntaje, un sí/no con probabilidad, o una opción de una lista) junto con su nivel de confianza. soch usa esos juicios para que una sesión resuelva por su cuenta las decisiones que puede resolver, y te siga preguntando las que son tuyas.
 
 Cómo lo usa soch:
 
+- **Decisiones sin preguntar (D-027).** En un punto de decisión de `/soch-cycle`, `/soch-fleet`, `/soch-debug` o soch-orchestrator, la sesión lista de dos a cuatro opciones y su propia elección. Jev puntúa las opciones; no puede inventar otras. Cuando Jev está seguro, coincide con la elección de la sesión por un margen claro y juzga que todas las opciones se pueden deshacer y que no es una pregunta que solo tú puedes responder, la sesión sigue adelante. Cada decisión tomada así queda registrada y aparece en el resumen de cierre, con cómo deshacerla. Si no, se te pregunta, como antes. La retro de `/soch-close` y `/soch-forge` usan el mismo puntaje para ordenar propuestas de mejora; un cambio a las instrucciones que siguen los agentes (`CLAUDE.md`, una skill, un agente) sigue esperando tu OK.
 - **Ruteo de tareas (D-019).** `/soch-cycle` y `/soch-fleet` le piden a Jev un puntaje de dificultad como primera pasada por tarea. Un veredicto confiable elige ejecutor y verificador; uno inseguro deja el puntaje a la sesión. La sesión puede subir la banda, nunca bajarla.
-- **Chequeos de juicio (D-021).** Segundas opiniones que solo suben la cautela en la compuerta de claridad del ciclo y en su escalera de fallas de verificación: Jev puede agregar un `/soch-clarify` o una escalada, nunca saltarlos ni bajarlos. En modo sombra también registra si cada checkpoint de decisión de verdad te necesitaba, junto a tu respuesta real. Se te sigue preguntando siempre.
+- **Chequeos de juicio (D-021).** Segundas opiniones que solo suben la cautela en la compuerta de claridad del ciclo y en su escalera de fallas de verificación: Jev puede agregar un `/soch-clarify` o una escalada, nunca saltarlos ni bajarlos.
 - **Triaje, rúbrica y revisión (D-022).** En un portafolio, `/soch-progress` y `/soch-close` le preguntan a Jev qué handoffs abiertos entre proyectos requieren acción (van primero, marcados `(jev)`). Jev nunca oculta una fila, nunca avanza un handoff ni escribe el libro. `/soch-curate` muestra los puntajes de rúbrica de Jev junto a los propios; un puntaje menor de Jev debe atenderse, y Jev nunca acepta ni rechaza un candidato: eso lo hacen la constitución y las compuertas de merge (D-024). `decide.js --review` compara los veredictos reales registrados de cada conjunto de preguntas con criterios registrados antes de los datos.
+
+Lo que siempre queda contigo:
+
+- Todo lo que hace push, publica, despliega, borra datos, envía un mensaje fuera de la sesión, toca seguridad, credenciales o accesos, gasta dinero no aprobado o cambia una decisión registrada. La sesión lo revisa antes de llamar a Jev y nunca le envía esa decisión.
+- Confirmar trabajo terminado (`human-verify`), los pasos que solo tú puedes hacer (`human-action`), las entrevistas (`/soch-kickoff`, `/soch-clarify`) y los veredictos de curate.
+- Las decisiones que dependen de tus preferencias, prioridades o conocimiento.
 
 Propiedades:
 
-- **Opcional.** Define `TYPESAFE_API_KEY` para activarla. Sin ella todo funciona como antes, más una línea de recordatorio.
+- **Opcional, de un tercero y de pago.** Jev es una API de pago de TypeSafe, un tercero: necesitas tu propia clave, y TypeSafe cobra por su uso. Define `TYPESAFE_API_KEY` para activarla. Sin ella todo funciona y pregunta exactamente como antes, más una línea de recordatorio.
+- **Tu interruptor.** La autonomía está activa siempre que la clave esté definida. Pon `"autonomy": false` en `.soch/profile.json` para conservar los demás chequeos de Jev y que se te pregunte en cada decisión; la elección de Jev igual se registra para revisión.
+- **Aún sin calibrar.** La autonomía salió antes de los 30 pares reales de calibración previstos, por decisión del mantenedor (D-027). Los umbrales son estrictos a propósito, y `decide.js --review` informa cuántas veces cambiaste una decisión tomada sin preguntar.
 - **Versión fija.** La versión del modelo está fijada (`jev-1.13.0`), nunca un alias. Una versión nueva entra solo con una nueva entrada de decisión.
 - **Cero dependencias.** Un solo script de Node, `scripts/decide.js`, con los módulos integrados de Node.
-- **Datos mínimos.** Solo se envía un resumen corto en inglés, redactado: sin nombres, rutas, código ni datos. La clave se lee del entorno y nunca se registra.
+- **Datos mínimos.** Solo sale de tu máquina un resumen corto en inglés y redactado: sin nombres, rutas, código ni datos. La clave se lee del entorno y nunca se registra.
 - **Registrada.** Cada solicitud queda en `docs/decision-log.jsonl` del proyecto, así los umbrales se calibran en vez de afirmarse.
-- **Solo sube la cautela.** Jev puede agregar precaución. Nunca baja una compuerta.
-- **Con límites.** Las acciones irreversibles o hacia afuera, las preguntas de seguridad, los cambios a decisiones bloqueadas y el gasto no aprobado nunca se envían a Jev.
 
-**Alcance:** Jev es una herramienta del flujo de desarrollo: ayuda a soch a decidir cómo se hace el trabajo (ruteo de tareas, claridad, escalada de verificación, triaje de handoffs entre proyectos, una consulta de rúbrica en curate y, en modo sombra, triaje de checkpoints). Nunca es un componente ni una dependencia de las aplicaciones construidas con soch.
+**Alcance:** Jev es una herramienta del flujo de desarrollo: ayuda a soch a decidir cómo se hace el trabajo (decisiones durante un ciclo, ruteo de tareas, claridad, escalada de verificación, triaje de handoffs entre proyectos, orden de propuestas de mejora y una consulta de rúbrica en curate). Nunca es un componente ni una dependencia de las aplicaciones construidas con soch.
 
 #### Archify — arquitectura que se puede ver
 
@@ -280,7 +294,7 @@ Las dos siguen siendo integraciones y no parte del núcleo, porque el núcleo se
 
 El núcleo nunca se edita por proyecto. Los ajustes propios de cada proyecto viven en una carpeta `.soch/` en su raíz:
 
-- `.soch/profile.json` — idioma, modelo y esfuerzo por agente, cortes y bandas del ruteo. Sin el nivel `fable`, parte de `profiles/no-fable.json`.
+- `.soch/profile.json` — idioma, modelo y esfuerzo por agente, cortes y bandas del ruteo, el interruptor de autonomía. Sin el nivel `fable`, parte de `profiles/no-fable.json`.
 - `.soch/agents.local/` y `.soch/skills.local/` — tus propios agentes y skills, o reemplazos de los del núcleo. Lo local gana por nombre.
 
 Las instalaciones y actualizaciones nunca tocan `.soch/`. `/soch-forge` escribe ahí lo que genera. Aplica la capa con `--project` (núcleo y capa juntos) o `--local` (solo la capa, cuando el núcleo está instalado globalmente). Guía completa: [CUSTOMIZING.md](CUSTOMIZING.md).

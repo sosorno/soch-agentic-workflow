@@ -39,7 +39,8 @@
  * the user. The installer only READS it — never writes, deletes or renames under it.
  *   .soch/profile.json                  {"language":"auto|en|es",
  *                                         "agents":{"soch-researcher":{"effort":"high"}},
- *                                         "routing":{"cutoffs":[3,7.5],"bands":{"deep":{"verifier":{"model":"opus","effort":"xhigh"}}}}}
+ *                                         "routing":{"cutoffs":[3,7.5],"bands":{"deep":{"verifier":{"model":"opus","effort":"xhigh"}}}},
+ *                                         "autonomy":false}
  *                                         (all keys optional)
  *   .soch/agents.local/<name>.md        overrides a core agent of that name, or adds one
  *   .soch/skills.local/<name>/SKILL.md  same for skills (local wins by name)
@@ -51,6 +52,7 @@
  * routing.bands is only validated here: the routing steps read it at run time and pass it per
  * Agent call (D-026). agents.soch-executor, agents.soch-code-verifier and retired agent names
  * are errors.
+ * autonomy (D-027) is read at run time by soch-decide/scripts/decide.js; the installer only validates it.
  * Invalid layer → exit 1 before writing anything. Note: a personal ~/.claude skill wins
  * over a project skill of the same name (agents: project wins) — the installer warns.
  *
@@ -181,8 +183,9 @@ function readProfile(errs) {
   let p;
   try { p = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch { e('not valid JSON'); return {}; }
   if (!isObj(p)) { e('must be a JSON object'); return {}; }
-  for (const k of Object.keys(p)) if (!['language', 'agents', 'routing'].includes(k)) e(`unknown key ${show(k)} (allowed: language, agents, routing)`);
+  for (const k of Object.keys(p)) if (!['language', 'agents', 'routing', 'autonomy'].includes(k)) e(`unknown key ${show(k)} (allowed: language, agents, routing, autonomy)`);
   if ('language' in p && !ENUMS.language.includes(p.language)) e(`language ${show(p.language)} — ${oneOf('language')}`);
+  if ('autonomy' in p && typeof p.autonomy !== 'boolean') e(`autonomy ${show(p.autonomy)} — expected true or false`);
   if ('agents' in p && !isObj(p.agents)) e('agents must be an object');
   else if ('agents' in p) {
     const core = fs.readdirSync(path.join(REPO_ROOT, 'agents')).filter((f) => f.startsWith(NAMESPACE) && f.endsWith('.md')).map((f) => f.slice(0, -3));
