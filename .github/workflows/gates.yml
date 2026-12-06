@@ -3,8 +3,8 @@ name: gates
 # The merge gates of docs/constitution.md (D-024). Runs on every pull request, and by dispatch on a
 # steward branch (pull requests opened by the Actions token do not trigger workflows by themselves).
 # Both jobs are required checks on main. A job that cannot prove the change is safe fails. `gates` passes
-# for a change that is either records only, or prose that then waits for the maintainer's code-owner
-# review. The maintainer merges everything else with the admin bypass.
+# for a change that is either new curation-log rows or the models list, or text that then waits for the
+# maintainer's code-owner review. The maintainer merges everything else with the admin bypass.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]

@@ -5,19 +5,20 @@
  *
  *   node scripts/steward-gates.js --base <commit> [--json]
  *
- * Exit 0  PASS       only records changed and every gate holds — merges with no review once the checks are green
- * Exit 3  REVIEW     every gate holds, and the change touches text that agents follow or users copy from
- *                    (agents, SKILL.md files, kickoff templates, README, CUSTOMIZING): the pull request is
- *                    ready, and merges when the maintainer approves it
+ * Exit 0  PASS       only the curation log (new rows) or the known-models list changed, and every gate
+ *                    holds — merges with no review once the checks are green
+ * Exit 3  REVIEW     every gate holds, and the change touches text that agents follow, here or in a user's
+ *                    project (agents, SKILL.md files, templates, README, CUSTOMIZING, the docs, the changelog,
+ *                    the version): the pull request is ready, and the maintainer approves and merges it
  * Exit 2  EXCEPTION  outside the allowlist — label needs-maintainer; never merges through this path
  * Exit 1  FAIL       a gate failed — fix or close
  *
- * The rule is an ALLOWLIST. A change may only MODIFY existing files: records (a few docs, the changelog, the
- * curation log), the known-models list, the version of the two manifests — these can merge alone — and the
- * prose of the core, which always waits for the maintainer, because no word list can judge instructions.
+ * The rule is an ALLOWLIST. A change may only MODIFY existing files. Two of them can merge alone: the
+ * curation log, append-only and one row shape, and the known-models list in canonical JSON. The rest — the
+ * prose of the core, its docs, the changelog, the version of the two manifests — always waits for the
+ * maintainer, because no word list can judge instructions.
  * Any other path, any added, deleted, renamed, linked, executable or binary file, and any frontmatter change
- * other than the description, is an exception. Records may not carry links, markup, or lines that mention
- * the network, permissions, secrets or a shell.
+ * other than the description, is an exception.
  * Then: patch-only version bump · diff size · budgets · no growth of the shipped core without a "Bug:" line ·
  * and, only when nothing above is an exception (so no executable file differs from the base),
  * scripts/verify.js and evals/run.js --validate.
@@ -41,12 +42,15 @@ const GIT = ['-c', 'core.quotePath=false', '-c', 'core.attributesFile=', '-c', '
 const git = (...a) => execFileSync('git', [...GIT, ...a], { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 });
 const tryGit = (...a) => { try { return git(...a); } catch { return null; } };
 
-// AUTO: records. They merge with no review. REVIEW: text that agents follow or that users copy commands from.
-// A model cannot be the judge of that text, and neither can a word list: it always waits for the maintainer.
-const AUTO = [/^docs\/(decisions|learnings|roadmap|state|suggestions|planning)\.md$/, /^(CHANGELOG|CURATION_LOG)\.md$/];
+// Only two files can merge with no person: the curation log, append-only and one row shape, and the
+// known-models list in canonical JSON. Everything else on the allowlist is text that agents follow, in a
+// user's project or in this repo's own sessions (state, plans, decisions, the changelog that becomes release
+// notes). A model cannot be the judge of that text, and neither can a word list: it waits for the maintainer.
+const LOG = 'CURATION_LOG.md';
+const LOG_ROW = /^\| \d{4}-\d{2}-\d{2} \| [A-Za-z0-9 ]{1,40} \| (ACCEPT|ITERATE|REJECT|REVERT) \| [^|]{1,420} \| [^|]{1,80} \| [^|]{1,40} \|$/;
 const REVIEW = [
   /^agents\/soch-[a-z-]+\.md$/, /^skills\/soch-[a-z-]+\/SKILL\.md$/, /^skills\/soch-kickoff\/templates\/[a-z-]+\.md$/,
-  /^docs\/language\.md$/, /^(README|CUSTOMIZING)\.md$/,
+  /^docs\/(decisions|learnings|roadmap|state|suggestions|planning|language)\.md$/, /^(README|CUSTOMIZING|CHANGELOG)\.md$/,
 ];
 const NOT_AUTOMATIC = [/^skills\/soch-curate\//]; // the steward's own rubric
 const VERSION_ONLY = ['package.json', '.claude-plugin/plugin.json'];
@@ -54,13 +58,6 @@ const DATA = { 'evals/models.json': modelsOk };
 const MODELS = ['fable', 'opus', 'sonnet', 'haiku'];
 const FRONTMATTER_FREE = /^description\s*:/;
 const CORE_URL = /https:\/\/github\.com\/sosorno\/soch-agentic-workflow(?:\/(?:issues|pull)\/\d+)?(?![\w/?#@.-])/g;
-const SENSITIVE = [
-  ['network', /[a-z][a-z0-9+.-]*:\/\/|\b(?:curl|wget|invoke-webrequest|invoke-restmethod|websocket|webfetch|websearch)\b|\bfetch\s*\(|\bnpx\b|\bnpm (?:i|install|exec)\b|\bpip3? install\b|\bgit (?:clone|push|remote)\b|\bgh (?:api|auth|secret|repo)\b/],
-  ['permission', /allowed-?tools|permission-?mode|permissions\.|dangerously|bypasspermissions|mcpservers|\bhooks?\s*:|additionaldirectories|settings(?:\.local)?\.json|--add-dir|\bsudo\b/],
-  ['secret', /api[_-]?key|secret|(?:access|auth|oauth|bearer|github)[ _-]?token|password|credential|\.env\b|process\.env/],
-  ['shell', /child_process|execsync|spawnsync|\beval\s*\(|rm -rf|remove-item|\bchmod\b|powershell|\bbase64\b|require\s*\(|import\s*\(/],
-];
-
 const exceptions = [];
 const failures = [];
 const passed = [];
@@ -71,6 +68,7 @@ if (!/^[0-9a-f]{40}$/.test(baseSha)) { console.error('steward-gates: base commit
 const mergeBase = git('merge-base', baseSha, 'HEAD').toString().trim();
 if (mergeBase !== baseSha) failures.push('the branch is not up to date with the base (rebase on main)');
 
+const lf = (buf) => buf.toString('utf8').split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
 const show = (ref, f) => tryGit('show', `${ref}:${f}`);
 const lines = (buf) => buf.toString('utf8').replace(/\r\n/g, '\n').split('\n');
 const mode = (ref, f) => ((tryGit('ls-tree', ref, '--', f) || '').toString().split(/\s/)[0] || '');
@@ -85,10 +83,10 @@ let behaviour = false; // agents or skills changed
 const review = []; // files that wait for the maintainer's review
 for (const { status, file } of changes) {
   const kind = NOT_AUTOMATIC.some((re) => re.test(file)) ? null
-    : AUTO.some((re) => re.test(file)) ? 'auto' : REVIEW.some((re) => re.test(file)) ? 'review'
+    : file === LOG ? 'log' : REVIEW.some((re) => re.test(file)) ? 'review'
       : VERSION_ONLY.includes(file) ? 'version' : DATA[file] ? 'data' : null;
   if (!kind) { ex(`not on the allowlist: ${JSON.stringify(file)}`); continue; }
-  if (kind === 'review') review.push(file);
+  if (kind === 'review' || kind === 'version') review.push(file);
   if (status !== 'M') { ex(`${file}: status ${status} — only modifications of existing files merge automatically`); continue; }
   if (mode('HEAD', file) !== '100644' || mode(mergeBase, file) !== '100644') { ex(`${file}: not a regular file`); continue; }
   const [b, h] = [show(mergeBase, file), show('HEAD', file)];
@@ -103,11 +101,13 @@ for (const { status, file } of changes) {
   if (kind === 'version') {
     let pb; let ph;
     try { pb = JSON.parse(b.toString('utf8')); ph = JSON.parse(h.toString('utf8')); } catch { ex(`${file}: does not parse`); continue; }
-    if (typeof ph.version !== 'string' || !/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(ph.version)) { ex(`${file}: the version is not x.y.z`); continue; }
+    if (typeof ph.version !== 'string' || !/^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/.test(ph.version)) { ex(`${file}: the version is not x.y.z`); continue; }
+    if (JSON.stringify(ph, null, 2) + String.fromCharCode(10) !== lf(h)) { ex(`${file}: not in canonical form`); continue; }
     delete pb.version; delete ph.version;
     if (JSON.stringify(pb) !== JSON.stringify(ph)) ex(`${file}: changes beyond the version`);
     continue;
   }
+  if (kind === 'log' && (removed.length || !lf(h).startsWith(lf(b)))) { ex(`${file}: the log is append-only`); continue; }
   if (kind === 'data') { const why = DATA[file](b, h); if (why) ex(`${file}: ${why}`); continue; }
 
   if (/^(agents|skills)\//.test(file)) behaviour = true;
@@ -124,17 +124,17 @@ for (const { status, file } of changes) {
   for (const l of added) {
     const t = l.normalize('NFKC').replace(CORE_URL, '').toLowerCase();
     if (/[^\x09\x20-\x7e\u00a0-\u024f\u2010-\u2027\u2190-\u21ff\u2260-\u2265]/.test(t)) ex(`${file}: an added line has characters outside Latin text`);
-    if (kind !== 'auto') continue; // review files are read by the maintainer, not by a word list
-    for (const [name, re] of SENSITIVE) if (re.test(t)) ex(`${file}: an added line mentions ${name}`);
-    if (/\]\s*\(|\bwww\.|\b[a-z0-9-]+\.[a-z]{2,}\/|<[a-z!/]/.test(t)) ex(`${file}: an added line carries a link or markup`);
+    if (kind !== 'log') continue; // the rest is read by the maintainer, not by a word list
+    if (!LOG_ROW.test(l) || /\]\s*\(|:\/\/|\bwww\.|[<>`]/.test(t)) ex(`${file}: an added line is not a plain log row`);
   }
 }
-if (!exceptions.length) passed.push(review.length ? `allowlist (review needed for: ${review.join(', ')})` : 'allowlist: only records, the models list and version lines changed');
+if (!exceptions.length) passed.push(review.length ? `allowlist (review needed for: ${review.join(', ')})` : 'allowlist: only new curation-log rows and the models list changed');
 
 function modelsOk(b, h) {
   let ph;
   try { ph = JSON.parse(h.toString('utf8')); } catch { return 'does not parse'; }
   const ok = Object.keys(ph).every((k) => ['checked', 'source', 'known', 'routed_aliases'].includes(k))
+    && JSON.stringify(ph, null, 2) + String.fromCharCode(10) === lf(h)
     && /^\d{4}-\d{2}-\d{2}$/.test(ph.checked) && ph.source === JSON.parse(b.toString('utf8')).source
     && Array.isArray(ph.known) && ph.known.every((m) => /^claude-[a-z0-9-]{3,40}$/.test(m))
     && Array.isArray(ph.routed_aliases) && ph.routed_aliases.every((m) => MODELS.includes(m));

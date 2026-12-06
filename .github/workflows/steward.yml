@@ -7,9 +7,9 @@ name: steward
 #   think    read-only + model  the model reads ONLY the trusted inputs, has no shell and no GitHub token;
 #                               it leaves a report and a patch
 #   report   read-only          dry-run: validates, applies the patch locally, runs the gates, prints the plan
-#   publish  write              live: scripts/steward-publish.js (from main) opens the pull request. Records
-#                               merge when the checks are green; text that agents follow merges when the
-#                               maintainer approves it. Nothing here merges by itself.
+#   publish  write              live: scripts/steward-publish.js (from main) opens the pull request. New
+#                               curation-log rows and the models list merge when the checks are green;
+#                               everything agents follow is approved and merged by the maintainer.
 #
 # Scheduled runs act only when the repository variable STEWARD_MODE is "live". A manual run defaults to dry-run.
 on:
@@ -144,7 +144,7 @@ jobs:
           tools="Read,Edit,Write,Grep,Glob"; [ "$WEEKLY" = "true" ] && tools="$tools,WebFetch"
           claude -p "Run one soch-steward cycle. Inputs are in .steward/in/. model-watch: $WEEKLY. Write .steward/out/report.json." \
             --agent soch-steward --model opus --max-turns 150 --output-format json --no-session-persistence \
-            --setting-sources project --tools "$tools" --allowedTools "WebFetch(domain:docs.anthropic.com)" \
+            --setting-sources project --tools "$tools" --allowedTools "WebFetch(domain:docs.anthropic.com) WebFetch(domain:platform.claude.com)" \
             --permission-mode acceptEdits --permission-prompts none \
             > "$RUNNER_TEMP/session.json" || echo "the session ended with an error"
       - name: Package the report and the patch

@@ -14,11 +14,12 @@
  *   <out>/change.patch    optional — the model's edits
  *
  * What happens to a change is decided by scripts/steward-gates.js, never by the model:
- *   PASS       records only — pull request with auto-merge; GitHub merges when the checks are green
- *   REVIEW     touches text that agents follow — pull request labeled needs-maintainer; it merges when the
- *              maintainer approves it (code-owner review)
+ *   PASS       only new curation-log rows or the models list — pull request with auto-merge; GitHub
+ *              merges when the checks are green
+ *   REVIEW     touches text that agents follow — a ready pull request labeled needs-maintainer; the
+ *              maintainer approves and merges it
  *   EXCEPTION  outside the allowlist — nothing is pushed; the issue is labeled needs-maintainer
- *   FAIL       nothing is pushed; the candidate stays open and is judged again on the next run
+ *   FAIL       a gate failed — nothing is pushed; the issue is labeled needs-maintainer
  * dry-run: validates, applies the patch on a local branch, runs the gates, prints the plan. Pushes nothing
  *          and calls no GitHub write (it leaves a local branch behind).
  * live:    as above, for real. It never merges by itself and never pushes to main. Auto-merge is enabled
@@ -46,10 +47,10 @@ const readJson = (p, fallback) => {
   try { const t = fs.readFileSync(p, 'utf8'); return JSON.parse(t.charCodeAt(0) === 0xFEFF ? t.slice(1) : t); } catch (e) { if (fallback !== undefined) return fallback; return die(`${path.basename(p)}: ${e.message}`); }
 };
 // Model text is shown on GitHub. One line, bounded, Latin text only; nothing that links, mentions, embeds,
-// references another issue, or closes one.
+// or references another issue.
 const clean = (s, max) => String(s == null ? '' : s)
   .replace(/[^\x20-\x7e\xa1-\xff]/g, ' ').replace(/[@<>\[\]()`!|#]/g, ' ')
-  .replace(/[a-z][a-z0-9+.-]*:\/\//gi, ' ').replace(/\bwww\./gi, ' ')
+  .replace(/[a-z][a-z0-9+.-]*:\/\//gi, ' ').replace(/\bwww\./gi, ' ').replace(/\bGH-\d+/gi, ' ')
   .replace(/\s+/g, ' ').trim().slice(0, max);
 
 const candidates = readJson(path.join(IN, 'candidates.json'), []);
@@ -91,7 +92,15 @@ const protectedMain = () => {
     const rules = JSON.parse(r.stdout);
     const pr = rules.find((x) => x.type === 'pull_request'); const checks = rules.find((x) => x.type === 'required_status_checks');
     const names = ((checks && checks.parameters && checks.parameters.required_status_checks) || []).map((c) => c.context);
-    return Boolean(pr && pr.parameters && pr.parameters.require_code_owner_review && ['verify', 'gates', 'evals'].every((n) => names.includes(n)));
+    if (!(pr && pr.parameters && pr.parameters.require_code_owner_review && ['verify', 'gates', 'evals'].every((n) => names.includes(n)))) return false;
+    // nobody but the repository admin may bypass those rules
+    for (const id of new Set(rules.map((x) => x.ruleset_id).filter(Boolean))) {
+      const d = run('gh', ['api', `repos/{owner}/{repo}/rulesets/${id}`]);
+      if (d.status !== 0) return false;
+      const actors = JSON.parse(d.stdout).bypass_actors;
+      if (Array.isArray(actors) && actors.some((x) => !(x.actor_type === 'RepositoryRole' && x.actor_id === 5))) return false;
+    }
+    return true;
   } catch { return false; }
 };
 
@@ -102,14 +111,17 @@ function ship(branch, subject, body) {
   const g = gates();
   const verdict = g.verdict || 'ERROR';
   say(`  gates: ${verdict}${(g.failures || []).concat(g.exceptions || []).map((x) => `\n    - ${x}`).join('')}`);
-  if (verdict !== 'PASS' && verdict !== 'REVIEW') return { verdict };
+  if (verdict !== 'PASS' && verdict !== 'REVIEW') return { verdict, why: (g.failures || []).concat(g.exceptions || []).slice(0, 4).map((x) => clean(x, 160)) };
   const review = verdict === 'REVIEW';
-  if (!LIVE) { say(`  would: push ${branch}, open the pull request${review ? ' labeled needs-maintainer (it merges when the maintainer approves)' : ' with auto-merge'}, dispatch gates + verify`); return { verdict }; }
+  if (!LIVE) { say(`  would: push ${branch}, open the pull request${review ? ' labeled needs-maintainer (the maintainer approves and merges it)' : ' with auto-merge'}, dispatch gates + verify`); return { verdict }; }
+  if (run('git', ['ls-remote', '--exit-code', '--heads', 'origin', branch]).status === 0) { say(`  ${branch} already exists on the remote: left as it is`); return { verdict }; }
   must('git', ['push', 'origin', `HEAD:refs/heads/${branch}`]);
   must('gh', ['pr', 'create', '--head', branch, '--base', 'main', '--title', subject, '--body', body, '--label', review ? 'steward,needs-maintainer' : 'steward']);
   for (const wf of ['gates.yml', 'verify.yml']) must('gh', ['workflow', 'run', wf, '--ref', branch]);
-  if (protectedMain()) { must('gh', ['pr', 'merge', branch, '--squash', '--auto', '--subject', subject, '--body', body]); say(`  pushed ${branch}; it merges when the required checks are green${review ? ' and the maintainer has approved it' : ''}`); }
-  else say(`  pushed ${branch}; auto-merge NOT enabled: main has no ruleset requiring the checks verify, gates, evals and code-owner review`);
+  // A person merges anything that agents follow, which also lets the release and the checks on main run.
+  if (review) say(`  pushed ${branch}; it waits for the maintainer to approve and merge it`);
+  else if (protectedMain()) { must('gh', ['pr', 'merge', branch, '--squash', '--auto', '--subject', subject, '--body', body]); say(`  pushed ${branch}; it merges when the required checks are green`); }
+  else say(`  pushed ${branch}; auto-merge NOT enabled: main has no ruleset that requires the checks verify, gates, evals and code-owner review with admin-only bypass`);
   return { verdict };
 }
 
@@ -117,6 +129,8 @@ function ship(branch, subject, body) {
 for (const n of (health.untrusted || []).map(Number).filter(Number.isInteger)) gh(['issue', 'edit', String(n), '--add-label', 'needs-maintainer'], `label #${n} needs-maintainer (not filed by the maintainer)`);
 
 // 2. health: a failing main or a regressed suite right after a steward merge is reverted; the cycle stops there
+const headSubject = must('git', ['log', '-1', '--format=%s']);
+if ((health.main_failed || health.regressed) && health.head_is_steward && headSubject.startsWith('revert:')) { say('main is still failing after a steward revert — left for the maintainer; nothing done.'); process.exit(0); }
 if ((health.main_failed || health.regressed) && health.head_is_steward) {
   const short = baseSha.slice(0, 7); const v = bump(pkg().version); const why = health.main_failed ? 'CI failed on main' : 'the evaluation suite regressed';
   say(`revert: ${why} after steward commit ${short}`);
@@ -177,7 +191,7 @@ const v1 = pkg().version;
 const rows = (outcome, ok) => {
   for (const d of decisions) {
     const mine = change && d.issue === change.issue;
-    logRow([today, `issue ${d.issue}`, d.verdict, d.reason, mine ? outcome : '—', mine && ok && v1 !== v0 ? `v${v1}` : d.parked ? 'exception queue' : '—']);
+    logRow([today, `issue ${d.issue}`, d.verdict, d.reason, mine ? outcome : '—', mine && ok && v1 !== v0 ? `v${v1}` : d.parked || (mine && !ok) ? 'exception queue' : '—']);
   }
 };
 const verdicts = decisions.map((d) => `issue ${d.issue} ${d.verdict}`).join(', ') || 'none';
@@ -191,9 +205,9 @@ const shipped = result.verdict === 'PASS' || result.verdict === 'REVIEW';
 if (!shipped && decisions.length) {
   // the change did not pass: keep the record anyway, as a log-only pull request
   must('git', ['checkout', '-q', '--detach', baseSha]);
-  must('git', ['checkout', '-q', '-b', `steward/log-${today}`]);
+  must('git', ['checkout', '-q', '-b', `steward/log-${today}-b`]);
   rows(`gates ${result.verdict}: not merged`, false);
-  ship(`steward/log-${today}`, `docs: curation log ${today}`, `Verdicts of ${today}: ${verdicts}.\n\nSteward: true`);
+  ship(`steward/log-${today}-b`, `docs: curation log ${today}`, `Verdicts of ${today}: ${verdicts}.\n\nSteward: true`);
 }
 
 // 5. verdicts on the issues — after the gates, so the labels say what really happened
@@ -201,13 +215,13 @@ for (const d of decisions) {
   const mine = change && d.issue === change.issue;
   say(`issue ${d.issue} ${d.verdict} (${d.score.join('/')}) — ${d.reason}`);
   let outcome = '';
-  if (mine && shipped) outcome = result.verdict === 'REVIEW' ? '\n\nA pull request is ready. It changes text that agents follow, so it merges when the maintainer approves it.' : '\n\nA pull request is open and merges when the required checks are green.';
-  if (mine && !shipped) outcome = result.verdict === 'EXCEPTION' ? '\n\nThe change is outside what this path may touch. It is in the exception queue for the maintainer.' : '\n\nThe change did not pass the merge gates. The candidate stays open and is judged again on the next run.';
+  if (mine && shipped) outcome = result.verdict === 'REVIEW' ? '\n\nA pull request is ready and tested. It changes text that agents follow, so the maintainer approves and merges it.' : '\n\nA pull request is open and merges when the required checks are green.';
+  if (mine && !shipped) outcome = `\n\nThe change did not pass the merge gates (${result.verdict}), so nothing was pushed. It is in the exception queue for the maintainer.${(result.why || []).map((x) => `\n- ${x}`).join('')}`;
   if (d.parked) outcome = '\n\nThis needs work outside what the steward may change. It is in the exception queue for the maintainer.';
   gh(['issue', 'comment', String(d.issue), '--body', `**soch-steward: ${d.verdict}** — simplicity ${d.score[0]}/2 · universality ${d.score[1]}/2 · value ${d.score[2]}/2${d.vetoes.length ? `\n\nVetoes: ${d.vetoes.join('; ')}` : ''}\n\n${d.reason}${outcome}\n\nScored with the /soch-curate rubric against docs/constitution.md.`], `comment on issue ${d.issue}`);
   if (d.verdict === 'ITERATE') gh(['issue', 'edit', String(d.issue), '--add-label', 'iterating'], `label issue ${d.issue} iterating (the maintainer removes the label when new evidence is added)`);
   if (d.verdict === 'REJECT') gh(['issue', 'close', String(d.issue), '--reason', 'not planned'], `close issue ${d.issue}`);
-  if (d.verdict === 'ACCEPT' && (d.parked || (mine && result.verdict === 'EXCEPTION'))) gh(['issue', 'edit', String(d.issue), '--add-label', 'accepted,needs-maintainer'], `label issue ${d.issue} accepted + needs-maintainer`);
+  if (d.verdict === 'ACCEPT' && (d.parked || (mine && !shipped))) gh(['issue', 'edit', String(d.issue), '--add-label', 'accepted,needs-maintainer'], `label issue ${d.issue} accepted + needs-maintainer`);
   else if (d.verdict === 'ACCEPT' && mine && shipped) gh(['issue', 'edit', String(d.issue), '--add-label', 'accepted'], `label issue ${d.issue} accepted`);
 }
 writeSummary();

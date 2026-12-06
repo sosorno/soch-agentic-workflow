@@ -14,7 +14,7 @@ labels: candidate
 <!-- Kind of project (never its name), dates, how often the need occurred, what changed after. No client data, names, paths or figures. / Tipo de proyecto (nunca su nombre), fechas, frecuencia de la necesidad, qué cambió después. Sin datos de clientes, nombres, rutas ni cifras. -->
 
 ## Criteria scoring
-<!-- Simple? Universal? Which value axes it moves (workflow / cost / quality / context-awareness), one line of justification each. -->
+<!-- Simple? Universal? Which value axes it moves (workflow / cost / quality / context-awareness), one line of justification each. / ¿Simple? ¿Universal? Qué ejes de valor mueve (flujo / costo / calidad / conciencia de contexto), una línea de justificación por cada uno. -->
 
 ## Draft
 <!-- The artifact itself (SKILL.md / agent body / rule diff), if it exists. / El artefacto, si existe. -->

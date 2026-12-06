@@ -49,10 +49,10 @@ Each scored criterion needs evidence from the issue. No evidence, no points. The
 
 ### The merge gates
 
-Every pull request must pass every gate in `scripts/steward-gates.js`. Records then merge alone; a change to text that agents follow (agents, skills, templates, README, CUSTOMIZING) also needs the maintainer's approval:
+Every pull request must pass every gate in `scripts/steward-gates.js`. Only new rows in `CURATION_LOG.md` and the known-models list then merge alone; everything else (agents, skills, templates, README, CUSTOMIZING, the docs, the changelog, the version) is also approved and merged by the maintainer:
 
-- **Allowlist** — a pull request on this path may only modify existing files: records (a few docs, the changelog, the curation log), the known-models list, the version of the two manifests, and the prose of the core. Any other path, and any added, deleted, renamed, linked, executable or binary file, is an exception for the maintainer. `.github/CODEOWNERS` gives every path to the maintainer except the records, so GitHub itself requires the review.
-- **No new reach** — frontmatter stays as it is except the description, and records may not carry links, markup, or lines that mention the network, permissions, secrets or shell commands.
+- **Allowlist** — a pull request on this path may only modify existing files: the curation log (new rows of one shape), the known-models list, the version of the two manifests, the changelog, the docs and the prose of the core. Any other path, and any added, deleted, renamed, linked, executable or binary file, is an exception for the maintainer. `.github/CODEOWNERS` gives every path to the maintainer except the log and the models list, so GitHub itself requires the review.
+- **No new reach** — frontmatter stays as it is except the description; the curation log is append-only, and its rows carry no links or markup.
 - **Patch bump** — the version moves by one patch step, and the manifests change only in the version.
 - **Diff size** — within the size and file-count limits.
 - **Budgets** — `scripts/budget.js` passes.
@@ -87,7 +87,7 @@ node evals/run.js --validate
 node scripts/steward-gates.js --base "$(git rev-parse origin/main)"
 ```
 
-The last command compares your branch against `main` (rebase on it first). Exit 0 means pass (records only), 3 means pass and waits for the maintainer's review, 1 means a gate failed, 2 means the change is outside the allowlist.
+The last command compares your branch against `main` (rebase on it first). Exit 0 means pass (only the curation log or the models list changed), 3 means pass and waits for the maintainer's review, 1 means a gate failed, 2 means the change is outside the allowlist.
 
 ### Bug reports
 
@@ -148,10 +148,10 @@ Cada criterio puntuado necesita evidencia del issue. Sin evidencia, no hay punto
 
 ### Las compuertas de merge
 
-Todo pull request debe pasar todas las compuertas de `scripts/steward-gates.js`. Después los registros se fusionan solos; un cambio al texto que siguen los agentes (agentes, skills, plantillas, README, CUSTOMIZING) necesita además la aprobación del mantenedor:
+Todo pull request debe pasar todas las compuertas de `scripts/steward-gates.js`. Después solo las filas nuevas de `CURATION_LOG.md` y la lista de modelos conocidos se fusionan solas; todo lo demás (agentes, skills, plantillas, README, CUSTOMIZING, los docs, el changelog, la versión) además lo aprueba y lo fusiona el mantenedor:
 
-- **Lista blanca** — un pull request por esta vía solo puede modificar archivos existentes: registros (algunos docs, el changelog, el registro de curación), la lista de modelos conocidos, la versión de los dos manifiestos y la prosa del núcleo. Cualquier otra ruta, y cualquier archivo agregado, borrado, renombrado, enlazado, ejecutable o binario, es una excepción para el mantenedor. `.github/CODEOWNERS` le da todas las rutas al mantenedor salvo los registros, así que el propio GitHub exige la revisión.
-- **Sin alcance nuevo** — el frontmatter queda como está salvo la descripción, y los registros no pueden llevar enlaces, marcado ni líneas que mencionen la red, permisos, secretos o comandos de shell.
+- **Lista blanca** — un pull request por esta vía solo puede modificar archivos existentes: el registro de curación (filas nuevas de una sola forma), la lista de modelos conocidos, la versión de los dos manifiestos, el changelog, los docs y la prosa del núcleo. Cualquier otra ruta, y cualquier archivo agregado, borrado, renombrado, enlazado, ejecutable o binario, es una excepción para el mantenedor. `.github/CODEOWNERS` le da todas las rutas al mantenedor salvo el registro y la lista de modelos, así que el propio GitHub exige la revisión.
+- **Sin alcance nuevo** — el frontmatter queda como está salvo la descripción; el registro de curación solo admite filas nuevas, y sus filas no llevan enlaces ni marcado.
 - **Bump patch** — la versión sube un paso patch, y los manifiestos cambian solo en la versión.
 - **Tamaño del diff** — dentro de los límites de tamaño y de cantidad de archivos.
 - **Presupuestos** — `scripts/budget.js` pasa.
@@ -186,7 +186,7 @@ node evals/run.js --validate
 node scripts/steward-gates.js --base "$(git rev-parse origin/main)"
 ```
 
-El último comando compara tu rama con `main` (haz rebase sobre ella primero). Salida 0 significa que pasa (solo registros), 3 que pasa y espera la revisión del mantenedor, 1 que falló una compuerta, 2 que el cambio está fuera de la lista blanca.
+El último comando compara tu rama con `main` (haz rebase sobre ella primero). Salida 0 significa que pasa (solo cambió el registro de curación o la lista de modelos), 3 que pasa y espera la revisión del mantenedor, 1 que falló una compuerta, 2 que el cambio está fuera de la lista blanca.
 
 ### Reportes de bugs
 

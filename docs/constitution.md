@@ -33,10 +33,10 @@ A budget is raised only by the maintainer, through the exception queue.
    - `scripts/steward-gates.js`: only existing files on the allowlist, modified in place — nothing added, deleted, renamed, linked or executable; frontmatter unchanged except the description; a patch bump only; the diff under the size limit; no growth of the shipped core unless the change fixes a bug
    - the evaluation suite with no regression against `evals/baseline.json`, when agents or skills changed
 5. Then one of two things happens, and the gate script decides which, not the model:
-   - **Records merge alone.** The curation log, the changelog, the decision and learning docs, the known-models list. GitHub merges them when the checks are green.
-   - **Text that agents follow waits for one approval.** Agents, skills, templates, README, CUSTOMIZING. The pull request is ready, tested and labeled `needs-maintainer`; it merges when the maintainer approves it. No model and no word list can be the judge of instructions that run on other people's machines, so a person reads them. That is the whole of the maintainer's routine work.
+   - **The log merges alone.** New rows in `CURATION_LOG.md` (verdicts, in one fixed shape) and the known-models list. GitHub merges them when the checks are green. Nothing else does.
+   - **Everything agents follow waits for one approval.** Agents, skills, templates, README, CUSTOMIZING — and the core's own docs, changelog and version, which the core's agents read too. The pull request is ready, tested and labeled `needs-maintainer`; the maintainer approves and merges it. No model and no word list can be the judge of instructions that run on other people's machines, so a person reads them. That is the whole of the maintainer's routine work.
 6. Each merge that changes agents or skills is one squash commit with a patch release and a note that gives the reason.
-7. If CI or the evaluation suite gets worse right after a steward merge, the steward opens the revert and logs it. A revert of records merges alone; a revert of agent or skill text waits for the same approval.
+7. If CI or the evaluation suite gets worse right after a steward change was merged, the steward opens the revert and logs it. The revert waits for the same approval as the change it undoes.
 8. With no candidates and no new models, the steward makes no commits.
 
 ### Model watch
@@ -47,7 +47,7 @@ Every week the steward checks Anthropic's official model list and runs the evalu
 
 These go to the exception queue (label `needs-maintainer`), reviewed by the maintainer with no deadline:
 
-- Any change to an agent, a skill, a template, the README or CUSTOMIZING: prepared by the steward, approved by the maintainer.
+- Any change to an agent, a skill, a template, the README, CUSTOMIZING, the core's docs, the changelog or the version: prepared by the steward, approved and merged by the maintainer.
 - Code or text from outside contributors.
 - Changes to the installer, network calls, permissions, secrets, or the Jev decision layer.
 - Breaking changes (a major version) and anything over a budget.
@@ -90,10 +90,10 @@ Un presupuesto solo lo sube el mantenedor, por la cola de excepciones.
    - `scripts/steward-gates.js`: solo archivos existentes de la lista blanca, modificados en su lugar — nada agregado, borrado, renombrado, enlazado ni ejecutable; frontmatter sin cambios salvo la descripción; solo un bump patch; el diff bajo el tamaño máximo; el núcleo entregado no crece salvo que el cambio corrija un bug
    - la suite de evaluación sin regresión frente a `evals/baseline.json`, cuando cambian agentes o skills
 5. Después pasa una de dos cosas, y lo decide el script de compuertas, no el modelo:
-   - **Los registros se fusionan solos.** El registro de curación, el changelog, los docs de decisiones y aprendizajes, la lista de modelos conocidos. GitHub los fusiona cuando los chequeos están en verde.
-   - **El texto que siguen los agentes espera una aprobación.** Agentes, skills, plantillas, README, CUSTOMIZING. El pull request queda listo, probado y con la etiqueta `needs-maintainer`; se fusiona cuando el mantenedor lo aprueba. Ningún modelo y ninguna lista de palabras puede juzgar instrucciones que corren en las máquinas de otras personas, así que las lee una persona. Ese es todo el trabajo de rutina del mantenedor.
+   - **El registro se fusiona solo.** Las filas nuevas de `CURATION_LOG.md` (veredictos, en una sola forma fija) y la lista de modelos conocidos. GitHub las fusiona cuando los chequeos están en verde. Nada más.
+   - **Todo lo que siguen los agentes espera una aprobación.** Agentes, skills, plantillas, README, CUSTOMIZING — y los docs del propio núcleo, el changelog y la versión, que los agentes del núcleo también leen. El pull request queda listo, probado y con la etiqueta `needs-maintainer`; el mantenedor lo aprueba y lo fusiona. Ningún modelo y ninguna lista de palabras puede juzgar instrucciones que corren en las máquinas de otras personas, así que las lee una persona. Ese es todo el trabajo de rutina del mantenedor.
 6. Cada merge que cambia agentes o skills es un commit squash con release patch y una nota que explica la razón.
-7. Si el CI o la suite de evaluación empeoran justo después de un merge del steward, el steward abre el revert y lo registra. Un revert de registros se fusiona solo; un revert de texto de agentes o skills espera la misma aprobación.
+7. Si el CI o la suite de evaluación empeoran justo después de fusionar un cambio del steward, el steward abre el revert y lo registra. El revert espera la misma aprobación que el cambio que deshace.
 8. Sin candidatos ni modelos nuevos, el steward no hace commits.
 
 ### Vigilancia de modelos
@@ -104,7 +104,7 @@ Cada semana el steward revisa la lista oficial de modelos de Anthropic y corre l
 
 Va a la cola de excepciones (etiqueta `needs-maintainer`), que el mantenedor revisa sin plazo:
 
-- Todo cambio a un agente, una skill, una plantilla, el README o CUSTOMIZING: lo prepara el steward y lo aprueba el mantenedor.
+- Todo cambio a un agente, una skill, una plantilla, el README, CUSTOMIZING, los docs del núcleo, el changelog o la versión: lo prepara el steward, y el mantenedor lo aprueba y lo fusiona.
 - Código o texto de contribuidores externos.
 - Cambios al instalador, a llamadas de red, a permisos, a secretos o a la capa de decisión Jev.
 - Cambios que rompen compatibilidad (versión major) y todo lo que exceda un presupuesto.
