@@ -26,6 +26,10 @@
  *     orchestrator has Write, not Edit; the scope fence holds; the installer and package ship the
  *     layer; docs/decision-log.jsonl lines are well-formed (origin consult|calibration);
  *     decide.test.js passes.
+ *  9. D-023 local layer: forge writes to .soch/, harvest carries the mandatory redaction step and
+ *     ships redact.js, the routing steps read the project profile, install.test.js passes.
+ * 10. D-024 steward: constitution, steward agent, gates, budgets, curation log and CODEOWNERS exist
+ *     and agree — every path the gate script protects is owned in CODEOWNERS.
  * Exit 0 = pass, 1 = fail (with findings).
  */
 'use strict';
@@ -105,7 +109,7 @@ const CURATE_CONSUMER = 'skills/soch-curate/SKILL.md';
 const HANDOFF_START = '<!-- D-022 handoff-triage:start -->';
 const HANDOFF_END = '<!-- D-022 handoff-triage:end -->';
 const FENCE_HANDOFF = "never advances a handoff's state and never writes the ledger";
-const FENCE_CURATE = 'Jev never accepts or rejects a candidate: the maintainer decides every ACCEPT (D-008)';
+const FENCE_CURATE = 'Jev never accepts or rejects a candidate: the verdict follows the constitution and the merge gates (D-024)';
 const KEYLESS_QUIET = 'nothing about Jev is printed (the reminder line belongs to /soch-cycle and /soch-fleet)';
 // decision, state_key, evaluate, question ids + types (in order), clear_when and ref of each D-022 set (Q3)
 const D022_SETS = {
@@ -198,7 +202,8 @@ for (const d of fs.readdirSync(skillsDir)) {
 // 3: bilingual docs (learnings/decisions are language-of-entry per convention, so exempt)
 const bilingualFiles = [
   'README.md', 'CLAUDE.md',
-  'docs/planning.md', 'docs/roadmap.md', 'docs/language.md',
+  'docs/planning.md', 'docs/roadmap.md', 'docs/language.md', 'docs/constitution.md',
+  'CUSTOMIZING.md', 'CONTRIBUTING.md', 'SECURITY.md', 'evals/README.md',
   'skills/soch-kickoff/templates/project.md',
   'skills/soch-kickoff/templates/roadmap.md',
   'skills/soch-kickoff/templates/milestone.md',
@@ -656,9 +661,56 @@ function read019(rel) {
   }
 }
 
+// 9: D-023 — public core + local layer
+{
+  const need = (rel, needles) => {
+    const p = path.join(ROOT, rel);
+    if (!fs.existsSync(p)) { failures.push(`${rel}: missing (D-023)`); return; }
+    const text = fs.readFileSync(p, 'utf8');
+    for (const n of needles) if (!text.includes(n)) failures.push(`${rel}: missing '${n}' (D-023)`);
+  };
+  need('skills/soch-forge/SKILL.md', ['.soch/skills.local/', '.soch/agents.local/', '.soch/profile.json', '--local']);
+  need('skills/soch-harvest/SKILL.md', ['Redaction — mandatory', 'redact.js', 'File nothing until it prints `redact: clean`', '.soch/redact.txt']);
+  need('skills/soch-harvest/redact.js', ['.soch', 'redact: clean']);
+  need('skills/soch-cycle/SKILL.md', ['Project profile (D-023)']);
+  need('agents/soch-orchestrator.md', ['Project profile (D-023)']);
+  need('bin/install.js', ['.soch', '--local']);
+  const t = spawnSync(process.execPath, ['scripts/install.test.js'], { cwd: ROOT, encoding: 'utf8', timeout: 300000 });
+  if (t.status !== 0) failures.push(`scripts/install.test.js: ${String(t.stdout || '').trim().split(/\r?\n/).pop() || `exit ${t.status}`}`);
+}
+
+// 10: D-024 — steward, constitution, budgets
+{
+  const read = (rel) => { const p = path.join(ROOT, rel); if (!fs.existsSync(p)) { failures.push(`${rel}: missing (D-024)`); return null; } return fs.readFileSync(p, 'utf8'); };
+  const steward = read('.claude/agents/soch-steward.md');
+  if (steward !== null) for (const n of ['docs/constitution.md', 'needs-maintainer', 'never merge by hand', 'steward-gates.js', 'dry-run', 'Steward: true']) {
+    if (!steward.includes(n)) failures.push(`.claude/agents/soch-steward.md: missing '${n}'`);
+  }
+  if (fs.existsSync(path.join(ROOT, 'agents', 'soch-steward.md'))) failures.push('agents/soch-steward.md: the steward is repo tooling, not part of the shipped roster (D-024)');
+  for (const rel of ['CURATION_LOG.md', 'scripts/budget.js', '.github/workflows/steward.yml', '.github/workflows/release.yml']) read(rel);
+  const budgets = read('scripts/budgets.json');
+  if (budgets !== null) {
+    try {
+      const b = JSON.parse(budgets);
+      for (const k of ['max_agents', 'max_skills', 'agent_max_lines', 'agent_max_bytes', 'skill_max_lines', 'skill_max_bytes', 'shipped_max_bytes']) if (!Number.isFinite(b.core && b.core[k])) failures.push(`scripts/budgets.json: core.${k} must be a number`);
+      for (const k of ['max_diff_lines', 'max_files']) if (!Number.isFinite(b.steward && b.steward[k])) failures.push(`scripts/budgets.json: steward.${k} must be a number`);
+    } catch (e) { failures.push(`scripts/budgets.json: ${e.message}`); }
+  }
+  // the exception queue: CODEOWNERS is the single list (GitHub enforces it; steward-gates.js reads it)
+  const gates = read('scripts/steward-gates.js');
+  const owners = read('.github/CODEOWNERS');
+  if (gates !== null && !gates.includes('CODEOWNERS')) failures.push('scripts/steward-gates.js: must take its protected paths from CODEOWNERS');
+  if (owners !== null) {
+    const owned = owners.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.trim().split(/\s+/)[0]);
+    for (const p of ['/.github/', '/.claude/', '/bin/', '/decisions/', '/scripts/decide.js', '/scripts/verify.js', '/scripts/budget.js', '/scripts/budgets.json', '/scripts/steward-gates.js', '/skills/soch-harvest/redact.js', '/evals/run.js', '/evals/suite.json', '/docs/constitution.md']) {
+      if (!owned.includes(p)) failures.push(`.github/CODEOWNERS: must own '${p}' (D-024 exception queue)`);
+    }
+  }
+}
+
 if (failures.length) {
   console.error(`FAIL — ${failures.length} finding(s):`);
   for (const f of failures) console.error(`  ✗ ${f}`);
   process.exit(1);
 }
-console.log('PASS — agents, skills, bilingual docs, manifests, D-018 routing, variant body sync, D-020 portfolio wiring, and the D-019/D-021/D-022 decision layer all conform.');
+console.log('PASS — agents, skills, bilingual docs, manifests, D-018 routing, variant body sync, D-020 portfolio wiring, the D-019/D-021/D-022 decision layer, the D-023 local layer, and the D-024 steward wiring all conform.');

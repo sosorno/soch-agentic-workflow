@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -15,3 +18,58 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/verify.js
+      - run: node scripts/budget.js
+      - run: node evals/run.js --validate
+
+  # Merge gates for every pull request the maintainer did not write (docs/constitution.md, D-024).
+  # The gate script and the budgets come from the BASE branch, so a pull request cannot loosen them.
+  steward-gates:
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Run the gates from the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/gates"
+          for f in steward-gates.js budget.js budgets.json; do
+            git show "origin/$BASE_REF:scripts/$f" > "$RUNNER_TEMP/gates/$f"
+          done
+          git show "origin/$BASE_REF:.github/CODEOWNERS" > "$RUNNER_TEMP/gates/CODEOWNERS"
+          node "$RUNNER_TEMP/gates/steward-gates.js" --base "origin/$BASE_REF"
+
+  # No-regression gate (docs/constitution.md): when a pull request the maintainer did not write changes
+  # agents or skills, run the evaluation suite and compare it with evals/baseline.json.
+  evals:
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Did agents or skills change?
+        id: changed
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if git diff --name-only "origin/$BASE_REF...HEAD" -- agents skills | grep -q .; then echo "run=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Run the suite and compare with the baseline
+        if: steps.changed.outputs.run == 'yes'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          node evals/run.js --run --models sonnet,opus --budget 5 --out "$RUNNER_TEMP/evals.json"
+          node evals/run.js --compare "$RUNNER_TEMP/evals.json"

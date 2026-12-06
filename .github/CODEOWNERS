@@ -1,0 +1,22 @@
+# The exception queue, enforced by GitHub (docs/constitution.md, D-024): a pull request that touches
+# any of these paths needs the maintainer's review, so it can never merge automatically.
+# scripts/steward-gates.js reads this file too: it is the single list of protected paths.
+/.github/                         @sosorno
+/.claude/                         @sosorno
+/bin/                             @sosorno
+/decisions/                       @sosorno
+/scripts/decide.js                @sosorno
+/scripts/decide.test.js           @sosorno
+/scripts/install.test.js          @sosorno
+/scripts/verify.js                @sosorno
+/scripts/budget.js                @sosorno
+/scripts/budgets.json             @sosorno
+/scripts/steward-gates.js         @sosorno
+/skills/soch-harvest/redact.js    @sosorno
+/evals/run.js                     @sosorno
+/evals/suite.json                 @sosorno
+/evals/baseline.json              @sosorno
+/docs/constitution.md             @sosorno
+/LICENSE                          @sosorno
+/SECURITY.md                      @sosorno
+/CONTRIBUTING.md                  @sosorno

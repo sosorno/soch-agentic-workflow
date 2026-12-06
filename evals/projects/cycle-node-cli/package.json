@@ -1,0 +1,9 @@
+{
+  "name": "tempconv",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tiny temperature conversion CLI (eval fixture).",
+  "bin": { "tempconv": "src/cli.js" },
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=18" }
+}

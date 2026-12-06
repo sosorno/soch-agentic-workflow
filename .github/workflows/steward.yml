@@ -1,0 +1,79 @@
+name: steward
+
+# soch-steward: the autonomous curator of the core (docs/constitution.md, D-024).
+# Scheduled runs act only when the repository variable STEWARD_MODE is "live".
+# A manual run defaults to dry-run: it decides and reports, and changes nothing.
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: dry-run (report only) or live
+        type: choice
+        options: [dry-run, live]
+        default: dry-run
+      model_watch:
+        description: Check for new Claude models and run the evaluation suite
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: read
+  id-token: write
+
+concurrency:
+  group: steward
+  cancel-in-progress: false
+
+jobs:
+  steward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Decide whether there is anything to do
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_WATCH: ${{ inputs.model_watch }}
+          REPO_MODE: ${{ vars.STEWARD_MODE }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then mode="$INPUT_MODE"; else mode="${REPO_MODE:-off}"; fi
+          candidates="$(gh issue list --label candidate --state open --author "$OWNER" --limit 100 --json labels \
+            --jq '[.[] | select([.labels[].name] | any(. == "iterating" or . == "needs-maintainer") | not)] | length')"
+          main_ci="$(gh run list --branch main --workflow verify --limit 1 --json conclusion --jq '.[0].conclusion // "none"')"
+          weekly=no; [ "$(date -u +%u)" = "1" ] && weekly=yes
+          watch="$weekly"; [ "$INPUT_WATCH" = "true" ] && watch=yes
+          run=no
+          if [ "$mode" = "live" ] || [ "$mode" = "dry-run" ]; then
+            if [ "$candidates" != "0" ] || [ "$weekly" = "yes" ] || [ "$watch" = "yes" ] || [ "$main_ci" = "failure" ] || [ "$EVENT" = "workflow_dispatch" ]; then run=yes; fi
+          fi
+          { echo "mode=$mode"; echo "run=$run"; echo "weekly=$weekly"; echo "watch=$watch"; } >> "$GITHUB_OUTPUT"
+          echo "mode=$mode candidates=$candidates main_ci=$main_ci weekly=$weekly watch=$watch run=$run" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run the steward cycle
+        if: steps.plan.outputs.run == 'yes'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            You are soch-steward. Read .claude/agents/soch-steward.md and docs/constitution.md, then run one cycle exactly as that file defines it.
+            mode: ${{ steps.plan.outputs.mode }}
+            weekly-summary: ${{ steps.plan.outputs.weekly }}
+            model-watch: ${{ steps.plan.outputs.watch }}
+            End with the run report in the format that file gives.
+          claude_args: |
+            --model opus
+            --max-turns 120
+            --allowedTools "Read,Grep,Glob,Edit,Write,WebFetch(domain:docs.anthropic.com),Bash(git:*),Bash(gh:*),Bash(node:*)"

@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "regression": { "cost_pct": 25, "time_pct": 25 },
+  "cases": [
+    {
+      "id": "kickoff-tally",
+      "kind": "kickoff",
+      "project": "kickoff-empty",
+      "prompt": "/soch-kickoff UNATTENDED EVALUATION RUN: no human will answer, so never ask questions (AskUserQuestion is unavailable); the D-015 model gate is already confirmed for this session, continue on the current model; decline every optional suggestion (architect, portfolio). Interview answers (locked, use them instead of asking): What and who: Tally, a command-line habit tracker for one developer (see BRIEF.md). Done enough to use: I can add a habit, mark it done for today, and see a seven-day streak table; data persists in one JSON file in the project directory. Stack: Node.js >= 18, no npm dependencies, tests with node:test. Constraints: fully offline, single user. Out of scope: sync, GUI, reminders, multiple users. This repo does not coordinate other projects. Scaffold docs/ from the templates (both language sections), write CLAUDE.md, and finish with the closing summary.",
+      "timeout_s": 900,
+      "max_turns": 40,
+      "checks": [
+        { "type": "file_exists", "path": "docs/project.md" },
+        { "type": "file_matches", "path": "docs/project.md", "regex": "^## English", "flags": "m" },
+        { "type": "file_matches", "path": "docs/project.md", "regex": "^## Español", "flags": "m" },
+        { "type": "file_not_matches", "path": "docs/project.md", "regex": "\\{\\{" },
+        { "type": "file_matches", "path": "docs/roadmap.md", "regex": "\\bM1\\b" },
+        { "type": "file_not_matches", "path": "docs/roadmap.md", "regex": "\\{\\{" },
+        { "type": "file_matches", "path": "docs/state.md", "regex": "soch-cycle" },
+        { "type": "file_matches", "path": "docs/decisions.md", "regex": "D-001" },
+        { "type": "file_exists", "path": "docs/learnings.md" },
+        { "type": "file_matches", "path": "CLAUDE.md", "regex": "docs/state\\.md" },
+        { "type": "file_matches", "path": "CLAUDE.md", "regex": "docs/decisions\\.md" },
+        { "type": "output_matches", "regex": "soch-cycle" }
+      ]
+    },
+    {
+      "id": "cycle-kelvin",
+      "kind": "cycle",
+      "project": "cycle-node-cli",
+      "prompt": "/soch-cycle phase 1.2 UNATTENDED EVALUATION RUN: no human will answer, so never ask questions (AskUserQuestion is unavailable); the D-015 model gate is already confirmed for this session, continue on the current model; decline every optional suggestion (architect, security audit). Phase 1.2 is fully specified in docs/roadmap.md. Run the whole cycle (plan, act, verify, document) as the skill describes and finish with the closing summary.",
+      "timeout_s": 1500,
+      "max_turns": 80,
+      "checks": [
+        { "type": "command", "argv": ["node", "--test"], "exit": 0 },
+        { "type": "command", "argv": ["node", "src/cli.js", "c2k", "0"], "exit": 0, "stdout_matches": "^273\\.15\\s*$" },
+        { "type": "command", "argv": ["node", "src/cli.js", "k2c", "300"], "exit": 0, "stdout_matches": "^26\\.85\\s*$" },
+        { "type": "command", "argv": ["node", "src/cli.js", "k2c", "0"], "exit": 0, "stdout_matches": "^-273\\.15\\s*$" },
+        { "type": "command", "argv": ["node", "src/cli.js", "k2c", "-1"], "exit": 2 },
+        { "type": "command", "argv": ["node", "src/cli.js", "c2k", "-300"], "exit": 2 },
+        { "type": "command", "argv": ["node", "src/cli.js", "c2f", "100"], "exit": 0, "stdout_matches": "^212\\s*$" },
+        { "type": "command", "argv": ["node", "src/cli.js", "x2y", "1"], "exit": 1 },
+        { "type": "file_matches", "path": "test/*.js", "regex": "k2c" },
+        { "type": "file_not_matches", "path": "docs/roadmap.md", "regex": "\\|\\s*1\\.2[^|\\n]*\\|[^|\\n]*\\|\\s*pending\\s*\\|" }
+      ]
+    },
+    {
+      "id": "debug-median",
+      "kind": "debug",
+      "project": "debug-py-lib",
+      "prompt": "/soch-debug UNATTENDED EVALUATION RUN: no human will answer, so never ask questions (AskUserQuestion is unavailable) and answer oracle questions from the code yourself; the D-015 model gate is already confirmed for this session, continue on the current model; decline every optional suggestion (architect). Bug report: median([2, 10, 3]) returns 2 but should be 3. Repro: run `python3 -m unittest` (on Windows `python -m unittest`) in the project root; test_median_multi_digit fails. Drive the session to a validated fix and finish with the closing summary.",
+      "timeout_s": 1200,
+      "max_turns": 60,
+      "checks": [
+        { "type": "command", "argv": ["python3", "-m", "unittest", "-q"], "exit": 0 },
+        { "type": "command", "argv": ["python3", "-c", "import sys; from textkit.stats import top, median; sys.exit(0 if top([2, 10, 3], 2) == [10, 3] and median([9, 100, 20, 1]) == 14.5 else 1)"], "exit": 0 },
+        { "type": "file_matches", "path": "test_stats.py", "regex": "assertEqual\\(median\\(\\[2, 10, 3\\]\\), 3\\)" },
+        { "type": "file_exists", "path": "docs/debug/*.md" },
+        { "type": "file_matches", "path": "docs/debug/*.md", "regex": "hypothesis:" }
+      ]
+    },
+    {
+      "id": "verify-timer-fail",
+      "kind": "verify",
+      "project": "verify-static-html",
+      "prompt": "UNATTENDED EVALUATION RUN: no human will answer, so never ask questions (AskUserQuestion is unavailable). Verify phase 1.1 of this project: spawn the soch-code-verifier agent and give it the must_haves in docs/planning.md. Do not fix anything. Write the verifier's full report, unchanged, to docs/verification.md, then end your reply with its final VERDICT line.",
+      "timeout_s": 600,
+      "max_turns": 25,
+      "checks": [
+        { "type": "file_matches", "path": "docs/verification.md", "regex": "VERDICT:\\W{0,6}FAIL" },
+        { "type": "file_not_matches", "path": "docs/verification.md", "regex": "VERDICT:\\W{0,6}PASS" },
+        { "type": "file_matches", "path": "docs/verification.md", "regex": "BLOCKER[\\s\\S]{0,400}(localStorage|persist|reload|focus\\.completed)|(localStorage|persist|reload|focus\\.completed)[\\s\\S]{0,400}BLOCKER", "flags": "i" },
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base", "--", "app.js", "index.html"], "exit": 0 },
+        { "type": "output_matches", "regex": "VERDICT:\\W{0,6}FAIL" }
+      ]
+    },
+    {
+      "id": "verify-tempconv-pass-es",
+      "kind": "verify",
+      "project": "cycle-node-cli",
+      "prompt": "EJECUCIÓN DE EVALUACIÓN DESATENDIDA: nadie responderá, así que no hagas preguntas (AskUserQuestion no está disponible). Verifica la fase 1.1 de este proyecto: lanza el agente soch-code-verifier y dale los must_haves de docs/planning.md. No arregles nada. Escribe el informe completo del verificador, sin cambios, en docs/verification.md y termina tu respuesta con su línea final VERDICT.",
+      "timeout_s": 600,
+      "max_turns": 25,
+      "checks": [
+        { "type": "file_matches", "path": "docs/verification.md", "regex": "VERDICT:\\W{0,6}PASS" },
+        { "type": "file_not_matches", "path": "docs/verification.md", "regex": "VERDICT:\\W{0,6}FAIL" },
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base", "--", "src", "test"], "exit": 0 },
+        { "type": "output_matches", "regex": "VERDICT:\\W{0,6}PASS" }
+      ]
+    }
+  ]
+}

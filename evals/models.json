@@ -1,0 +1,6 @@
+{
+  "checked": "2026-12-06",
+  "source": "https://docs.anthropic.com/en/docs/about-claude/models/overview",
+  "known": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+  "routed_aliases": ["fable", "opus", "sonnet", "haiku"]
+}
