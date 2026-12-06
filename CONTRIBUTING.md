@@ -49,10 +49,10 @@ Each scored criterion needs evidence from the issue. No evidence, no points. The
 
 ### The merge gates
 
-A pull request merges only when every gate in `scripts/steward-gates.js` passes:
+Every pull request must pass every gate in `scripts/steward-gates.js`. Records then merge alone; a change to text that agents follow (agents, skills, templates, README, CUSTOMIZING) also needs the maintainer's approval:
 
-- **Allowlist** — an automatic merge may only modify existing prose files of the core (agents, `SKILL.md` files, kickoff templates, a few docs), the known-models list and the version line of the two manifests. Any other path, and any added, deleted, renamed, linked or binary file, needs the maintainer. `.github/CODEOWNERS` enforces the same list on GitHub's side.
-- **No new reach** — frontmatter stays as it is except the description, and no added line may mention network calls, links, permissions, secrets or shell commands.
+- **Allowlist** — a pull request on this path may only modify existing files: records (a few docs, the changelog, the curation log), the known-models list, the version of the two manifests, and the prose of the core. Any other path, and any added, deleted, renamed, linked, executable or binary file, is an exception for the maintainer. `.github/CODEOWNERS` gives every path to the maintainer except the records, so GitHub itself requires the review.
+- **No new reach** — frontmatter stays as it is except the description, and records may not carry links, markup, or lines that mention the network, permissions, secrets or shell commands.
 - **Patch bump** — the version moves by one patch step, and the manifests change only in the version.
 - **Diff size** — within the size and file-count limits.
 - **Budgets** — `scripts/budget.js` passes.
@@ -87,7 +87,7 @@ node evals/run.js --validate
 node scripts/steward-gates.js --base "$(git rev-parse origin/main)"
 ```
 
-The last command compares your branch against `main` (rebase on it first). Exit 0 means pass, 1 means a gate failed, 2 means the change needs the maintainer.
+The last command compares your branch against `main` (rebase on it first). Exit 0 means pass (records only), 3 means pass and waits for the maintainer's review, 1 means a gate failed, 2 means the change is outside the allowlist.
 
 ### Bug reports
 
@@ -148,10 +148,10 @@ Cada criterio puntuado necesita evidencia del issue. Sin evidencia, no hay punto
 
 ### Las compuertas de merge
 
-Un pull request se fusiona solo cuando pasan todas las compuertas de `scripts/steward-gates.js`:
+Todo pull request debe pasar todas las compuertas de `scripts/steward-gates.js`. Después los registros se fusionan solos; un cambio al texto que siguen los agentes (agentes, skills, plantillas, README, CUSTOMIZING) necesita además la aprobación del mantenedor:
 
-- **Lista blanca** — un merge automático solo puede modificar archivos de prosa existentes del núcleo (agentes, archivos `SKILL.md`, plantillas de kickoff, algunos docs), la lista de modelos conocidos y la línea de versión de los dos manifiestos. Cualquier otra ruta, y cualquier archivo agregado, borrado, renombrado, enlazado o binario, necesita al mantenedor. `.github/CODEOWNERS` aplica la misma lista del lado de GitHub.
-- **Sin alcance nuevo** — el frontmatter queda como está salvo la descripción, y ninguna línea agregada puede mencionar llamadas de red, enlaces, permisos, secretos o comandos de shell.
+- **Lista blanca** — un pull request por esta vía solo puede modificar archivos existentes: registros (algunos docs, el changelog, el registro de curación), la lista de modelos conocidos, la versión de los dos manifiestos y la prosa del núcleo. Cualquier otra ruta, y cualquier archivo agregado, borrado, renombrado, enlazado, ejecutable o binario, es una excepción para el mantenedor. `.github/CODEOWNERS` le da todas las rutas al mantenedor salvo los registros, así que el propio GitHub exige la revisión.
+- **Sin alcance nuevo** — el frontmatter queda como está salvo la descripción, y los registros no pueden llevar enlaces, marcado ni líneas que mencionen la red, permisos, secretos o comandos de shell.
 - **Bump patch** — la versión sube un paso patch, y los manifiestos cambian solo en la versión.
 - **Tamaño del diff** — dentro de los límites de tamaño y de cantidad de archivos.
 - **Presupuestos** — `scripts/budget.js` pasa.
@@ -186,7 +186,7 @@ node evals/run.js --validate
 node scripts/steward-gates.js --base "$(git rev-parse origin/main)"
 ```
 
-El último comando compara tu rama con `main` (haz rebase sobre ella primero). Salida 0 significa que pasa, 1 que falló una compuerta, 2 que el cambio necesita al mantenedor.
+El último comando compara tu rama con `main` (haz rebase sobre ella primero). Salida 0 significa que pasa (solo registros), 3 que pasa y espera la revisión del mantenedor, 1 que falló una compuerta, 2 que el cambio está fuera de la lista blanca.
 
 ### Reportes de bugs
 

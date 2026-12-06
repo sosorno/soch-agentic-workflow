@@ -3,26 +3,19 @@
 # maintainer's review, so it can never merge automatically.
 *                                        @sosorno
 
-# The only paths a pull request may change without that review — the auto-merge allowlist.
-# A pattern with no owner removes ownership. Keep in step with scripts/steward-gates.js, which also
+# The only paths a pull request may change without that review: records, never instructions.
+# A pattern with no owner removes ownership. Keep in step with AUTO in scripts/steward-gates.js, which also
 # requires that these files are only MODIFIED (never added, deleted, renamed or linked).
-/agents/*.md
-/skills/*/SKILL.md
-/skills/soch-kickoff/templates/*.md
+# Agents, skills, templates, README and CUSTOMIZING stay owned: text that agents follow always gets a review.
 /docs/decisions.md
 /docs/learnings.md
 /docs/roadmap.md
 /docs/state.md
 /docs/suggestions.md
 /docs/planning.md
-/docs/language.md
-/README.md
-/CUSTOMIZING.md
 /CHANGELOG.md
 /CURATION_LOG.md
 /package.json
 /.claude-plugin/plugin.json
 /evals/models.json
 
-# Back under the maintainer: the rubric the steward scores with.
-/skills/soch-curate/                     @sosorno

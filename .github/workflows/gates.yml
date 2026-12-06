@@ -2,8 +2,9 @@ name: gates
 
 # The merge gates of docs/constitution.md (D-024). Runs on every pull request, and by dispatch on a
 # steward branch (pull requests opened by the Actions token do not trigger workflows by themselves).
-# Both jobs are required checks on main. Neither is ever skipped: a job that cannot prove the change
-# is safe fails. The maintainer merges exceptions with the admin bypass.
+# Both jobs are required checks on main. A job that cannot prove the change is safe fails. `gates` passes
+# for a change that is either records only, or prose that then waits for the maintainer's code-owner
+# review. The maintainer merges everything else with the admin bypass.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
@@ -42,6 +43,8 @@ jobs:
             git cat-file blob "$base:scripts/$f" > "$RUNNER_TEMP/gates/$f"
           done
           node "$RUNNER_TEMP/gates/steward-gates.js" --base "$base" --json > "$RUNNER_TEMP/gates.json" || code=$?
+          # 3 = REVIEW: every gate holds and the change waits for the maintainer's code-owner review
+          [ "${code:-0}" = "3" ] && code=0
           cat "$RUNNER_TEMP/gates.json"
           cat "$RUNNER_TEMP/gates.json" >> "$GITHUB_STEP_SUMMARY"
           echo "behaviour=$(node -p "require(process.argv[1]).behaviour ? 'yes' : 'no'" "$RUNNER_TEMP/gates.json")" >> "$GITHUB_OUTPUT"
@@ -52,6 +55,9 @@ jobs:
     needs: gates
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # The credential lives in this environment. Give it a required reviewer, and the suite runs on a
+    # pull request's text only after the maintainer has looked at it.
+    environment: ${{ needs.gates.outputs.behaviour == 'yes' && 'evals' || '' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -60,6 +66,8 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 24
+      - if: needs.gates.outputs.behaviour == 'yes'
+        run: npm install -g @anthropic-ai/claude-code@2.1.337
       - name: Run the suite and compare with the baseline
         if: needs.gates.outputs.behaviour == 'yes'
         env:
@@ -67,6 +75,5 @@ jobs:
         run: |
           if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo "No evaluation credential here: agents or skills changed, so this cannot merge automatically."; exit 1; fi
           if [ ! -f evals/baseline.json ]; then echo "evals/baseline.json is missing: nothing to compare with."; exit 1; fi
-          npm install -g @anthropic-ai/claude-code@2.1.337
           node evals/run.js --run --models sonnet,opus --budget 5 --out "$RUNNER_TEMP/evals.json"
           node evals/run.js --compare "$RUNNER_TEMP/evals.json"

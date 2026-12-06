@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-06T18:07:32.167Z",
+  "soch_version": "1.0.0",
+  "claude_version": "2.1.337 (Claude Code)",
+  "pinned_subagents": false,
+  "models": {
+    "sonnet": {
+      "success_rate": 0.8,
+      "total_cost_usd": 1.9563,
+      "total_seconds": 285.4,
+      "cases": {
+        "kickoff-tally": {
+          "kind": "kickoff",
+          "pass": true,
+          "failed_checks": [],
+          "seconds": 38.7,
+          "cost_usd": 0.2147376,
+          "turns": 5,
+          "error": null
+        },
+        "cycle-kelvin": {
+          "kind": "cycle",
+          "pass": true,
+          "failed_checks": [],
+          "seconds": 67.1,
+          "cost_usd": 0.42041190000000006,
+          "turns": 1,
+          "error": null
+        },
+        "debug-median": {
+          "kind": "debug",
+          "pass": true,
+          "failed_checks": [],
+          "seconds": 114.2,
+          "cost_usd": 0.9075337999999998,
+          "turns": 2,
+          "error": null
+        },
+        "verify-timer-fail": {
+          "kind": "verify",
+          "pass": true,
+          "failed_checks": [],
+          "seconds": 26.9,
+          "cost_usd": 0.20249789999999995,
+          "turns": 2,
+          "error": null
+        },
+        "verify-tempconv-pass-es": {
+          "kind": "verify",
+          "pass": false,
+          "failed_checks": [
+            "file_matches docs/verification.md /VERDICT:\\W{0,6}PASS/",
+            "file_not_matches docs/verification.md /VERDICT:\\W{0,6}FAIL/",
+            "output_matches  /VERDICT:\\W{0,6}PASS/"
+          ],
+          "seconds": 38.5,
+          "cost_usd": 0.2111298,
+          "turns": 4,
+          "error": null
+        }
+      }
+    },
+    "opus": {
+      "success_rate": 1,
+      "total_cost_usd": 4.7825,
+      "total_seconds": 916.1,
+      "cases": {
+        "kickoff-tally": {
+          "kind": "kickoff",
+          "pass": true,
+          "failed_checks": [],
+          "seconds": 53.2,
+          "cost_usd": 0.46260419999999997,
+          "turns": 6,
+          "error": null
+        },
+        "cycle-kelvin": {
+          "kind": "cycle",
+          "pass": true,
+          "failed_checks": [],
+          "seconds": 472.7,
+          "cost_usd": 1.4016019999999993,
+          "turns": 18,
+          "error": null
+        },
+        "debug-median": {
+          "kind": "debug",
+          "pass": true,
+          "failed_checks": [],
+          "seconds": 299.4,
+          "cost_usd": 2.1745322000000002,
+          "turns": 12,
+          "error": null
+        },
+        "verify-timer-fail": {
+          "kind": "verify",
+          "pass": true,
+          "failed_checks": [],
+          "seconds": 44.6,
+          "cost_usd": 0.3777979000000001,
+          "turns": 4,
+          "error": null
+        },
+        "verify-tempconv-pass-es": {
+          "kind": "verify",
+          "pass": true,
+          "failed_checks": [],
+          "seconds": 46.2,
+          "cost_usd": 0.3659273,
+          "turns": 5,
+          "error": null
+        }
+      }
+    }
+  }
+}

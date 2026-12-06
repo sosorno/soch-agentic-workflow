@@ -286,6 +286,10 @@ if ((flags.project || flags.local) && !planLocal() && flags.local) {
 // lstat each component below the project root, real parent must be inside it. Global: the entry.
 const ROOT = process.cwd();
 const PROJ = flags.project || flags.local;
+// the layer itself must be real folders: a link at .soch or its two folders would pull outside files in
+for (const q of [SOCH, path.join(SOCH, 'agents.local'), path.join(SOCH, 'skills.local')]) {
+  if (PROJ && fs.lstatSync(q, { throwIfNoEntry: false })?.isSymbolicLink()) { console.error(`  x ${q} is a symbolic link or junction — nothing was written.`); process.exit(1); }
+}
 const linkProblem = (p) => {
   for (let q = p; PROJ ? q !== ROOT && q !== path.dirname(q) : q === p; q = path.dirname(q)) {
     if (fs.lstatSync(q, { throwIfNoEntry: false })?.isSymbolicLink()) return `${q} is a symbolic link or junction`;

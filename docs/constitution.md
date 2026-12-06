@@ -25,19 +25,19 @@ A budget is raised only by the maintainer, through the exception queue.
 
 ### How a change gets in
 
-1. A candidate arrives as an issue labeled `candidate`. Only candidates filed by the maintainer's account are acted on: a workflow step selects them, and they are the only text the steward's model ever sees. Issues and pull requests from anyone else are never read by the model, never run, and get the label `needs-maintainer`.
+1. A candidate arrives as an issue labeled `candidate`. Only candidates filed by the maintainer's account are acted on: a workflow step selects them, and they are the only text the steward's model ever sees. Candidate issues from anyone else are never shown to the model and get the label `needs-maintainer`. Pull requests from anyone else need the maintainer's review, like any pull request.
 2. The steward scores each candidate with the `/soch-curate` rubric (simplicity, universality, value, vetoes) against these priorities.
 3. An accepted candidate becomes one small, single-purpose pull request. The model has no shell and no GitHub token: it leaves a report and a patch, and a deterministic script (`scripts/steward-publish.js`) validates them and opens the pull request.
-4. The pull request merges only when every gate passes:
-   - CI green (`verify`)
-   - `scripts/verify.js` and the decision-layer test suite
-   - calibration fixtures unchanged, or still valid
-   - evaluation suite with no regression (`evals/`)
-   - budgets respected (`scripts/budget.js`)
-   - diff under the size limit, and only the auto-merge allowlist touched (`scripts/steward-gates.js`): existing prose files of the core, modified in place — nothing added, deleted, renamed or executable
-5. Each merge is one squash commit with a patch release and a note that gives the reason.
-6. If CI or the evaluation suite gets worse after a merge, the steward reverts its own change and logs it.
-7. With no candidates and no new models, the steward makes no commits.
+4. Every pull request must pass every gate:
+   - CI green (`verify`): `scripts/verify.js` with the decision-layer, installer and redaction test suites, the budgets (`scripts/budget.js`), and the evaluation suite's offline validation
+   - `scripts/steward-gates.js`: only existing files on the allowlist, modified in place — nothing added, deleted, renamed, linked or executable; frontmatter unchanged except the description; a patch bump only; the diff under the size limit; no growth of the shipped core unless the change fixes a bug
+   - the evaluation suite with no regression against `evals/baseline.json`, when agents or skills changed
+5. Then one of two things happens, and the gate script decides which, not the model:
+   - **Records merge alone.** The curation log, the changelog, the decision and learning docs, the known-models list. GitHub merges them when the checks are green.
+   - **Text that agents follow waits for one approval.** Agents, skills, templates, README, CUSTOMIZING. The pull request is ready, tested and labeled `needs-maintainer`; it merges when the maintainer approves it. No model and no word list can be the judge of instructions that run on other people's machines, so a person reads them. That is the whole of the maintainer's routine work.
+6. Each merge that changes agents or skills is one squash commit with a patch release and a note that gives the reason.
+7. If CI or the evaluation suite gets worse right after a steward merge, the steward opens the revert and logs it. A revert of records merges alone; a revert of agent or skill text waits for the same approval.
+8. With no candidates and no new models, the steward makes no commits.
 
 ### Model watch
 
@@ -47,15 +47,16 @@ Every week the steward checks Anthropic's official model list and runs the evalu
 
 These go to the exception queue (label `needs-maintainer`), reviewed by the maintainer with no deadline:
 
+- Any change to an agent, a skill, a template, the README or CUSTOMIZING: prepared by the steward, approved by the maintainer.
 - Code or text from outside contributors.
 - Changes to the installer, network calls, permissions, secrets, or the Jev decision layer.
 - Breaking changes (a major version) and anything over a budget.
 - Changes to this constitution, to the budgets, to the routing table, or to the steward's own gates, rubric (`/soch-curate`), agent or workflows.
-- Anything that is not a modification of an existing prose file on the allowlist: new, deleted or renamed files, scripts, manifests beyond the version, `CLAUDE.md`.
+- Anything that is not a modification of an existing file on the allowlist: new, deleted or renamed files, scripts, manifests beyond the version, `CLAUDE.md`.
 
 ### Transparency
 
-- `CURATION_LOG.md` records every candidate: decision, reason, gates passed, resulting version.
+- `CURATION_LOG.md` records every candidate: decision, reason, what the gates said, resulting version.
 - A weekly summary issue for the maintainer. It asks for nothing except the exception queue.
 
 ## Español
@@ -81,19 +82,19 @@ Un presupuesto solo lo sube el mantenedor, por la cola de excepciones.
 
 ### Cómo entra un cambio
 
-1. Un candidato llega como issue con la etiqueta `candidate`. Solo se actúa sobre candidatos creados por la cuenta del mantenedor: un paso del workflow los selecciona, y son el único texto que ve el modelo del steward. Los issues y pull requests de cualquier otra persona nunca los lee el modelo, nunca se ejecutan, y reciben la etiqueta `needs-maintainer`.
+1. Un candidato llega como issue con la etiqueta `candidate`. Solo se actúa sobre candidatos creados por la cuenta del mantenedor: un paso del workflow los selecciona, y son el único texto que ve el modelo del steward. Los issues candidatos de cualquier otra persona nunca se le muestran al modelo y reciben la etiqueta `needs-maintainer`. Los pull requests de cualquier otra persona necesitan la revisión del mantenedor, como todo pull request.
 2. El steward puntúa cada candidato con la rúbrica de `/soch-curate` (simplicidad, universalidad, valor, vetos) contra estas prioridades.
 3. Un candidato aceptado se convierte en un pull request pequeño y de un solo propósito. El modelo no tiene shell ni token de GitHub: deja un reporte y un parche, y un script determinista (`scripts/steward-publish.js`) los valida y abre el pull request.
-4. El pull request se fusiona solo cuando pasan todas las compuertas:
-   - CI en verde (`verify`)
-   - `scripts/verify.js` y la suite de pruebas de la capa de decisión
-   - fixtures de calibración sin cambios, o todavía válidos
-   - suite de evaluación sin regresión (`evals/`)
-   - presupuestos respetados (`scripts/budget.js`)
-   - diff bajo el tamaño máximo y solo dentro de la lista blanca de auto-merge (`scripts/steward-gates.js`): archivos de prosa existentes del núcleo, modificados en su lugar — nada agregado, borrado, renombrado ni ejecutable
-5. Cada merge es un commit squash con release patch y una nota que explica la razón.
-6. Si después del merge el CI o la suite de evaluación empeoran, el steward revierte su propio cambio y lo registra.
-7. Sin candidatos ni modelos nuevos, el steward no hace commits.
+4. Todo pull request debe pasar todas las compuertas:
+   - CI en verde (`verify`): `scripts/verify.js` con las suites de prueba de la capa de decisión, del instalador y de la redacción, los presupuestos (`scripts/budget.js`) y la validación sin conexión de la suite de evaluación
+   - `scripts/steward-gates.js`: solo archivos existentes de la lista blanca, modificados en su lugar — nada agregado, borrado, renombrado, enlazado ni ejecutable; frontmatter sin cambios salvo la descripción; solo un bump patch; el diff bajo el tamaño máximo; el núcleo entregado no crece salvo que el cambio corrija un bug
+   - la suite de evaluación sin regresión frente a `evals/baseline.json`, cuando cambian agentes o skills
+5. Después pasa una de dos cosas, y lo decide el script de compuertas, no el modelo:
+   - **Los registros se fusionan solos.** El registro de curación, el changelog, los docs de decisiones y aprendizajes, la lista de modelos conocidos. GitHub los fusiona cuando los chequeos están en verde.
+   - **El texto que siguen los agentes espera una aprobación.** Agentes, skills, plantillas, README, CUSTOMIZING. El pull request queda listo, probado y con la etiqueta `needs-maintainer`; se fusiona cuando el mantenedor lo aprueba. Ningún modelo y ninguna lista de palabras puede juzgar instrucciones que corren en las máquinas de otras personas, así que las lee una persona. Ese es todo el trabajo de rutina del mantenedor.
+6. Cada merge que cambia agentes o skills es un commit squash con release patch y una nota que explica la razón.
+7. Si el CI o la suite de evaluación empeoran justo después de un merge del steward, el steward abre el revert y lo registra. Un revert de registros se fusiona solo; un revert de texto de agentes o skills espera la misma aprobación.
+8. Sin candidatos ni modelos nuevos, el steward no hace commits.
 
 ### Vigilancia de modelos
 
@@ -103,13 +104,14 @@ Cada semana el steward revisa la lista oficial de modelos de Anthropic y corre l
 
 Va a la cola de excepciones (etiqueta `needs-maintainer`), que el mantenedor revisa sin plazo:
 
+- Todo cambio a un agente, una skill, una plantilla, el README o CUSTOMIZING: lo prepara el steward y lo aprueba el mantenedor.
 - Código o texto de contribuidores externos.
 - Cambios al instalador, a llamadas de red, a permisos, a secretos o a la capa de decisión Jev.
 - Cambios que rompen compatibilidad (versión major) y todo lo que exceda un presupuesto.
 - Cambios a esta constitución, a los presupuestos, a la tabla de ruteo, o a las compuertas, la rúbrica (`/soch-curate`), el agente o los workflows del propio steward.
-- Todo lo que no sea modificar un archivo de prosa existente de la lista blanca: archivos nuevos, borrados o renombrados, scripts, manifiestos más allá de la versión, `CLAUDE.md`.
+- Todo lo que no sea modificar un archivo existente de la lista blanca: archivos nuevos, borrados o renombrados, scripts, manifiestos más allá de la versión, `CLAUDE.md`.
 
 ### Transparencia
 
-- `CURATION_LOG.md` registra cada candidato: decisión, razón, compuertas pasadas y versión resultante.
+- `CURATION_LOG.md` registra cada candidato: decisión, razón, lo que dijeron las compuertas y versión resultante.
 - Un issue de resumen semanal para el mantenedor. No pide nada salvo la cola de excepciones.

@@ -702,9 +702,9 @@ function read019(rel) {
     const rules = owners.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => l.split(/\s+/));
     if (!rules.length || rules[0][0] !== '*' || rules[0].length < 2) failures.push(".github/CODEOWNERS: the first rule must give '*' to the maintainer");
     const free = rules.filter((r) => r.length === 1).map((r) => r[0]).sort().join(' ');
-    const expected = ['/.claude-plugin/plugin.json', '/CHANGELOG.md', '/CURATION_LOG.md', '/CUSTOMIZING.md', '/README.md', '/agents/*.md', '/docs/decisions.md', '/docs/language.md', '/docs/learnings.md', '/docs/planning.md', '/docs/roadmap.md', '/docs/state.md', '/docs/suggestions.md', '/evals/models.json', '/package.json', '/skills/*/SKILL.md', '/skills/soch-kickoff/templates/*.md'].sort().join(' ');
+    const expected = ['/.claude-plugin/plugin.json', '/CHANGELOG.md', '/CURATION_LOG.md', '/docs/decisions.md', '/docs/learnings.md', '/docs/planning.md', '/docs/roadmap.md', '/docs/state.md', '/docs/suggestions.md', '/evals/models.json', '/package.json'].sort().join(' ');
     if (free !== expected) failures.push('.github/CODEOWNERS: the ownerless (auto-merge) paths differ from the allowlist pinned in verify.js');
-    if (!rules.some((r) => r[0] === '/skills/soch-curate/' && r.length > 1)) failures.push('.github/CODEOWNERS: /skills/soch-curate/ must be owned (the rubric)');
+    if (rules.some((r) => r.length === 1 && /agents|skills|README|CUSTOMIZING|CLAUDE/.test(r[0]))) failures.push('.github/CODEOWNERS: text that agents follow must stay owned by the maintainer (D-024)');
   }
 }
 
