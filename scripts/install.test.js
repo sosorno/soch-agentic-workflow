@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * install.test.js — behavioral suite for bin/install.js and the D-023 local layer, IT-0..IT-29.
+ * install.test.js — behavioral suite for bin/install.js and the D-023 local layer, IT-0..IT-32.
  * Zero-dependency: every case builds a temp project (cwd) and a temp global dir passed as
  * CLAUDE_CONFIG_DIR, spawns the installer with --no-archify, and cleans up. The repo is
  * never written. Key invariant: installs/updates/uninstalls never touch ./.soch.
@@ -20,6 +20,7 @@ const CORE_AGENTS = fs.readdirSync(path.join(REPO, 'agents')).filter((f) => f.st
 const CORE_SKILLS = fs.readdirSync(path.join(REPO, 'skills')).filter((d) => d.startsWith('soch-'));
 const CORE_ITEMS = CORE_AGENTS.length + CORE_SKILLS.length + 1; // + soch-decide/
 const SRC_EXEC = path.join(REPO, 'agents', 'soch-executor.md');
+const SRC_RES = path.join(REPO, 'agents', 'soch-researcher.md');
 
 // --- helpers ---------------------------------------------------------------------
 function check(cond, why) { if (!cond) throw new Error(why); }
@@ -104,13 +105,13 @@ it(() => withEnv(({ run, claude }) => {
 
 // IT-2 profile rewrites model+effort of the INSTALLED copy; repo source byte-identical; EOLs kept.
 it(() => withEnv(({ run, proj, claude }) => {
-  const srcBefore = fs.readFileSync(SRC_EXEC);
-  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'sonnet', effort: 'high' }, 'soch-planner': { effort: 'max' } } }));
+  const srcBefore = fs.readFileSync(SRC_RES);
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-researcher': { model: 'sonnet', effort: 'high' }, 'soch-planner': { effort: 'max' } } }));
   const r = run('--project');
   check(r.code === 0, `exit ${r.code}: ${r.out}`);
-  check(r.out.includes('~ agents/soch-executor.md  (profile: model sonnet, effort high)'), 'profile line not printed');
+  check(r.out.includes('~ agents/soch-researcher.md  (profile: model sonnet, effort high)'), 'profile line not printed');
   check(doneCount(r.out) === CORE_ITEMS, 'profile rewrite changed the item count');
-  const got = fs.readFileSync(path.join(claude, 'agents', 'soch-executor.md'), 'utf8').replace(MARKER, '');
+  const got = fs.readFileSync(path.join(claude, 'agents', 'soch-researcher.md'), 'utf8').replace(MARKER, '');
   check(fm(got, 'model') === 'sonnet' && fm(got, 'effort') === 'high', 'model/effort not rewritten');
   const src = srcBefore.toString('utf8');
   check(got.replace(/^model: .*$/m, '').replace(/^effort: .*$/m, '') === src.replace(/^model: .*$/m, '').replace(/^effort: .*$/m, ''), 'more than model/effort (+ marker line) changed');
@@ -118,18 +119,18 @@ it(() => withEnv(({ run, proj, claude }) => {
   const planner = fs.readFileSync(path.join(claude, 'agents', 'soch-planner.md'), 'utf8');
   const plannerSrc = fs.readFileSync(path.join(REPO, 'agents', 'soch-planner.md'), 'utf8');
   check(fm(planner, 'effort') === 'max' && fm(planner, 'model') === fm(plannerSrc, 'model'), 'effort-only entry wrong');
-  check(fs.readFileSync(SRC_EXEC).equals(srcBefore), 'repo source file modified');
+  check(fs.readFileSync(SRC_RES).equals(srcBefore), 'repo source file modified');
 }));
 
 // IT-3 local agent overrides a core agent by name; the profile does not alter it.
 it(() => withEnv(({ run, proj, claude }) => {
-  write(proj, '.soch/agents.local/soch-executor.md', AGENT('soch-executor'));
-  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'opus' } } }));
+  write(proj, '.soch/agents.local/soch-researcher.md', AGENT('soch-researcher'));
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-researcher': { model: 'opus' } } }));
   const r = run('--project');
   check(r.code === 0, `exit ${r.code}: ${r.out}`);
-  check(r.out.includes('^ agents/soch-executor.md  (local)'), 'local line not printed');
+  check(r.out.includes('^ agents/soch-researcher.md  (local)'), 'local line not printed');
   check(r.out.includes('profile not applied'), 'skip note not printed');
-  check(fs.readFileSync(path.join(claude, 'agents', 'soch-executor.md'), 'utf8') === AGENT('soch-executor'), 'local agent not byte-copied');
+  check(fs.readFileSync(path.join(claude, 'agents', 'soch-researcher.md'), 'utf8') === AGENT('soch-researcher'), 'local agent not byte-copied');
 }));
 
 // IT-4 new local agent and new local skill (with nested file) are added; core skill overridable.
@@ -169,10 +170,10 @@ it(() => {
     ['{"langauge":"en"}', 'unknown key "langauge"'],
     ['{"language":"fr"}', 'language "fr"'],
     ['{"agents":{"soch-nope":{"model":"opus"}}}', 'not a core agent'],
-    ['{"agents":{"soch-executor":{"model":"gpt"}}}', 'agents.soch-executor.model "gpt"'],
-    ['{"agents":{"soch-executor":{"effort":"extreme"}}}', 'agents.soch-executor.effort "extreme"'],
-    ['{"agents":{"soch-executor":{"tools":"Read"}}}', 'unknown key "tools"'],
-    ['{"agents":{"soch-executor":{}}}', 'must be an object setting model and/or effort'],
+    ['{"agents":{"soch-researcher":{"model":"gpt"}}}', 'agents.soch-researcher.model "gpt"'],
+    ['{"agents":{"soch-researcher":{"effort":"extreme"}}}', 'agents.soch-researcher.effort "extreme"'],
+    ['{"agents":{"soch-researcher":{"tools":"Read"}}}', 'unknown key "tools"'],
+    ['{"agents":{"soch-researcher":{}}}', 'must be an object setting model and/or effort'],
     ['{"agents":[]}', 'agents must be an object'],
     ['{"routing":{"cutoffs":[7.5,3]}}', 'routing.cutoffs'],
     ['{"routing":{"cutoffs":[3]}}', 'routing.cutoffs'],
@@ -225,13 +226,13 @@ it(() => {
 
 // IT-8 --local writes only local-layer items (no core, no soch-decide).
 it(() => withEnv(({ run, proj, claude }) => {
-  write(proj, '.soch/profile.json', JSON.stringify({ language: 'auto', agents: { 'soch-executor': { model: 'sonnet' } } }));
+  write(proj, '.soch/profile.json', JSON.stringify({ language: 'auto', agents: { 'soch-researcher': { model: 'sonnet' } } }));
   write(proj, '.soch/agents.local/my-agent.md', AGENT('my-agent'));
   write(proj, '.soch/skills.local/my-skill/SKILL.md', SKILL('my-skill'));
   const r = run('--local');
   check(r.code === 0, `exit ${r.code}: ${r.out}`);
-  check(same(Object.keys(tree(claude)).sort(), ['agents/', 'agents/my-agent.md', 'agents/soch-executor.md', 'skills/', 'skills/my-skill/', 'skills/my-skill/SKILL.md']), `unexpected tree: ${Object.keys(tree(claude))}`);
-  const got = fs.readFileSync(path.join(claude, 'agents', 'soch-executor.md'), 'utf8');
+  check(same(Object.keys(tree(claude)).sort(), ['agents/', 'agents/my-agent.md', 'agents/soch-researcher.md', 'skills/', 'skills/my-skill/', 'skills/my-skill/SKILL.md']), `unexpected tree: ${Object.keys(tree(claude))}`);
+  const got = fs.readFileSync(path.join(claude, 'agents', 'soch-researcher.md'), 'utf8');
   check(fm(got, 'model') === 'sonnet', 'profile not applied in --local');
   check(!/archify/.test(r.out), 'archify step ran in --local');
   check(doneCount(r.out) === 3, `Done count ${doneCount(r.out)}`);
@@ -267,7 +268,7 @@ it(() => withEnv(({ run, proj, claude, soch }) => {
 
 // IT-11 --dry-run writes nothing (project, local, uninstall).
 it(() => withEnv(({ run, proj, claude, glob }) => {
-  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'sonnet' } } }));
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-researcher': { model: 'sonnet' } } }));
   write(proj, '.soch/agents.local/my-agent.md', AGENT('my-agent'));
   for (const args of [['--project', '--dry-run'], ['--local', '--dry-run'], ['--dry-run']]) {
     const r = run(...args);
@@ -286,14 +287,14 @@ it(() => withEnv(({ run, proj, claude, glob }) => {
 
 // IT-12 a global install run from a project containing .soch ignores it completely.
 it(() => withEnv(({ run, proj, claude, glob }) => {
-  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'sonnet' } } }));
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-researcher': { model: 'sonnet' } } }));
   write(proj, '.soch/agents.local/my-agent.md', AGENT('my-agent'));
   write(proj, '.soch/skills.local/my-skill/SKILL.md', SKILL('my-skill'));
   const r = run();
   check(r.code === 0, `exit ${r.code}: ${r.out}`);
   check(!fs.existsSync(claude), 'project .claude written by a global install');
   check(doneCount(r.out) === CORE_ITEMS, `Done count ${doneCount(r.out)}`);
-  check(fs.readFileSync(path.join(glob, 'agents', 'soch-executor.md')).equals(fs.readFileSync(SRC_EXEC)), 'profile applied globally');
+  check(fs.readFileSync(path.join(glob, 'agents', 'soch-researcher.md')).equals(fs.readFileSync(SRC_RES)), 'profile applied globally');
   check(!fs.existsSync(path.join(glob, 'agents', 'my-agent.md')) && !fs.existsSync(path.join(glob, 'skills', 'my-skill')), 'overlay applied globally');
   // An invalid .soch must not block a global install either.
   write(proj, '.soch/profile.json', '{bad');
@@ -309,7 +310,7 @@ it(() => withEnv(({ run, claude }) => {
 
 // IT-14 --local --uninstall removes only the overlay items; a profiled core agent is kept (one note line).
 it(() => withEnv(({ run, proj, claude }) => {
-  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'sonnet' } } }));
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-researcher': { model: 'sonnet' } } }));
   write(proj, '.soch/agents.local/my-agent.md', AGENT('my-agent'));
   write(proj, '.soch/skills.local/my-skill/SKILL.md', SKILL('my-skill'));
   check(run('--local').code === 0, 'local install failed');
@@ -317,8 +318,8 @@ it(() => withEnv(({ run, proj, claude }) => {
   write(proj, '.claude/agents/user-own.md', 'mine');
   const r = run('--local', '--uninstall');
   check(r.code === 0, `exit ${r.code}: ${r.out}`);
-  check(same(Object.keys(tree(claude)).sort(), ['agents/', 'agents/soch-executor.md', 'agents/soch-planner.md', 'agents/user-own.md', 'skills/']), `left: ${Object.keys(tree(claude))}`);
-  check((r.out.match(/kept soch-executor: profile values stay until the next --project install/g) || []).length === 1, `no single kept line: ${r.out}`);
+  check(same(Object.keys(tree(claude)).sort(), ['agents/', 'agents/soch-planner.md', 'agents/soch-researcher.md', 'agents/user-own.md', 'skills/']), `left: ${Object.keys(tree(claude))}`);
+  check((r.out.match(/kept soch-researcher: profile values stay until the next --project install/g) || []).length === 1, `no single kept line: ${r.out}`);
   check(doneCount(r.out) === 2, `Done count ${doneCount(r.out)}`);
 }));
 
@@ -433,9 +434,9 @@ it(() => {
 
 // IT-24 profile marker: one line right after the frontmatter, naming only the overridden keys.
 it(() => withEnv(({ run, proj, claude }) => {
-  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'sonnet', effort: 'high' }, 'soch-planner': { effort: 'max' } } }));
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-researcher': { model: 'sonnet', effort: 'high' }, 'soch-planner': { effort: 'max' } } }));
   check(run('--project').code === 0, 'install failed');
-  for (const [agent, what] of [['soch-executor', 'model sonnet, effort high'], ['soch-planner', 'effort max']]) {
+  for (const [agent, what] of [['soch-researcher', 'model sonnet, effort high'], ['soch-planner', 'effort max']]) {
     const got = fs.readFileSync(path.join(claude, 'agents', `${agent}.md`), 'utf8');
     const src = fs.readFileSync(path.join(REPO, 'agents', `${agent}.md`), 'utf8');
     const end = got.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n/)[0].length;
@@ -540,6 +541,98 @@ it(() => withEnv(({ run, claude }) => {
   const got = tree(path.join(claude, 'soch-decide', 'decisions'));
   const missing = Object.keys(src).filter((k) => got[k] !== src[k]);
   check(Object.keys(src).length && !missing.length, `decisions/ not shipped byte-identical: ${missing.join(', ')}`);
+}));
+
+// D-026: the four variant agents of v0.17.0 are retired; the band sets model/effort per call.
+const VARIANTS = ['soch-executor-lite', 'soch-executor-deep', 'soch-code-verifier-lite', 'soch-code-verifier-deep'];
+
+// IT-30 update from a v0.17.0 layout: the variants go (global, --project); a local one is kept, with a note.
+it(() => {
+  withEnv(({ run, glob }) => {
+    for (const v of VARIANTS) write(glob, `agents/${v}.md`, 'old');
+    write(glob, 'agents/soch-mine.md', AGENT('soch-mine'));
+    write(glob, 'agents/other.md', AGENT('other'));
+    const keep = (t) => Object.fromEntries(Object.entries(tree(t)).filter(([k]) => /^agents\/(soch-mine|other)\.md$/.test(k)));
+    const before = keep(glob);
+    const r = run();
+    check(r.code === 0, `global: exit ${r.code}: ${r.out}`);
+    check(doneCount(r.out) === CORE_ITEMS, `global: Done count ${doneCount(r.out)} != ${CORE_ITEMS}`);
+    for (const v of VARIANTS) {
+      check(!fs.existsSync(path.join(glob, 'agents', `${v}.md`)), `global: ${v} not removed`);
+      check(r.out.includes(`- agents/${v}.md  (retired)`), `global: no (retired) line for ${v}: ${r.out}`);
+    }
+    check(r.out.includes('4 retired core item(s) removed.'), `global: retired count line missing: ${r.out}`);
+    check(Object.keys(before).length === 2 && same(before, keep(glob)), 'global: user or unknown soch-* agents changed');
+  });
+  withEnv(({ run, proj, claude, soch }) => {
+    write(proj, '.soch/agents.local/soch-executor-deep.md', AGENT('soch-executor-deep'));
+    write(proj, '.claude/agents/soch-executor-deep.md', 'stale');
+    const before = tree(soch);
+    const r = run('--project');
+    check(r.code === 0, `--project: exit ${r.code}: ${r.out}`);
+    check(fs.readFileSync(path.join(claude, 'agents', 'soch-executor-deep.md'), 'utf8') === AGENT('soch-executor-deep'), '--project: local agent not installed');
+    check(!r.out.includes('soch-executor-deep.md  (retired)'), `--project: (retired) line for a local agent: ${r.out}`);
+    check((r.out.match(/names an agent retired in 1\.0\.0/g) || []).length === 1, `--project: retired-name note not printed once: ${r.out}`);
+    check(same(before, tree(soch)), '--project: .soch changed');
+  });
+});
+
+// IT-31 routing.bands: a valid profile writes nothing band-related; each malformed shape → one message, nothing written.
+it(() => {
+  withEnv(({ run, proj, claude }) => {
+    write(proj, '.soch/profile.json', '{"routing":{"cutoffs":[3,7.5],"bands":{"lite":{"executor":{"model":"haiku"}},"deep":{"verifier":{"model":"opus","effort":"xhigh"}}}}}');
+    const r = run('--project');
+    check(r.code === 0, `valid bands: exit ${r.code}: ${r.out}`);
+    for (const a of ['soch-executor', 'soch-code-verifier']) {
+      check(fs.readFileSync(path.join(claude, 'agents', `${a}.md`)).equals(fs.readFileSync(path.join(REPO, 'agents', `${a}.md`))), `valid bands: ${a} not a byte copy`);
+    }
+    check(!r.out.includes('~ agents/'), `valid bands: a profile write was printed: ${r.out}`);
+  });
+  const bad = [
+    ['{"routing":{"bands":[]}}', 'routing.bands must be an object'],
+    ['{"routing":{"bands":{"medium":{}}}}', 'unknown band "medium"'],
+    ['{"routing":{"bands":{"deep":{}}}}', 'routing.bands.deep must be an object setting executor and/or verifier'],
+    ['{"routing":{"bands":{"deep":{"auditor":{"model":"opus"}}}}}', 'unknown role "auditor"'],
+    ['{"routing":{"bands":{"lite":{"executor":{}}}}}', 'routing.bands.lite.executor must be an object setting model and/or effort'],
+    ['{"routing":{"bands":{"lite":{"executor":{"tools":"x"}}}}}', 'unknown key "tools"'],
+    ['{"routing":{"bands":{"lite":{"executor":{"model":"inherit"}}}}}', 'routing.bands.lite.executor.model "inherit"'],
+    ['{"routing":{"bands":{"deep":{"verifier":{"effort":"extreme"}}}}}', 'routing.bands.deep.verifier.effort "extreme"'],
+    ['{"agents":{"soch-executor":{"model":"sonnet"}}}', 'routing.bands.<lite|standard|deep>.executor'],
+    ['{"agents":{"soch-code-verifier":{"effort":"high"}}}', 'routing.bands.<lite|standard|deep>.verifier'],
+    ['{"agents":{"soch-executor-lite":{"model":"haiku"}}}', 'routing.bands.lite.executor'],
+    ['{"agents":{"soch-code-verifier-deep":{"model":"opus"}}}', 'routing.bands.deep.verifier'],
+  ];
+  for (const [json, msg] of bad) {
+    withEnv(({ run, proj, claude }) => {
+      write(proj, '.soch/profile.json', json);
+      const r = run('--project');
+      check(r.code === 1, `${json}: exit ${r.code}`);
+      const lines = r.out.match(/^ {2}x .*$/gm) || [];
+      check(lines.length === 1 && lines[0].includes(msg), `${json}: expected one line with ${JSON.stringify(msg)}: ${r.out}`);
+      check(!fs.existsSync(claude), `${json}: .claude was written`);
+    });
+  }
+});
+
+// IT-32 profiles/no-fable.json: no fable, maps every fable slot of routing.json, installs without fable.
+it(() => withEnv(({ run, proj, claude }) => {
+  const text = fs.readFileSync(path.join(REPO, 'profiles', 'no-fable.json'), 'utf8');
+  const prof = JSON.parse(text);
+  check(!/fable/.test(text), 'no-fable profile names fable');
+  const routing = JSON.parse(fs.readFileSync(path.join(REPO, 'scripts', 'routing.json'), 'utf8'));
+  for (const [name, [model]] of Object.entries(routing.agents)) {
+    if (model === 'fable') check(prof.agents?.[name]?.model, `no-fable profile lacks agents.${name}.model`);
+  }
+  for (const band of ['lite', 'standard', 'deep']) {
+    for (const [role, [model]] of Object.entries(routing.bands[band])) {
+      if (model === 'fable') check(prof.routing?.bands?.[band]?.[role]?.model, `no-fable profile lacks routing.bands.${band}.${role}.model`);
+    }
+  }
+  write(proj, '.soch/profile.json', text);
+  const r = run('--project');
+  check(r.code === 0, `--project with no-fable: exit ${r.code}: ${r.out}`);
+  const fableAgents = fs.readdirSync(path.join(claude, 'agents')).filter((f) => f.endsWith('.md') && fm(fs.readFileSync(path.join(claude, 'agents', f), 'utf8'), 'model') === 'fable');
+  check(!fableAgents.length, `installed agents still declare fable: ${fableAgents.join(', ')}`);
 }));
 
 // --- runner --------------------------------------------------------------------------

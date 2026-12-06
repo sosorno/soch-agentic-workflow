@@ -13,7 +13,7 @@ soch has two layers:
 
 ```
 .soch/
-├── profile.json          language, per-agent model and effort, routing cut-offs
+├── profile.json          language, per-agent model and effort, routing cut-offs and bands
 ├── agents.local/
 │   └── <name>.md         a new agent, or a replacement for a core agent of the same name
 ├── skills.local/
@@ -31,10 +31,15 @@ A complete example:
 {
   "language": "es",
   "agents": {
-    "soch-executor": { "model": "sonnet", "effort": "medium" },
     "soch-researcher": { "effort": "high" }
   },
-  "routing": { "cutoffs": [2.5, 7] }
+  "routing": {
+    "cutoffs": [2.5, 7],
+    "bands": {
+      "lite": { "executor": { "model": "haiku" } },
+      "deep": { "verifier": { "effort": "max" } }
+    }
+  }
 }
 ```
 
@@ -43,11 +48,19 @@ Every key is optional. Unknown keys are an error.
 | Key | Allowed values | Effect |
 |---|---|---|
 | `language` | `auto`, `en`, `es` | Read by the routing step of `/soch-cycle` and by soch-orchestrator (which `/soch-fleet` uses): `en` or `es` fixes the language they reply in, instead of detecting it from what you write. Other skills and agents keep detecting it. `auto` (or no key) keeps detection. |
-| `agents.<name>.model` | `fable`, `opus`, `sonnet`, `haiku`, `inherit` | Rewrites the `model:` line of the installed copy of that agent. `<name>` must be a core agent, for example `soch-executor`. |
+| `agents.<name>.model` | `fable`, `opus`, `sonnet`, `haiku`, `inherit` | Rewrites the `model:` line of the installed copy of that agent. `<name>` must be a core agent other than `soch-executor` and `soch-code-verifier`, for example `soch-researcher`. |
 | `agents.<name>.effort` | `low`, `medium`, `high`, `xhigh`, `max`, `inherit` | Rewrites the `effort:` line of the installed copy of that agent. |
-| `routing.cutoffs` | two ascending numbers between 0 and 8, e.g. `[3, 7.5]` | Read by the routing step of `/soch-cycle` and by soch-orchestrator (which `/soch-fleet` uses): they replace the default difficulty band limits (3 and 7.5) that pick the executor and verifier for each task. A Jev score is re-banded with them too. |
+| `routing.cutoffs` | two ascending numbers between 0 and 8, e.g. `[3, 7.5]` | Read by the routing steps of `/soch-cycle`, `/soch-fleet`, `/soch-debug` and soch-orchestrator: they replace the default difficulty band limits (3 and 7.5) that pick each task's band. A Jev score is re-banded with them too. |
+| `routing.bands.<band>.<role>.model` | `fable`, `opus`, `sonnet`, `haiku` | `<band>` is `lite`, `standard` or `deep`; `<role>` is `executor` or `verifier`. Replaces that cell of the band table: the same routing steps read it when they run and pass it on each Agent call to `soch-executor` or `soch-code-verifier`. Nothing is written into the installed agent files. |
+| `routing.bands.<band>.<role>.effort` | `low`, `medium`, `high`, `xhigh`, `max` | Same, for effort. Needs Claude Code 2.1.292 or later (see below). |
 
-Each entry under `agents` must set `model`, `effort`, or both. If the layer has any error, the installer prints every problem and stops before writing anything.
+Each entry under `agents`, and each `<role>` under `routing.bands`, must set `model`, `effort`, or both. `soch-executor` and `soch-code-verifier` get their model and effort from the band of each task, so an `agents` entry for either of them, or for one of the four variant agents that 1.0.0 retired, is an error whose message names the `routing.bands` key to use. If the layer has any error, the installer prints every problem and stops before writing anything.
+
+**Claude Code version.** The band's effort is passed on each call, which needs Claude Code 2.1.292 or later. An earlier version ignores it and runs both agents at the effort in their files, the standard band's: the executor at `medium` (so a deep-band task loses its `high` effort) and the verifier at `high`. The band's model still applies. `effort` values under `routing.bands` are not applied there either.
+
+### Without the top model tier
+
+If your account cannot use `fable`, start from [`profiles/no-fable.json`](profiles/no-fable.json) in the core repo: copy it to `.soch/profile.json` (or merge its keys into the profile you have) and apply with `--project` or `--local`. It moves every `fable` slot to opus: soch-debugger, soch-security-auditor and soch-architect to opus/high, and the deep band's verifier to opus/xhigh, one effort step above the opus/high executor it checks. A global install ignores `.soch/`, so apply it in each project.
 
 ### Applying your changes
 
@@ -78,7 +91,7 @@ Two rules:
 2. Edit your copy.
 3. Apply with `--project` or `--local`, then restart the session.
 
-Your file replaces the core agent in this project. A `profile.json` entry for the same agent is then not applied; the installer says so. Set the model and effort in your file's frontmatter instead.
+Your file replaces the core agent in this project. A `profile.json` entry for the same agent is then not applied; the installer says so. Set the model and effort in your file's frontmatter instead. For `soch-executor` and `soch-code-verifier`, the band's model and effort are passed on every call and win over your file's frontmatter; set them under `routing.bands`.
 
 ### Creating your own skills and agents with `/soch-forge`
 
@@ -142,7 +155,7 @@ soch tiene dos capas:
 
 ```
 .soch/
-├── profile.json          idioma, modelo y esfuerzo por agente, cortes del ruteo
+├── profile.json          idioma, modelo y esfuerzo por agente, cortes y bandas del ruteo
 ├── agents.local/
 │   └── <name>.md         un agente nuevo, o el reemplazo de un agente del núcleo con el mismo nombre
 ├── skills.local/
@@ -160,10 +173,15 @@ Un ejemplo completo:
 {
   "language": "es",
   "agents": {
-    "soch-executor": { "model": "sonnet", "effort": "medium" },
     "soch-researcher": { "effort": "high" }
   },
-  "routing": { "cutoffs": [2.5, 7] }
+  "routing": {
+    "cutoffs": [2.5, 7],
+    "bands": {
+      "lite": { "executor": { "model": "haiku" } },
+      "deep": { "verifier": { "effort": "max" } }
+    }
+  }
 }
 ```
 
@@ -172,11 +190,19 @@ Todas las claves son opcionales. Una clave desconocida es un error.
 | Clave | Valores permitidos | Efecto |
 |---|---|---|
 | `language` | `auto`, `en`, `es` | Lo leen el paso de ruteo de `/soch-cycle` y soch-orchestrator (que usa `/soch-fleet`): `en` o `es` fija el idioma en que responden, en vez de detectarlo por lo que escribes. Las demás skills y agentes siguen detectándolo. `auto` (o sin clave) mantiene la detección. |
-| `agents.<name>.model` | `fable`, `opus`, `sonnet`, `haiku`, `inherit` | Reescribe la línea `model:` de la copia instalada de ese agente. `<name>` debe ser un agente del núcleo, por ejemplo `soch-executor`. |
+| `agents.<name>.model` | `fable`, `opus`, `sonnet`, `haiku`, `inherit` | Reescribe la línea `model:` de la copia instalada de ese agente. `<name>` debe ser un agente del núcleo distinto de `soch-executor` y `soch-code-verifier`, por ejemplo `soch-researcher`. |
 | `agents.<name>.effort` | `low`, `medium`, `high`, `xhigh`, `max`, `inherit` | Reescribe la línea `effort:` de la copia instalada de ese agente. |
-| `routing.cutoffs` | dos números ascendentes entre 0 y 8, p. ej. `[3, 7.5]` | Los leen el paso de ruteo de `/soch-cycle` y soch-orchestrator (que usa `/soch-fleet`): reemplazan los límites de banda de dificultad por defecto (3 y 7.5) que eligen ejecutor y verificador de cada tarea. Un puntaje de Jev también se reubica con ellos. |
+| `routing.cutoffs` | dos números ascendentes entre 0 y 8, p. ej. `[3, 7.5]` | Los leen los pasos de ruteo de `/soch-cycle`, `/soch-fleet`, `/soch-debug` y soch-orchestrator: reemplazan los límites de banda de dificultad por defecto (3 y 7.5) que eligen la banda de cada tarea. Un puntaje de Jev también se reubica con ellos. |
+| `routing.bands.<band>.<role>.model` | `fable`, `opus`, `sonnet`, `haiku` | `<band>` es `lite`, `standard` o `deep`; `<role>` es `executor` o `verifier`. Reemplaza esa celda de la tabla de bandas: los mismos pasos de ruteo la leen al correr y la pasan en cada llamada Agent a `soch-executor` o `soch-code-verifier`. No se escribe nada en los archivos instalados de los agentes. |
+| `routing.bands.<band>.<role>.effort` | `low`, `medium`, `high`, `xhigh`, `max` | Igual, para el esfuerzo. Requiere Claude Code 2.1.292 o posterior (ver abajo). |
 
-Cada entrada bajo `agents` debe definir `model`, `effort` o ambos. Si la capa tiene algún error, el instalador muestra todos los problemas y se detiene antes de escribir nada.
+Cada entrada bajo `agents`, y cada `<role>` bajo `routing.bands`, debe definir `model`, `effort` o ambos. `soch-executor` y `soch-code-verifier` toman su modelo y esfuerzo de la banda de cada tarea, así que una entrada de `agents` para cualquiera de ellos, o para uno de los cuatro agentes variantes que retiró la 1.0.0, es un error cuyo mensaje nombra la clave de `routing.bands` que corresponde. Si la capa tiene algún error, el instalador muestra todos los problemas y se detiene antes de escribir nada.
+
+**Versión de Claude Code.** El esfuerzo de la banda se pasa en cada llamada, lo que requiere Claude Code 2.1.292 o posterior. Una versión anterior lo ignora y corre ambos agentes con el esfuerzo de sus archivos, el de la banda estándar: el ejecutor en `medium` (así una tarea de banda profunda pierde su esfuerzo `high`) y el verificador en `high`. El modelo de la banda sí se aplica. Los valores `effort` bajo `routing.bands` tampoco se aplican allí.
+
+### Sin el nivel de modelo más alto
+
+Si tu cuenta no puede usar `fable`, parte de [`profiles/no-fable.json`](profiles/no-fable.json) del repo central: cópialo a `.soch/profile.json` (o une sus claves al perfil que ya tienes) y aplícalo con `--project` o `--local`. Mueve cada puesto de `fable` a opus: soch-debugger, soch-security-auditor y soch-architect a opus/high, y el verificador de la banda profunda a opus/xhigh, un paso de esfuerzo por encima del ejecutor opus/high que revisa. Una instalación global ignora `.soch/`, así que aplícalo en cada proyecto.
 
 ### Aplicar tus cambios
 
@@ -207,7 +233,7 @@ Dos reglas:
 2. Edita tu copia.
 3. Aplica con `--project` o `--local` y reinicia la sesión.
 
-Tu archivo reemplaza al agente del núcleo en este proyecto. Una entrada de `profile.json` para ese mismo agente ya no se aplica; el instalador lo avisa. Define el modelo y el esfuerzo en el frontmatter de tu archivo.
+Tu archivo reemplaza al agente del núcleo en este proyecto. Una entrada de `profile.json` para ese mismo agente ya no se aplica; el instalador lo avisa. Define el modelo y el esfuerzo en el frontmatter de tu archivo. Para `soch-executor` y `soch-code-verifier`, el modelo y el esfuerzo de la banda se pasan en cada llamada y ganan sobre el frontmatter de tu archivo; defínelos bajo `routing.bands`.
 
 ### Crear tus propias skills y agentes con `/soch-forge`
 

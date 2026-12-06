@@ -1,0 +1,12 @@
+{
+  "agents": {
+    "soch-architect": { "model": "opus", "effort": "high" },
+    "soch-debugger": { "model": "opus", "effort": "high" },
+    "soch-security-auditor": { "model": "opus", "effort": "high" }
+  },
+  "routing": {
+    "bands": {
+      "deep": { "verifier": { "model": "opus", "effort": "xhigh" } }
+    }
+  }
+}

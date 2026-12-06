@@ -38,8 +38,9 @@
  * Local layer (D-023): per-project customization lives in <project>/.soch/, owned by
  * the user. The installer only READS it — never writes, deletes or renames under it.
  *   .soch/profile.json                  {"language":"auto|en|es",
- *                                         "agents":{"soch-executor":{"model":"sonnet","effort":"medium"}},
- *                                         "routing":{"cutoffs":[3,7.5]}}   (all keys optional)
+ *                                         "agents":{"soch-researcher":{"effort":"high"}},
+ *                                         "routing":{"cutoffs":[3,7.5],"bands":{"deep":{"verifier":{"model":"opus","effort":"xhigh"}}}}}
+ *                                         (all keys optional)
  *   .soch/agents.local/<name>.md        overrides a core agent of that name, or adds one
  *   .soch/skills.local/<name>/SKILL.md  same for skills (local wins by name)
  * --project applies it after copying the core; --local applies only it (core installed
@@ -47,6 +48,9 @@
  * copy of the agent, plus a marker line under its frontmatter; a local agent overriding
  * a core one is not touched by the profile. --local --uninstall removes only overlay items
  * (profiled core agents stay until the next --project run). Links in .soch/ are refused.
+ * routing.bands is only validated here: the routing steps read it at run time and pass it per
+ * Agent call (D-026). agents.soch-executor, agents.soch-code-verifier and retired agent names
+ * are errors.
  * Invalid layer → exit 1 before writing anything. Note: a personal ~/.claude skill wins
  * over a project skill of the same name (agents: project wins) — the installer warns.
  *
@@ -65,7 +69,7 @@ const NAMESPACE = 'soch-';
 const ARCHIFY_REPO = 'https://github.com/tt-a1i/archify';
 const ARCHIFY_MANUAL = 'npx skills add tt-a1i/archify -g   (the skill is the repo\'s archify/ subfolder → ~/.claude/skills/archify)';
 // Core items a release retired (D-025); an install/update removes a stale copy. Append-only.
-const RETIRED = ['skills/soch-retro'];
+const RETIRED = ['skills/soch-retro', 'agents/soch-executor-lite.md', 'agents/soch-executor-deep.md', 'agents/soch-code-verifier-lite.md', 'agents/soch-code-verifier-deep.md'];
 const RETIRED_RE = /^(skills\/soch-[a-z0-9-]+|agents\/soch-[a-z0-9-]+\.md)$/;
 if (!RETIRED.every((e) => RETIRED_RE.test(e))) {
   console.error('bug: bad RETIRED entry');
@@ -161,6 +165,11 @@ const ENUMS = {
   model: ['fable', 'opus', 'sonnet', 'haiku', 'inherit'],
   effort: ['low', 'medium', 'high', 'xhigh', 'max', 'inherit'],
 };
+// D-026 — one executor and one verifier take the band's model/effort per Agent call.
+const BANDED = { 'soch-executor': 'executor', 'soch-code-verifier': 'verifier' };
+const BANDS = ['lite', 'standard', 'deep'];
+const CALL = { model: ['fable', 'opus', 'sonnet', 'haiku'], effort: ['low', 'medium', 'high', 'xhigh', 'max'] };
+const RETIRED_AGENTS = RETIRED.filter((e) => e.startsWith('agents/')).map((e) => path.basename(e, '.md'));
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const show = (v) => { const s = String(JSON.stringify(v)); return s.length > 40 ? `${s.slice(0, 37)}...` : s; };
 const oneOf = (k) => `expected one of ${ENUMS[k].join('|')}`;
@@ -178,7 +187,11 @@ function readProfile(errs) {
   else if ('agents' in p) {
     const core = fs.readdirSync(path.join(REPO_ROOT, 'agents')).filter((f) => f.startsWith(NAMESPACE) && f.endsWith('.md')).map((f) => f.slice(0, -3));
     for (const [name, set] of Object.entries(p.agents)) {
-      if (!core.includes(name)) e(`agents.${show(name)} is not a core agent (agents/${NAMESPACE}<name>.md)`);
+      if (Object.hasOwn(BANDED, name)) e(`agents.${name} is routed per call by band (D-026) — set routing.bands.<lite|standard|deep>.${BANDED[name]} instead`);
+      else if (RETIRED_AGENTS.includes(name)) {
+        const m = name.match(/^soch-(executor|code-verifier)-(lite|deep)$/);
+        e(m ? `agents.${name} was retired (D-026) — set routing.bands.${m[2]}.${m[1] === 'code-verifier' ? 'verifier' : 'executor'} instead` : `agents.${name} was retired (D-026)`);
+      } else if (!core.includes(name)) e(`agents.${show(name)} is not a core agent (agents/${NAMESPACE}<name>.md)`);
       else if (!isObj(set) || !Object.keys(set).length) e(`agents.${name} must be an object setting model and/or effort`);
       else for (const [k, v] of Object.entries(set)) {
         if (k !== 'model' && k !== 'effort') e(`agents.${name}: unknown key ${show(k)} (allowed: model, effort)`);
@@ -191,12 +204,30 @@ function readProfile(errs) {
     const c = isObj(r) ? r.cutoffs : undefined;
     if (!isObj(r)) e('routing must be an object');
     else {
-      for (const k of Object.keys(r)) if (k !== 'cutoffs') e(`routing: unknown key ${show(k)} (allowed: cutoffs)`);
+      for (const k of Object.keys(r)) if (k !== 'cutoffs' && k !== 'bands') e(`routing: unknown key ${show(k)} (allowed: cutoffs, bands)`);
       const ok = Array.isArray(c) && c.length === 2 && c.every((x) => typeof x === 'number' && x >= 0 && x <= 8) && c[0] < c[1];
       if ('cutoffs' in r && !ok) e(`routing.cutoffs ${show(c)} — expected two ascending numbers within 0..8`);
+      if ('bands' in r) readBands(r.bands, e);
     }
   }
   return p;
+}
+
+// routing.bands.<band>.<executor|verifier>.{model,effort} — validated only; read at run time (D-026).
+function readBands(b, e) {
+  if (!isObj(b)) { e('routing.bands must be an object'); return; }
+  for (const [band, roles] of Object.entries(b)) {
+    if (!BANDS.includes(band)) { e(`routing.bands: unknown band ${show(band)} (allowed: ${BANDS.join(', ')})`); continue; }
+    if (!isObj(roles) || !Object.keys(roles).length) { e(`routing.bands.${band} must be an object setting executor and/or verifier`); continue; }
+    for (const [role, set] of Object.entries(roles)) {
+      if (role !== 'executor' && role !== 'verifier') { e(`routing.bands.${band}: unknown role ${show(role)} (allowed: executor, verifier)`); continue; }
+      if (!isObj(set) || !Object.keys(set).length) { e(`routing.bands.${band}.${role} must be an object setting model and/or effort`); continue; }
+      for (const [k, v] of Object.entries(set)) {
+        if (k !== 'model' && k !== 'effort') e(`routing.bands.${band}.${role}: unknown key ${show(k)} (allowed: model, effort)`);
+        else if (!CALL[k].includes(v)) e(`routing.bands.${band}.${role}.${k} ${show(v)} — expected one of ${CALL[k].join('|')}`);
+      }
+    }
+  }
 }
 
 // Names only: <name>.md files in agents.local, <name>/ folders (with SKILL.md) in skills.local.
@@ -285,6 +316,9 @@ function planLocal() {
       }
     }
     for (const n of ov.agents) plan.push({ action: 'copy', local: true, from: path.join(SOCH, 'agents.local', `${n}.md`), to: path.join(agentsDst, `${n}.md`) });
+    for (const n of ov.agents.filter((a) => RETIRED_AGENTS.includes(a))) {
+      plan.push({ action: 'note', text: `  ! agents/${n}.md: names an agent retired in 1.0.0 (D-026) — nothing routes to it; soch-executor and soch-code-verifier take the band's model and effort per call` });
+    }
     for (const n of ov.skills) {
       plan.push({ action: 'copy', local: true, dir: true, from: path.join(SOCH, 'skills.local', n), to: path.join(skillsDst, n) });
       const globalCopy = path.join(GLOBAL_DIR, 'skills', n);
