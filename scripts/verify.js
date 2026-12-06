@@ -4,6 +4,7 @@
  * Checks the conventions that CLAUDE.md and docs/language.md declare:
  *  1. Every agent has frontmatter with name, description, tools, model (valid tier).
  *  2. Every agent/skill description carries BOTH English and Spanish trigger phrases.
+ *  2b. every /soch-<name> command named in shipped text is an existing skill.
  *  3. Every bilingual doc has both "## English" and "## Español" sections.
  *  4. Plugin manifests parse and versions match package.json.
  *  5. Routing (D-018): the agents/soch-*.md roster equals the ROUTING keys exactly, and
@@ -183,6 +184,27 @@ for (const d of fs.readdirSync(skillsDir)) {
   if (!fm || !fm.name || !fm.description) { failures.push(`skills/${d}: SKILL.md missing name/description`); continue; }
   if (!hasEnglishTriggers(fm.description)) failures.push(`skills/${d}: description lacks English trigger phrasing`);
   if (!hasSpanishTriggers(fm.description)) failures.push(`skills/${d}: description lacks Spanish trigger phrases`);
+}
+
+// 2b: every /soch-<name> command named in shipped text is an existing skill (D-025)
+{
+  const walkMd = (dir) => fs.readdirSync(dir, { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? walkMd(path.join(dir, e.name)) : (e.name.endsWith('.md') ? [path.join(dir, e.name)] : [])));
+  const pluginDir = path.join(ROOT, '.claude-plugin');
+  const shipped = [
+    ...fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md')).map((f) => path.join(agentsDir, f)),
+    ...walkMd(skillsDir),
+    ...['decisions/jev.md', 'README.md', 'CUSTOMIZING.md', 'CONTRIBUTING.md', 'SECURITY.md'].map((rel) => path.join(ROOT, rel)),
+    ...(fs.existsSync(pluginDir) ? fs.readdirSync(pluginDir).filter((f) => f.endsWith('.json')).map((f) => path.join(pluginDir, f)) : []),
+  ];
+  for (const file of shipped) {
+    if (!fs.existsSync(file)) continue;
+    const rel = path.relative(ROOT, file).split(path.sep).join('/');
+    const named = new Set([...fs.readFileSync(file, 'utf8').matchAll(/(?<![\w./-])\/soch-([a-z0-9-]+)/g)].map((m) => m[1]));
+    for (const m of named) {
+      if (!fs.existsSync(path.join(skillsDir, `soch-${m}`, 'SKILL.md'))) failures.push(`${rel}: names /soch-${m}, which is not a skill in skills/ (D-025)`);
+    }
+  }
 }
 
 // 3: bilingual docs (learnings/decisions are language-of-entry per convention, so exempt)

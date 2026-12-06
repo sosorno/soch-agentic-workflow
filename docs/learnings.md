@@ -1,6 +1,6 @@
 # Learnings / Aprendizajes
 
-Captured by soch-retro at session close. Format: **pattern → rule → affected skill/agent**. Entries stay in the language they were written in. / Capturados por soch-retro al cerrar sesión. Formato: **patrón → regla → skill/agente afectado**. Las entradas quedan en su idioma original.
+Captured by soch-close (its retro) at session close. Format: **pattern → rule → affected skill/agent**. Entries stay in the language they were written in. / Capturados por soch-close (su retro) al cerrar sesión. Formato: **patrón → regla → skill/agente afectado**. Las entradas quedan en su idioma original.
 
 ---
 

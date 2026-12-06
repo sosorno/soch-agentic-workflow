@@ -9,7 +9,7 @@ The meta-skill: it generates skills, agents, and loops — it does not do the un
 
 ## Sources
 
-Besides direct requests, check `docs/suggestions.md` for `new`/`iterating` entries — the deferred backlog fed by retro/close is your work queue when the user has slack. When forging from an entry, iterate on its sketch with the user first if it's marked `iterating`, and set its status to `forged` when done.
+Besides direct requests, check `docs/suggestions.md` for `new`/`iterating` entries — the deferred backlog fed by /soch-close is your work queue when the user has slack. When forging from an entry, iterate on its sketch with the user first if it's marked `iterating`, and set its status to `forged` when done.
 
 ## Before generating (the veto questions)
 

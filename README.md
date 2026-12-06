@@ -2,7 +2,7 @@
 
 ## English
 
-A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Fifteen core agents, thirteen skills, file-based state, and goal-backward verification. No sprawl.
+A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Fifteen core agents, twelve skills, file-based state, and goal-backward verification. No sprawl.
 
 **Version 0.17.0** (2026-12-06) — the first public release. soch was developed in a private repository from 2026-07-16 (v0.1.0) to v0.16.3. This repository is a clone of that private repository, published here for the first time with its 20 earlier versions and its history, cleaned of private project details. History: [CHANGELOG.md](CHANGELOG.md).
 
@@ -28,9 +28,8 @@ and then gets out of the way.
 - **`/soch-cycle`** — the working loop: plan → act → verify → document, one milestone phase per cycle, a fresh context per task.
 - **`/soch-clarify`** — the clarity gate's interview: when a phase is too vague to plan, at most two rounds of questions lock scope, expectations and acceptance criteria into `decisions.md` before the planner runs.
 - **`/soch-forge`** — the meta-skill: generates project-specific skills, agents and loops that follow these conventions, into the project's local layer.
-- **`/soch-retro`** — the learning loop: extracts lessons at session close and proposes improvements to the system itself.
 - **`/soch-progress`** — where the project stands, an integrity cross-check, and the exact next command. Adds a read-only portfolio snapshot when `docs/portfolio.md` exists.
-- **`/soch-close`** — a 7-check session close-out so a fresh context loses nothing (state, mid-flight work, deferred scope, operational steps, learnings, roadmap, cross-project handoffs).
+- **`/soch-close`** — a 7-check session close-out so a fresh context loses nothing (state, mid-flight work, deferred scope, operational steps, learnings, roadmap, cross-project handoffs), plus the retro when it is due: lessons from the session and proposed improvements to the system itself.
 - **`/soch-fleet`** — run a whole milestone: independent phases as parallel cycles, each in its own worktree, with a cross-phase integration gate.
 - **`/soch-debug`** — persistent debug sessions with hypothesis falsification and a mandatory reasoning gate before any fix.
 - **`/soch-context`** — a one-line context gauge: how much of the session's context is used, and whether it is time to clear or close.
@@ -122,7 +121,7 @@ The soch-architect agent draws through it (D-017):
 - **Align:** a diagram for one structural fork or one debug hypothesis, so you and the model look at the same picture.
 - **Verify:** at milestone close, an as-built diagram compared with the planned one, giving a drift list where each change is marked intentional (with its decision) or unexplained.
 
-It is advisory only. Kickoff, clarify, cycle, debug, fleet, progress, retro and close suggest it in one line, and you decide. It is also optional: the installer offers to clone it (`--with-archify` / `--no-archify`). Without it, only soch-architect is unavailable; it reports the missing dependency instead of drawing.
+It is advisory only. Kickoff, clarify, cycle, debug, fleet, progress and close suggest it in one line, and you decide. It is also optional: the installer offers to clone it (`--with-archify` / `--no-archify`). Without it, only soch-architect is unavailable; it reports the missing dependency instead of drawing.
 
 Both stay integrations, not core, because the core stays zero-dependency and needs no third-party service. Credit and thanks to the TypeSafe and archify projects for the work they build on.
 
@@ -151,7 +150,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Español
 
-Un sistema de flujos de trabajo agénticos para Claude Code, mínimo, bilingüe (EN/ES) y agnóstico al stack, diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Quince agentes centrales, trece skills, estado en archivos y verificación desde el objetivo hacia atrás. Sin sobrecarga.
+Un sistema de flujos de trabajo agénticos para Claude Code, mínimo, bilingüe (EN/ES) y agnóstico al stack, diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Quince agentes centrales, doce skills, estado en archivos y verificación desde el objetivo hacia atrás. Sin sobrecarga.
 
 **Versión 0.17.0** (2026-12-06) — la primera versión pública. soch se desarrolló en un repositorio privado desde 2026-07-16 (v0.1.0) hasta la v0.16.3. Este repositorio es un clon de ese repositorio privado, que se publica aquí por primera vez con sus 20 versiones anteriores y su historial, sin los detalles de proyectos privados. Historial: [CHANGELOG.md](CHANGELOG.md).
 
@@ -178,9 +177,8 @@ verificar, y luego se quita del camino.
 - **`/soch-cycle`** — el ciclo de trabajo: planificar → actuar → verificar → documentar, una fase del hito por ciclo, contexto fresco por tarea.
 - **`/soch-clarify`** — la entrevista de la compuerta de claridad: cuando una fase es demasiado vaga para planear, a lo sumo dos rondas de preguntas fijan alcance, expectativas y criterios de aceptación en `decisions.md` antes de que corra el planner.
 - **`/soch-forge`** — la meta-skill: genera skills, agentes y ciclos específicos del proyecto que siguen estas convenciones, en la capa local del proyecto.
-- **`/soch-retro`** — el ciclo de aprendizaje: extrae lecciones al cerrar sesión y propone mejoras al propio sistema.
 - **`/soch-progress`** — dónde va el proyecto, un chequeo de integridad y el siguiente comando exacto. Agrega una vista de portafolio de solo lectura cuando existe `docs/portfolio.md`.
-- **`/soch-close`** — cierre de sesión con 7 verificaciones para que un contexto fresco no pierda nada (estado, trabajo a medias, alcance diferido, pasos operativos, aprendizajes, roadmap, handoffs entre proyectos).
+- **`/soch-close`** — cierre de sesión con 7 verificaciones para que un contexto fresco no pierda nada (estado, trabajo a medias, alcance diferido, pasos operativos, aprendizajes, roadmap, handoffs entre proyectos), más la retro cuando corresponde: lecciones de la sesión y mejoras propuestas al propio sistema.
 - **`/soch-fleet`** — corre un hito completo: fases independientes como ciclos paralelos, cada una en su propio worktree, con una compuerta de integración entre fases.
 - **`/soch-debug`** — sesiones de depuración persistentes con falsificación de hipótesis y una compuerta de razonamiento obligatoria antes de cualquier arreglo.
 - **`/soch-context`** — un indicador de contexto en una línea: cuánto contexto de la sesión se ha usado y si ya toca limpiar o cerrar.
@@ -272,7 +270,7 @@ El agente soch-architect dibuja con ella (D-017):
 - **Alinear:** un diagrama para una bifurcación estructural o una hipótesis de depuración, para que tú y el modelo miren la misma imagen.
 - **Verificar:** al cerrar el hito, un diagrama de lo construido comparado con el planeado, que da una lista de desvíos donde cada cambio queda marcado como intencional (con su decisión) o sin explicar.
 
-Es solo consultiva. Kickoff, clarify, cycle, debug, fleet, progress, retro y close la sugieren en una línea, y tú decides. También es opcional: el instalador ofrece clonarla (`--with-archify` / `--no-archify`). Sin ella, solo soch-architect queda sin funcionar; reporta la dependencia faltante en vez de dibujar.
+Es solo consultiva. Kickoff, clarify, cycle, debug, fleet, progress y close la sugieren en una línea, y tú decides. También es opcional: el instalador ofrece clonarla (`--with-archify` / `--no-archify`). Sin ella, solo soch-architect queda sin funcionar; reporta la dependencia faltante en vez de dibujar.
 
 Las dos siguen siendo integraciones y no parte del núcleo, porque el núcleo se mantiene sin dependencias y no necesita ningún servicio de terceros. Crédito y agradecimiento a los proyectos TypeSafe y archify por el trabajo sobre el que se apoyan.
 

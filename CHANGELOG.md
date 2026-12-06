@@ -2,6 +2,20 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [1.0.0] — unreleased
+
+A smaller core. Jev's optional text moves out of the skills into one guide that only a session with Jev on reads, and soch-retro merges into soch-close. / Un núcleo más pequeño. El texto opcional de Jev sale de las skills a una sola guía que solo lee una sesión con Jev encendido, y soch-retro se une a soch-close.
+
+### Changed
+- **Jev guide (D-025)** — the clarity, first-pass, escalation, checkpoint-triage, handoff-triage and rubric consults, and the rules every call shares, live once in `decisions/jev.md`, shipped with `scripts/decide.js` in `soch-decide/`. soch-cycle, soch-fleet, soch-debug, soch-progress, soch-close, soch-curate and soch-orchestrator keep the locate command, `--status` and one-line pointers, and read the guide only when `--status` says Jev is on, from that same global copy. The checkpoint-triage block had four copies and the handoff-triage block two; each now has one. Behaviour is unchanged with Jev off and with Jev on, except that every summary follows one redaction list (task-routing, clarity and escalation summaries now also leave out code and quoted text). soch-cycle goes from 18,995 to 11,238 bytes and soch-orchestrator from 13,157 to 9,282; the shipped core from 350,402 to 339,373. Update the global install too: the skills read the guide from the global `soch-decide/`, and without it Jev stays off.
+- **soch-close** — also runs the retro (outcome vs goal, lessons into `learnings.md`, deferred suggestions, system changes proposed as diffs for approval) when you ask for one, when the close ends a milestone, or when check 5 finds a correction or a notable pattern and you accept. Its description carries the trigger phrases of both skills.
+- **Installer** — an install or update removes core items a release retired (a fixed list in `bin/install.js`; this release: `soch-retro`). It never removes a current core item, a local-layer item named in `.soch/`, anything outside the `soch-` namespace, or anything through a link. `scripts/install.test.js` covers it.
+- **verify.js** — checks the guide instead of per-consumer copies, fails if consult text reappears in an agent or a skill, and checks that every `/soch-…` command named in the shipped text is an existing skill.
+- **Budgets** — `max_skills` 13 → 12.
+
+### Removed
+- **soch-retro** — merged into soch-close; an existing install loses its copy on the next update. Its "track maturity" step (a reminder to freeze v1.0 after five retro-driven improvements) is not carried over: v1.0 is this release.
+
 ## [0.17.0] — 2026-12-06
 
 The public core. soch becomes a public repository that anyone can install and tune per project without touching the core, and that an autonomous steward keeps small. / El núcleo público. soch pasa a ser un repositorio público que cualquiera puede instalar y ajustar por proyecto sin tocar el núcleo, y que un steward autónomo mantiene pequeño.

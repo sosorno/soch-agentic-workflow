@@ -29,7 +29,7 @@ soch's intended session profile is opus-tier (fable passes too): the session con
    - `state.md` — Current focus = first phase; Next action = "/soch-cycle phase 1"
    - `decisions.md` — locked decisions from the interview, D-001 onward
    - `learnings.md` — empty, header only
-   - `suggestions.md` — empty, header only (deferred improvement backlog fed by retro/close)
+   - `suggestions.md` — empty, header only (deferred improvement backlog fed by /soch-close)
    Then write/extend the project's `CLAUDE.md`: two lines pointing to `docs/state.md` (resume here) and `docs/decisions.md` (constraints live here). `portfolio.md`, `handoffs.md` and `handoff.md` in `templates/` are NOT copied here — they belong to step 3b (D-020).
 
 3b. **Portfolio (D-020) — silent unless one of these holds.**

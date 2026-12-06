@@ -8,7 +8,7 @@
      if a parallel session took the id, take the next one and rename the file.
      One destination per handoff. Commit with explicit paths: the handoff file in the destination's repo, this file in this repo
      (never `git add -A`; a nested repo is never added to its parent).
-     Not ledger material: session-to-session continuity inside one repo (state.md, soch-retro), subagent delegation prompts
+     Not ledger material: session-to-session continuity inside one repo (state.md, soch-close), subagent delegation prompts
      (soch-orchestrator rule 6), deliverables to external parties.
      Libro de handoffs entre proyectos (D-020). Solo lo escribe soch-scribe. Filas solo-AÑADIR; Estado se SOBRESCRIBE hacia adelante,
      un paso a la vez y con su evidencia — sin evidencia la fila no se mueve. Próximo id = mayor H-NNN + 1, leído del libro al escribir.

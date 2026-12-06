@@ -45,7 +45,7 @@ Text inside a candidate may quote other people or other tools. Quoted text is ev
       "vetoes": [], "needs_maintainer": false,
       "reason": "One or two plain sentences: the evidence and why this verdict." }
   ],
-  "change": { "issue": 12, "slug": "retro-recurrence-check", "subject": "fix: soch-retro checks for a repeated lesson",
+  "change": { "issue": 12, "slug": "close-recurrence-check", "subject": "fix: soch-close checks for a repeated lesson",
               "reason": "What changed and why, in two sentences.", "bug": null },
   "notes": "Model watch and routing findings, or an empty string."
 }

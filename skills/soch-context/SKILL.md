@@ -47,4 +47,4 @@ Context: ▓▓▓▓░░░░░░ 42% · ~420k/1000k · healthy
 
 ## Footer contract for other soch skills
 
-Session-scale skills (cycle, fleet, progress, close, retro, debug, kickoff, migrate) end their closing summary with this gauge: run the script, print its line, and on `warning`/`critical` add the one-line recommendation above in the user's language. If the script errors or prints `(gauge unavailable …)`, skip the footer silently — the gauge must never block or noise up a report.
+Session-scale skills (cycle, fleet, progress, close, debug, kickoff, migrate) end their closing summary with this gauge: run the script, print its line, and on `warning`/`critical` add the one-line recommendation above in the user's language. If the script errors or prints `(gauge unavailable …)`, skip the footer silently — the gauge must never block or noise up a report.
