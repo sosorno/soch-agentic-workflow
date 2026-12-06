@@ -5,7 +5,7 @@
 
 ## Current focus
 
-Public core preparation. Earlier session notes were reset when the core went public; the release history lives in CHANGELOG.md and docs/decisions.md.
+M5 — v1.0 (see docs/roadmap.md). Phase 5.1 Slim core: planning. Work happens on branch `m5`; main moves only at 5.5.
 
 ## Done
 
@@ -13,4 +13,4 @@ Public core preparation. Earlier session notes were reset when the core went pub
 
 ## Next action
 
-Let soch-steward run its first dry-run cycle (`gh workflow run steward`) before setting the repository variable `STEWARD_MODE` to `live`.
+Run phase 5.1 (plan in docs/planning.md), then 5.2, 5.3, 5.4, 5.5 in order: `/soch-cycle`.
