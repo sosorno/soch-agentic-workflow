@@ -8,7 +8,7 @@
     {
       "name": "soch-agentic-workflow",
       "source": "./",
-      "description": "Minimal bilingual (EN/ES) agentic workflow system: 15 tiered agents + kickoff/cycle/forge/close skills. / Sistema agéntico mínimo y bilingüe: 15 agentes por nivel + skills de arranque, ciclo, forja y cierre."
+      "description": "Minimal bilingual (EN/ES) agentic workflow system: 11 tiered agents + kickoff/cycle/forge/close skills. / Sistema agéntico mínimo y bilingüe: 11 agentes por nivel + skills de arranque, ciclo, forja y cierre."
     }
   ]
 }

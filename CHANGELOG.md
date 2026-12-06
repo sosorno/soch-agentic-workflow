@@ -12,9 +12,14 @@ A smaller core. Jev's optional text moves out of the skills into one guide that 
 - **Installer** — an install or update removes core items a release retired (a fixed list in `bin/install.js`; this release: `soch-retro`). It never removes a current core item, a local-layer item named in `.soch/`, anything outside the `soch-` namespace, or anything through a link. `scripts/install.test.js` covers it.
 - **verify.js** — checks the guide instead of per-consumer copies, fails if consult text reappears in an agent or a skill, and checks that every `/soch-…` command named in the shipped text is an existing skill.
 - **Budgets** — `max_skills` 13 → 12.
+- **One executor and one verifier (D-026)** — `soch-executor` and `soch-code-verifier` serve every difficulty band: the session sets `model` and `effort` on each Agent call from the band table, now data in `scripts/routing.json` and checked against the routing text by `verify.js`. Same cut-offs (3, 7.5) and the same model/effort per band as D-018. Per-call effort needs Claude Code 2.1.292 or later; an earlier version runs the standard band's effort (the deep-band executor at medium). The verifier names its model on its first line, and a report from another model tier than the band's is void. The routing session may raise a task's band, never lower it, with a one-line reason. /soch-fleet and /soch-debug now read the project profile's cut-offs and bands too. Shipped core from 339,373 to 331,959 bytes.
+- **Project profile** — new keys `routing.bands.<lite|standard|deep>.<executor|verifier>.{model,effort}`, read at run time by the routing steps. **Breaking:** `agents.soch-executor`, `agents.soch-code-verifier` and the four retired variant names are install errors that name the key to use. `profiles/no-fable.json` is a ready, tested profile for accounts without the `fable` tier.
+- **verify.js** — variant body sync is replaced by checks that the band-table text matches `routing.json`, that the two banded agents default to the standard band, that every routing text carries the per-call rule, and that no shipped text names a retired item.
+- **Budgets** — `max_agents` 15 → 11.
 
 ### Removed
 - **soch-retro** — merged into soch-close; an existing install loses its copy on the next update. Its "track maturity" step (a reminder to freeze v1.0 after five retro-driven improvements) is not carried over: v1.0 is this release.
+- **soch-executor-lite, soch-executor-deep, soch-code-verifier-lite, soch-code-verifier-deep** — **Breaking:** spawn `soch-executor` / `soch-code-verifier` with the band's `model` and `effort` instead. An update removes the installed copies (the installer's retired list, D-025); a local-layer agent of the same name is kept, and the installer notes that nothing routes to it.
 
 ## [0.17.0] — 2026-12-06
 

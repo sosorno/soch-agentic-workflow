@@ -18,7 +18,7 @@ Headless flags used by `--run`: `--output-format json --max-turns N --permission
 ### How the steward uses it
 
 - **Regression gate:** before merging an agent/skill change, `--run` the affected kinds and `--compare` against `baseline.json`; exit 1 blocks the merge. After an accepted change that legitimately moves cost or time, the new result becomes the baseline (by a human-approved commit).
-- **Model watch:** when a new model ships, `--run --models <new>,<current>` (with `--pin-subagents` to test a tier for the whole team), then `--tiers` shows per kind whether a cheaper model matches the best success rate.
+- **Model watch:** when a new model ships, `--run --models <new>,<current>` (with `--pin-subagents` to test a tier for the whole team: it pins every subagent's model, while effort still follows each task's band), then `--tiers` shows per kind whether a cheaper model matches the best success rate.
 
 **Cost warning:** `--run` drives real Claude Code sessions (subagents included) and spends real money — a full cycle case can cost dollars per model. Start with `--cases` and `--budget`.
 
@@ -47,7 +47,7 @@ Flags sin interfaz que usa `--run`: `--output-format json --max-turns N --permis
 ### Cómo la usa el steward
 
 - **Compuerta de regresión:** antes de fusionar un cambio de agente/skill, `--run` sobre los tipos afectados y `--compare` contra `baseline.json`; salida 1 bloquea la fusión. Tras un cambio aceptado que legítimamente mueve costo o tiempo, el nuevo resultado pasa a ser la baseline (con un commit aprobado por un humano).
-- **Vigilancia de modelos:** cuando sale un modelo nuevo, `--run --models <nuevo>,<actual>` (con `--pin-subagents` para evaluar un nivel para todo el equipo), luego `--tiers` muestra por tipo si un modelo más barato iguala la mejor tasa de éxito.
+- **Vigilancia de modelos:** cuando sale un modelo nuevo, `--run --models <nuevo>,<actual>` (con `--pin-subagents` para evaluar un nivel para todo el equipo: fija el modelo de cada subagente, mientras el esfuerzo sigue la banda de cada tarea), luego `--tiers` muestra por tipo si un modelo más barato iguala la mejor tasa de éxito.
 
 **Aviso de costo:** `--run` maneja sesiones reales de Claude Code (subagentes incluidos) y gasta dinero real — un caso de ciclo completo puede costar dólares por modelo. Empieza con `--cases` y `--budget`.
 

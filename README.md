@@ -2,7 +2,7 @@
 
 ## English
 
-A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Fifteen core agents, twelve skills, file-based state, and goal-backward verification. No sprawl.
+A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Eleven core agents, twelve skills, file-based state, and goal-backward verification. No sprawl.
 
 **Version 0.17.0** (2026-12-06) — the first public release. soch was developed in a private repository from 2026-07-16 (v0.1.0) to v0.16.3. This repository is a clone of that private repository, published here for the first time with its 20 earlier versions and its history, cleaned of private project details. History: [CHANGELOG.md](CHANGELOG.md).
 
@@ -39,10 +39,10 @@ and then gets out of the way.
 - **soch-architect** (agent, advisory) — architecture diagrams and a planned-vs-built drift check through the external archify skill. Never auto-triggered. See [Integrations](#integrations-jev-and-archify).
 - **soch-debugger** (agent, fable/high) — the investigator behind `/soch-debug`: falsifies hypotheses, passes a five-field reasoning gate before any fix, applies small fixes itself and returns larger ones with validation commands. Never writes shared docs (D-018).
 - **soch-security-auditor** (agent, fable/high, read-only) — an assume-exploitable review of a named surface, with file:line evidence and BLOCKER/WARNING findings. Never fixes. Runs only when you ask. It is a model-level review, not a runtime scanner (D-013, D-018).
-- **Difficulty-banded routing (D-018):** each task is scored 0–8 and the score picks both the executor and its verifier. Under 3: sonnet/medium. From 3 to 7.5: opus/medium executes, sonnet/high verifies. Over 7.5: opus/high executes, fable/high verifies. Orchestration and planning run on opus/high; debugging and security on fable/high.
+- **Difficulty-banded routing (D-018):** each task is scored 0–8 and the score picks both the executor and its verifier. Under 3: sonnet/medium. From 3 to 7.5: opus/medium executes, sonnet/high verifies. Over 7.5: opus/high executes, fable/high verifies. Orchestration and planning run on opus/high; debugging and security on fable/high. One `soch-executor` and one `soch-code-verifier` serve every band: the session passes the band's model and effort on each call (D-026).
 - **Jev decision layer (optional):** typed second opinions for routing, the clarity gate, escalation and handoff triage. See [Integrations](#integrations-jev-and-archify).
 - **Cross-project handoffs (D-020):** a ledger (`docs/handoffs.md`), a handoff template and a short ritual written into each child project's `CLAUDE.md`, with evidence-gated states (emitted → received → processed → closed), maintained by soch-scribe. No extra command.
-- **15 core agents** with declared model tiers (fable/opus/sonnet/haiku), declared reasoning effort and minimal tools; see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning. UI feedback after shipping arrives as amendments (`docs/ui-amendments.md`) that are consolidated into the contract, so it stays traceable without growing (D-012).
+- **11 core agents** with declared model tiers (fable/opus/sonnet/haiku), declared reasoning effort and minimal tools; see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning. UI feedback after shipping arrives as amendments (`docs/ui-amendments.md`) that are consolidated into the contract, so it stays traceable without growing (D-012).
 
 ### Install
 
@@ -71,6 +71,7 @@ Other flags: `--dry-run` shows what would happen, `--uninstall` removes only `so
 
 - **archify (optional):** after installing, the installer offers to clone the archify skill that soch-architect draws with. Answer `y`, or pass `--with-archify` / `--no-archify`.
 - **Decision layer:** the installer also places `soch-decide/` next to the skills. It does nothing until you set `TYPESAFE_API_KEY`.
+- **Claude Code version:** the band's effort is passed per call, which needs Claude Code 2.1.292 or later. On an earlier version both agents run at the standard band's effort (executor medium, verifier high), so deep-band tasks execute at medium; models still follow the band. See [CUSTOMIZING.md](CUSTOMIZING.md).
 
 ### Quickstart in 5 minutes
 
@@ -129,7 +130,7 @@ Both stay integrations, not core, because the core stays zero-dependency and nee
 
 The core is never edited per project. Each project's own adjustments live in a `.soch/` folder at its root:
 
-- `.soch/profile.json` — language, per-agent model and effort, routing cut-offs.
+- `.soch/profile.json` — language, per-agent model and effort, routing cut-offs and band models. Without the `fable` tier, start from `profiles/no-fable.json`.
 - `.soch/agents.local/` and `.soch/skills.local/` — your own agents and skills, or replacements for core ones. Local wins by name.
 
 Installs and updates never touch `.soch/`. `/soch-forge` writes its output there. Apply the layer with `--project` (core and layer together) or `--local` (only the layer, when the core is installed globally). Full guide: [CUSTOMIZING.md](CUSTOMIZING.md).
@@ -150,7 +151,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Español
 
-Un sistema de flujos de trabajo agénticos para Claude Code, mínimo, bilingüe (EN/ES) y agnóstico al stack, diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Quince agentes centrales, doce skills, estado en archivos y verificación desde el objetivo hacia atrás. Sin sobrecarga.
+Un sistema de flujos de trabajo agénticos para Claude Code, mínimo, bilingüe (EN/ES) y agnóstico al stack, diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Once agentes centrales, doce skills, estado en archivos y verificación desde el objetivo hacia atrás. Sin sobrecarga.
 
 **Versión 0.17.0** (2026-12-06) — la primera versión pública. soch se desarrolló en un repositorio privado desde 2026-07-16 (v0.1.0) hasta la v0.16.3. Este repositorio es un clon de ese repositorio privado, que se publica aquí por primera vez con sus 20 versiones anteriores y su historial, sin los detalles de proyectos privados. Historial: [CHANGELOG.md](CHANGELOG.md).
 
@@ -188,10 +189,10 @@ verificar, y luego se quita del camino.
 - **soch-architect** (agente, consultivo) — diagramas de arquitectura y chequeo de desvío entre lo planeado y lo construido, a través de la skill externa archify. Nunca se dispara solo. Ver [Integraciones](#integraciones-jev-y-archify).
 - **soch-debugger** (agente, fable/high) — el investigador detrás de `/soch-debug`: falsifica hipótesis, pasa una compuerta de razonamiento de cinco campos antes de cualquier arreglo, aplica él mismo los arreglos pequeños y devuelve los más grandes con comandos de validación. Nunca escribe docs compartidos (D-018).
 - **soch-security-auditor** (agente, fable/high, solo lectura) — una revisión que asume que todo es explotable sobre una superficie nombrada, con evidencia archivo:línea y hallazgos BLOCKER/WARNING. Nunca arregla. Corre solo cuando lo pides. Es una revisión a nivel de modelo, no un escáner en ejecución (D-013, D-018).
-- **Ruteo por banda de dificultad (D-018):** cada tarea recibe un puntaje de 0 a 8 y el puntaje elige el ejecutor y su verificador. Menos de 3: sonnet/medium. De 3 a 7.5: ejecuta opus/medium y verifica sonnet/high. Más de 7.5: ejecuta opus/high y verifica fable/high. La orquestación y la planificación corren en opus/high; la depuración y la seguridad, en fable/high.
+- **Ruteo por banda de dificultad (D-018):** cada tarea recibe un puntaje de 0 a 8 y el puntaje elige el ejecutor y su verificador. Menos de 3: sonnet/medium. De 3 a 7.5: ejecuta opus/medium y verifica sonnet/high. Más de 7.5: ejecuta opus/high y verifica fable/high. La orquestación y la planificación corren en opus/high; la depuración y la seguridad, en fable/high. Un solo `soch-executor` y un solo `soch-code-verifier` sirven a todas las bandas: la sesión pasa el modelo y el esfuerzo de la banda en cada llamada (D-026).
 - **Capa de decisión Jev (opcional):** segundas opiniones tipadas para el ruteo, la compuerta de claridad, la escalada y el triaje de handoffs. Ver [Integraciones](#integraciones-jev-y-archify).
 - **Handoffs entre proyectos (D-020):** un libro (`docs/handoffs.md`), una plantilla de handoff y un ritual corto escrito en el `CLAUDE.md` de cada proyecto hijo, con estados que exigen evidencia (emitted → received → processed → closed), mantenido por soch-scribe. Sin comando extra.
-- **15 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku), esfuerzo de razonamiento declarado y herramientas mínimas; ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear. El feedback de UI después de entregar llega como adendas (`docs/ui-amendments.md`) que se consolidan en el contrato, así queda trazable sin crecer (D-012).
+- **11 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku), esfuerzo de razonamiento declarado y herramientas mínimas; ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear. El feedback de UI después de entregar llega como adendas (`docs/ui-amendments.md`) que se consolidan en el contrato, así queda trazable sin crecer (D-012).
 
 ### Instalación
 
@@ -220,6 +221,7 @@ Otras opciones: `--dry-run` muestra lo que pasaría, `--uninstall` quita solo lo
 
 - **archify (opcional):** después de instalar, el instalador ofrece clonar la skill archify con la que dibuja soch-architect. Responde `y`, o pasa `--with-archify` / `--no-archify`.
 - **Capa de decisión:** el instalador también deja `soch-decide/` junto a las skills. No hace nada hasta que defines `TYPESAFE_API_KEY`.
+- **Versión de Claude Code:** el esfuerzo de la banda se pasa en cada llamada, lo que requiere Claude Code 2.1.292 o posterior. En una versión anterior ambos agentes corren con el esfuerzo de la banda estándar (ejecutor medium, verificador high), así que las tareas de banda profunda se ejecutan en medium; los modelos sí siguen la banda. Ver [CUSTOMIZING.md](CUSTOMIZING.md).
 
 ### Inicio rápido en 5 minutos
 
@@ -278,7 +280,7 @@ Las dos siguen siendo integraciones y no parte del núcleo, porque el núcleo se
 
 El núcleo nunca se edita por proyecto. Los ajustes propios de cada proyecto viven en una carpeta `.soch/` en su raíz:
 
-- `.soch/profile.json` — idioma, modelo y esfuerzo por agente, cortes del ruteo.
+- `.soch/profile.json` — idioma, modelo y esfuerzo por agente, cortes y bandas del ruteo. Sin el nivel `fable`, parte de `profiles/no-fable.json`.
 - `.soch/agents.local/` y `.soch/skills.local/` — tus propios agentes y skills, o reemplazos de los del núcleo. Lo local gana por nombre.
 
 Las instalaciones y actualizaciones nunca tocan `.soch/`. `/soch-forge` escribe ahí lo que genera. Aplica la capa con `--project` (núcleo y capa juntos) o `--local` (solo la capa, cuando el núcleo está instalado globalmente). Guía completa: [CUSTOMIZING.md](CUSTOMIZING.md).

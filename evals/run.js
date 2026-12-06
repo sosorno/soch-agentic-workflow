@@ -32,7 +32,7 @@ const HELP = `soch evals — fixed evaluation suite (see evals/README.md)
                     [--budget <usd per session>] [--pin-subagents] [--keep]
       Runs Claude Code headless per model x case in a throwaway copy of the fixture with soch
       installed per-project. COSTS REAL MONEY. Writes evals/results/<UTC date>.json (or --out).
-      --pin-subagents  also run subagents on the model under test (CLAUDE_CODE_SUBAGENT_MODEL)
+      --pin-subagents  also run subagents on the model under test (CLAUDE_CODE_SUBAGENT_MODEL, which may override the per-call model; see the Claude Code docs; effort still follows the band, D-026)
       --keep           keep the temp project copies (paths printed) for inspection
 
   node evals/run.js --compare <result.json> [--baseline evals/baseline.json]
