@@ -2,52 +2,62 @@
 
 ## English
 
-A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Fifteen core agents, thirteen skills, file-based state, and goal-backward verification — no sprawl.
+A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Fifteen core agents, thirteen skills, file-based state, and goal-backward verification. No sprawl.
+
+### Origin
+
+SOCH is a distillation. It began as a working layer on top of the **[Get Shit Done (GSD)](https://github.com/gsd-build/get-shit-done)** command
+system, which proved that structured, file-based agentic workflows could ship real software. As
+newer models made heavy scaffolding unnecessary, I kept only what earned its place and rebuilt
+the rest from scratch.
+
+What remains comes from two sources. The first is years as a project manager of software and app
+development for clients in the US, Australia and Latin America: milestones, verification before
+delivery, clean handoffs and close-outs that let the next person (or the next context) pick up
+without losing anything. The second is daily, hands-on work with frontier AI models, testing what
+each new generation can do alone and removing every step it no longer needs.
+
+The result is a system that gives the model a goal, a reason, boundaries and a way to verify,
+and then gets out of the way.
 
 ### What you get
 
-- **`/soch-kickoff`** — scaffold any new coding project: interactive questioning → `docs/` with project definition, roadmap, and milestones — and, for a repo that coordinates other projects, a portfolio registry and a cross-project handoff ledger (offered, never default).
-- **`/soch-cycle`** — the working loop: plan → act → verify → document, one milestone phase per cycle, fresh context per task.
-- **`/soch-clarify`** — the clarity gate's discussion: when a phase is too vague to plan, a ≤2-round interview locks scope, expectations, and acceptance criteria into `decisions.md` before the planner runs.
-- **`/soch-forge`** — the meta-skill: generates project-specific skills, agents, and loops that follow these conventions.
+- **`/soch-kickoff`** — start any new coding project: a short interview, then `docs/` with the project definition, roadmap and milestones. For a repo that coordinates other projects, it also offers a portfolio registry and a cross-project handoff ledger (never by default).
+- **`/soch-cycle`** — the working loop: plan → act → verify → document, one milestone phase per cycle, a fresh context per task.
+- **`/soch-clarify`** — the clarity gate's interview: when a phase is too vague to plan, at most two rounds of questions lock scope, expectations and acceptance criteria into `decisions.md` before the planner runs.
+- **`/soch-forge`** — the meta-skill: generates project-specific skills, agents and loops that follow these conventions, into the project's local layer.
 - **`/soch-retro`** — the learning loop: extracts lessons at session close and proposes improvements to the system itself.
-- **`/soch-progress`** — situational awareness: where the project stands, integrity cross-check, and the exact next command, plus a read-only portfolio snapshot when `docs/portfolio.md` exists.
-- **`/soch-close`** — 7-check session close-out so a fresh context loses nothing (state, mid-flight work, deferred scope, operational steps, learnings, roadmap, cross-project handoffs).
-- **`/soch-fleet`** — run a whole milestone: N independent phases as parallel cycles, worktree-isolated, with a cross-phase integration gate.
+- **`/soch-progress`** — where the project stands, an integrity cross-check, and the exact next command. Adds a read-only portfolio snapshot when `docs/portfolio.md` exists.
+- **`/soch-close`** — a 7-check session close-out so a fresh context loses nothing (state, mid-flight work, deferred scope, operational steps, learnings, roadmap, cross-project handoffs).
+- **`/soch-fleet`** — run a whole milestone: independent phases as parallel cycles, each in its own worktree, with a cross-phase integration gate.
 - **`/soch-debug`** — persistent debug sessions with hypothesis falsification and a mandatory reasoning gate before any fix.
+- **`/soch-context`** — a one-line context gauge: how much of the session's context is used, and whether it is time to clear or close.
 - **`/soch-migrate`** — convert a GSD-scaffolded project (`.planning/`) to soch, reviewed and reversible.
-- **`/soch-harvest`** — send a proven project-local improvement to the core repo as a scored candidate issue.
-- **`/soch-curate`** — evaluate candidate issues in the core repo (rubric + vetoes); the gate that keeps the core minimal while it evolves.
-- **soch-architect** (agent, advisory) — architecture through the external [archify](https://github.com/tt-a1i/archify) skill: a planned baseline per milestone, alignment diagrams for a structural fork or a debug hypothesis, and a planned-vs-built drift check at milestone close. Never auto-triggered — kickoff, clarify, cycle, debug, fleet, progress, retro, and close *suggest* it in one line and you decide (D-017).
-- **soch-debugger** (agent, fable/high) — the investigator behind `/soch-debug`: falsifies hypotheses, passes a five-field reasoning gate before any fix, applies small fixes itself and returns bounded ones with validation commands; never writes shared docs (D-018).
-- **soch-security-auditor** (agent, fable/high, read-only) — assume-exploitable review of a named surface with file:line evidence and BLOCKER/WARNING findings; never fixes, opt-in only (spawned on your request, never automatically). Model-level review, not a runtime scanner (D-013, D-018).
-- **Difficulty-banded routing (D-018):** each task is scored 0–8 and the score picks both the executor and its verifier — under 3 sonnet/medium, 3–7.5 opus/medium executed and sonnet/high verified, over 7.5 opus/high executed and fable/high verified; orchestration and planning run opus/high, debugging and security fable/high.
-- **Jev decision layer (D-019, optional):** with `TYPESAFE_API_KEY` set, `/soch-cycle` and `/soch-fleet` ask TypeSafe's Jev model (pinned `jev-1.13.0`) for a typed first-pass difficulty score per task, from a redacted English summary. Confident verdicts route the task; uncertain ones leave scoring to the session. Every request is logged to `docs/decision-log.jsonl` for threshold calibration. Without a key everything works as before, plus one reminder line.
-- **Jev judgment checks (D-021, optional):** the same layer gives the cycle's clarity gate and its failure ladder a raise-only second opinion. Jev can add a `/soch-clarify` or an escalation, never skip or lower one. In shadow mode, it also logs whether each `decision` checkpoint truly needed you, next to your actual answer. You are still asked every time. Irreversible or outward-facing actions, security, changes to locked decisions and unapproved spend are never sent at all.
-- **Jev handoff triage, rubric consult and review (D-022, optional):** in a portfolio, `/soch-progress` and `/soch-close` ask Jev which open cross-project handoffs need action (listed first, marked `(jev)`) and whether one reads as a different type than declared. Jev never hides a row, advances a handoff or writes the ledger. `/soch-curate` shows Jev's rubric scores next to its own after scoring. A lower Jev score or a Jev veto flag must be addressed, and the maintainer still decides every ACCEPT. `decide.js --review` checks the logged real verdicts of every question set against criteria registered before the data, with calibration runs excluded. A set goes live, or has its thresholds re-reviewed, only through a new decision entry.
-- **Scope:** Jev is a development-workflow tool: it helps soch decide how the work gets done (task routing, clarity, verification escalation, cross-project handoff triage, a curate rubric consult and — in shadow mode — checkpoint triage). It is never a component of, or a dependency for, the applications built with soch.
-- **Cross-project handoffs (D-020):** a ledger (`docs/handoffs.md`) + a handoff template + the child ritual written into a project's `CLAUDE.md`, with evidence-gated states (emitted → received → processed → closed), maintained by soch-scribe; no extra command.
-- **15 core agents** with declared model tiers (fable/opus/sonnet/haiku), declared reasoning effort, and minimal tools — see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning; post-ship UI feedback flows as amendments (`docs/ui-amendments.md`) consolidated into the contract — traceable without bloating it (D-012).
+- **`/soch-harvest`** — send a proven project-local improvement to the core repo as a scored, redacted candidate issue.
+- **`/soch-curate`** — evaluate candidate issues in the core repo (rubric + vetoes): the gate that keeps the core minimal while it evolves.
+- **soch-architect** (agent, advisory) — architecture diagrams and a planned-vs-built drift check through the external archify skill. Never auto-triggered. See [Integrations](#integrations-jev-and-archify).
+- **soch-debugger** (agent, fable/high) — the investigator behind `/soch-debug`: falsifies hypotheses, passes a five-field reasoning gate before any fix, applies small fixes itself and returns larger ones with validation commands. Never writes shared docs (D-018).
+- **soch-security-auditor** (agent, fable/high, read-only) — an assume-exploitable review of a named surface, with file:line evidence and BLOCKER/WARNING findings. Never fixes. Runs only when you ask. It is a model-level review, not a runtime scanner (D-013, D-018).
+- **Difficulty-banded routing (D-018):** each task is scored 0–8 and the score picks both the executor and its verifier. Under 3: sonnet/medium. From 3 to 7.5: opus/medium executes, sonnet/high verifies. Over 7.5: opus/high executes, fable/high verifies. Orchestration and planning run on opus/high; debugging and security on fable/high.
+- **Jev decision layer (optional):** typed second opinions for routing, the clarity gate, escalation and handoff triage. See [Integrations](#integrations-jev-and-archify).
+- **Cross-project handoffs (D-020):** a ledger (`docs/handoffs.md`), a handoff template and a short ritual written into each child project's `CLAUDE.md`, with evidence-gated states (emitted → received → processed → closed), maintained by soch-scribe. No extra command.
+- **15 core agents** with declared model tiers (fable/opus/sonnet/haiku), declared reasoning effort and minimal tools; see `agents/`. Frontend phases get a UI contract (`docs/ui-contract.md`, written by soch-ui-researcher) before planning. UI feedback after shipping arrives as amendments (`docs/ui-amendments.md`) that are consolidated into the contract, so it stays traceable without growing (D-012).
 
 ### Install
 
-Global (recommended — available in every project):
+Global (recommended; available in every project):
 
 ```bash
-npx github:sosorno/soch-agentic-workflow     # or: node bin/install.js from a clone
+npx github:sosorno/soch-agentic-workflow
 ```
 
-Per-project:
+From a clone, the same thing is `node bin/install.js`.
+
+Per project (installs into `./.claude` of the current folder):
 
 ```bash
 npx github:sosorno/soch-agentic-workflow --project
 ```
-
-(Requires git access to the repo. `npx soch-agentic-workflow` from the npm registry will work only if/when the package is published there.)
-
-Optional dependency: after installing or updating, the installer checks for the **archify** skill (renderer behind soch-architect) and offers to clone it into `skills/archify` — answer `y`, or pass `--with-archify` / `--no-archify` for non-interactive runs. Everything else works without it; soch-architect reports the missing dependency instead of drawing.
-
-The installer also places the decision layer (`soch-decide/`: decide.js + question sets) next to the skills; it stays inert without `TYPESAFE_API_KEY`.
 
 As a Claude Code plugin:
 
@@ -56,62 +66,146 @@ As a Claude Code plugin:
 /plugin install soch-agentic-workflow
 ```
 
-Then in any project: `/soch-kickoff` to start, `/soch-progress` to orient, `/soch-cycle` to work, `/soch-close` to leave safely.
+Other flags: `--dry-run` shows what would happen, `--uninstall` removes only `soch-*` files, `--local` applies a project's local layer (see [Customize it](#customize-it)), `--help` prints the full usage. The short form `npx soch-agentic-workflow` works only if and when the package is published to the npm registry.
+
+- **archify (optional):** after installing, the installer offers to clone the archify skill that soch-architect draws with. Answer `y`, or pass `--with-archify` / `--no-archify`.
+- **Decision layer:** the installer also places `soch-decide/` next to the skills. It does nothing until you set `TYPESAFE_API_KEY`.
+
+### Quickstart in 5 minutes
+
+You need Claude Code, Node.js 18 or newer, and git. Start in an empty folder.
+
+1. **Install.** Run `npx github:sosorno/soch-agentic-workflow` once. The agents and skills land in your Claude Code config folder.
+2. **Open Claude Code in the project folder.** Run `git init` first if the folder is not a repo yet.
+3. **`/soch-kickoff`** — answer a few questions about the project. It writes `docs/project.md`, `docs/roadmap.md`, the first milestone's phases, `docs/state.md`, `docs/decisions.md`, plus empty `docs/learnings.md` and `docs/suggestions.md`, and points your `CLAUDE.md` at them.
+4. **`/soch-progress`** — shows where the project stands and the exact next command (usually `/soch-cycle` for phase 1).
+5. **`/soch-cycle`** — plans the phase (`docs/planning.md`), runs each task in a fresh agent, verifies the result against the goal, and updates `docs/roadmap.md` and `docs/state.md`.
+6. **`/soch-close`** — before you stop, runs 7 checks and leaves `docs/state.md` with a concrete next action, so the next session picks up without losing anything.
+
+soch expects an opus-tier session model or above. On a smaller model, the work commands ask once per session whether to continue or switch.
+
+### Integrations: Jev and Archify
+
+soch has two optional integrations. Each does one job the core should not do itself. Each can be left out, and soch still works.
+
+#### Jev (TypeSafe) — the decision layer
+
+TypeSafe's Jev "System One" model does not return free text. It returns typed judgments (a score, a yes/no with a probability, or a choice from a list) together with how confident it is. That lets soch ask a second, independent opinion at a few decision points, and lets it log and check those opinions over time.
+
+How soch uses it:
+
+- **Task routing (D-019).** `/soch-cycle` and `/soch-fleet` ask Jev for a first-pass difficulty score per task. A confident verdict picks the executor and verifier; an unsure one leaves scoring to the session. The session may raise the band, never lower it.
+- **Judgment checks (D-021).** Raise-only second opinions on the cycle's clarity gate and its verification failure ladder: Jev can add a `/soch-clarify` or an escalation, never skip or lower one. In shadow mode it also records whether each decision checkpoint truly needed you, next to your actual answer. You are still asked every time.
+- **Triage, rubric and review (D-022).** In a portfolio, `/soch-progress` and `/soch-close` ask Jev which open cross-project handoffs need action (listed first, marked `(jev)`). Jev never hides a row, advances a handoff or writes the ledger. `/soch-curate` shows Jev's rubric scores next to its own; a lower Jev score must be addressed, and Jev never accepts or rejects a candidate: the constitution and the merge gates do (D-024). `decide.js --review` checks the logged real verdicts of each question set against criteria registered before the data.
+
+Properties:
+
+- **Optional.** Set `TYPESAFE_API_KEY` to turn it on. Without it, everything works as before, plus one reminder line.
+- **Pinned.** The model version is fixed (`jev-1.13.0`), never an alias. A new version comes in only through a new decision entry.
+- **Zero dependencies.** One Node script, `scripts/decide.js`, using Node built-ins.
+- **Minimal data.** Only a short, redacted English summary is sent: no names, paths, code or data. The key is read from the environment and never logged.
+- **Logged.** Every request is logged to the project's `docs/decision-log.jsonl`, so thresholds are calibrated, not asserted.
+- **Raise-only.** Jev can add caution. It never lowers a gate.
+- **Fenced.** Irreversible or outward-facing actions, security questions, changes to locked decisions and unapproved spending are never sent to Jev.
+
+**Scope:** Jev is a development-workflow tool: it helps soch decide how the work gets done (task routing, clarity, verification escalation, cross-project handoff triage, a curate rubric consult and, in shadow mode, checkpoint triage). It is never a component of, or a dependency for, the applications built with soch.
+
+#### Archify — architecture you can see
+
+[archify](https://github.com/tt-a1i/archify) is an external, open source Agent Skill. It renders validated, explorable architecture, sequence and data-flow diagrams as standalone HTML files.
+
+The soch-architect agent draws through it (D-017):
+
+- **Plan:** a planned architecture baseline for each milestone.
+- **Align:** a diagram for one structural fork or one debug hypothesis, so you and the model look at the same picture.
+- **Verify:** at milestone close, an as-built diagram compared with the planned one, giving a drift list where each change is marked intentional (with its decision) or unexplained.
+
+It is advisory only. Kickoff, clarify, cycle, debug, fleet, progress, retro and close suggest it in one line, and you decide. It is also optional: the installer offers to clone it (`--with-archify` / `--no-archify`). Without it, only soch-architect is unavailable; it reports the missing dependency instead of drawing.
+
+Both stay integrations, not core, because the core stays zero-dependency and needs no third-party service. Credit and thanks to the TypeSafe and archify projects for the work they build on.
+
+### Customize it
+
+The core is never edited per project. Each project's own adjustments live in a `.soch/` folder at its root:
+
+- `.soch/profile.json` — language, per-agent model and effort, routing cut-offs.
+- `.soch/agents.local/` and `.soch/skills.local/` — your own agents and skills, or replacements for core ones. Local wins by name.
+
+Installs and updates never touch `.soch/`. `/soch-forge` writes its output there. Apply the layer with `--project` (core and layer together) or `--local` (only the layer, when the core is installed globally). Full guide: [CUSTOMIZING.md](CUSTOMIZING.md).
+
+### How the core stays small
+
+The core follows a short [constitution](docs/constitution.md): simplicity first, then applicability, then speed. Hard budgets (number of agents and skills, size per file, total size) are checked in CI by `scripts/budget.js`. Improvements flow in one direction: a project proves something works, `/soch-harvest` files it as a candidate issue, soch-steward scores it with the `/soch-curate` rubric, and an accepted candidate becomes one small pull request that merges only when every gate passes, followed by a patch release. Every decision is recorded in `CURATION_LOG.md`. See [CONTRIBUTING.md](CONTRIBUTING.md) to propose a change and [SECURITY.md](SECURITY.md) to report a problem.
 
 ### Versioning
 
 Semver in `CHANGELOG.md`. Every agent or skill change bumps the version. See `docs/decisions.md` for why things are the way they are.
 
+### License
+
+MIT. See [LICENSE](LICENSE).
+
 ---
 
 ## Español
 
-Un sistema de flujos de trabajo agénticos para Claude Code — mínimo, bilingüe (EN/ES) y agnóstico al stack — diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Quince agentes centrales, trece skills, estado en archivos y verificación desde el objetivo hacia atrás — sin sobrecarga.
+Un sistema de flujos de trabajo agénticos para Claude Code, mínimo, bilingüe (EN/ES) y agnóstico al stack, diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Quince agentes centrales, trece skills, estado en archivos y verificación desde el objetivo hacia atrás. Sin sobrecarga.
+
+### Origen
+
+SOCH es un destilado. Nació como una capa de trabajo sobre el sistema de comandos **[Get Shit Done
+(GSD)](https://github.com/gsd-build/get-shit-done)**, que demostró que los flujos agénticos estructurados y basados en archivos podían entregar
+software real. A medida que los modelos nuevos volvieron innecesario tanto andamiaje, me quedé
+solo con lo que se ganó su lugar y reconstruí el resto desde cero.
+
+Lo que queda viene de dos fuentes. La primera son años como project manager de desarrollo de
+software y aplicaciones para clientes en Estados Unidos, Australia y Latinoamérica: hitos,
+verificación antes de entregar, handoffs limpios y cierres que permiten que la siguiente persona
+(o el siguiente contexto) retome sin perder nada. La segunda es el trabajo diario y directo con
+los modelos de IA de frontera, probando qué puede hacer sola cada generación nueva y quitando
+cada paso que ya no necesita.
+
+El resultado es un sistema que le da al modelo un objetivo, una razón, límites y una forma de
+verificar, y luego se quita del camino.
 
 ### Qué incluye
 
-- **`/soch-kickoff`** — arranca cualquier proyecto de código: preguntas interactivas → `docs/` con definición del proyecto, roadmap e hitos — y, para un repo que coordina otros proyectos, un registro de portafolio y un libro de handoffs entre proyectos (se ofrece, nunca por defecto).
+- **`/soch-kickoff`** — arranca cualquier proyecto de código: una entrevista corta y luego `docs/` con la definición del proyecto, el roadmap y los hitos. Para un repo que coordina otros proyectos, también ofrece un registro de portafolio y un libro de handoffs entre proyectos (nunca por defecto).
 - **`/soch-cycle`** — el ciclo de trabajo: planificar → actuar → verificar → documentar, una fase del hito por ciclo, contexto fresco por tarea.
-- **`/soch-clarify`** — la discusión de la compuerta de claridad: cuando una fase es demasiado vaga para planear, una entrevista de ≤2 rondas fija alcance, expectativas y criterios de aceptación en `decisions.md` antes de que corra el planner.
-- **`/soch-forge`** — la meta-skill: genera skills, agentes y ciclos específicos del proyecto siguiendo estas convenciones.
+- **`/soch-clarify`** — la entrevista de la compuerta de claridad: cuando una fase es demasiado vaga para planear, a lo sumo dos rondas de preguntas fijan alcance, expectativas y criterios de aceptación en `decisions.md` antes de que corra el planner.
+- **`/soch-forge`** — la meta-skill: genera skills, agentes y ciclos específicos del proyecto que siguen estas convenciones, en la capa local del proyecto.
 - **`/soch-retro`** — el ciclo de aprendizaje: extrae lecciones al cerrar sesión y propone mejoras al propio sistema.
-- **`/soch-progress`** — conciencia situacional: dónde va el proyecto, chequeo de integridad y el siguiente comando exacto, más una vista de portafolio de solo lectura cuando existe `docs/portfolio.md`.
+- **`/soch-progress`** — dónde va el proyecto, un chequeo de integridad y el siguiente comando exacto. Agrega una vista de portafolio de solo lectura cuando existe `docs/portfolio.md`.
 - **`/soch-close`** — cierre de sesión con 7 verificaciones para que un contexto fresco no pierda nada (estado, trabajo a medias, alcance diferido, pasos operativos, aprendizajes, roadmap, handoffs entre proyectos).
-- **`/soch-fleet`** — corre un hito completo: N fases independientes como ciclos paralelos, aislados en worktrees, con compuerta de integración entre fases.
-- **`/soch-debug`** — sesiones de depuración persistentes con falsificación de hipótesis y compuerta de razonamiento obligatoria antes de cualquier fix.
+- **`/soch-fleet`** — corre un hito completo: fases independientes como ciclos paralelos, cada una en su propio worktree, con una compuerta de integración entre fases.
+- **`/soch-debug`** — sesiones de depuración persistentes con falsificación de hipótesis y una compuerta de razonamiento obligatoria antes de cualquier arreglo.
+- **`/soch-context`** — un indicador de contexto en una línea: cuánto contexto de la sesión se ha usado y si ya toca limpiar o cerrar.
 - **`/soch-migrate`** — convierte un proyecto con GSD (`.planning/`) a soch, revisado y reversible.
-- **`/soch-harvest`** — envía una mejora local probada al repo central como issue candidato con puntaje.
-- **`/soch-curate`** — evalúa los issues candidatos en el repo central (rúbrica + vetos); la compuerta que mantiene el núcleo mínimo mientras evoluciona.
-- **soch-architect** (agente, consultivo) — arquitectura a través de la skill externa [archify](https://github.com/tt-a1i/archify): línea base planeada por hito, diagramas de alineación para una bifurcación estructural o una hipótesis de depuración, y chequeo de desvío construido-vs-planeado al cerrar el hito. Nunca se dispara solo — kickoff, clarify, cycle, debug, fleet, progress, retro y close lo *sugieren* en una línea y tú decides (D-017).
-- **soch-debugger** (agente, fable/high) — el investigador detrás de `/soch-debug`: falsifica hipótesis, pasa una compuerta de razonamiento de cinco campos antes de cualquier arreglo, aplica arreglos pequeños él mismo y devuelve los acotados con comandos de validación; nunca escribe docs compartidos (D-018).
-- **soch-security-auditor** (agente, fable/high, solo lectura) — revisión que asume explotabilidad sobre una superficie nombrada, con evidencia archivo:línea y hallazgos BLOCKER/WARNING; nunca arregla, solo bajo pedido (se lanza cuando lo pides, nunca automáticamente). Revisión a nivel de modelo, no un escáner en ejecución (D-013, D-018).
-- **Ruteo por banda de dificultad (D-018):** cada tarea recibe un puntaje 0–8 y el puntaje elige ejecutor y verificador — menos de 3 sonnet/medium, 3–7.5 ejecuta opus/medium y verifica sonnet/high, más de 7.5 ejecuta opus/high y verifica fable/high; orquestación y planificación corren en opus/high, depuración y seguridad en fable/high.
-- **Capa de decisión Jev (D-019, opcional):** con `TYPESAFE_API_KEY` definida, `/soch-cycle` y `/soch-fleet` le piden al modelo Jev de TypeSafe (fijado en `jev-1.13.0`) un puntaje de dificultad tipado como primera pasada por tarea, a partir de un resumen redactado en inglés. Los veredictos confiables rutean la tarea; los inciertos dejan el puntaje a la sesión. Cada solicitud queda registrada en `docs/decision-log.jsonl` para calibrar umbrales. Sin clave todo funciona como antes, más una línea de recordatorio.
-- **Chequeos de juicio de Jev (D-021, opcional):** la misma capa le da a la compuerta de claridad y a la escalera de fallas del ciclo una segunda opinión que solo sube la cautela. Jev puede agregar un `/soch-clarify` o una escalada, nunca saltarlos ni bajarlos. En modo sombra, además registra si cada checkpoint de tipo `decision` de verdad te necesitaba, junto a tu respuesta real. Se te sigue preguntando siempre. Las acciones irreversibles o externas, la seguridad, los cambios a decisiones bloqueadas y el gasto no aprobado nunca se envían.
-- **Triaje de handoffs, consulta de rúbrica y revisión de Jev (D-022, opcional):** en un portafolio, `/soch-progress` y `/soch-close` le preguntan a Jev qué handoffs entre proyectos abiertos requieren acción (van primero, marcados `(jev)`) y si alguno se lee como un tipo distinto del declarado. Jev nunca oculta una fila, nunca avanza un handoff ni escribe el libro. `/soch-curate` muestra los puntajes de rúbrica de Jev junto a los propios después de puntuar. Un puntaje menor de Jev o una bandera de veto de Jev deben atenderse, y el mantenedor sigue decidiendo cada ACCEPT. `decide.js --review` compara los veredictos reales registrados de cada conjunto de preguntas con criterios registrados antes de los datos, sin contar las corridas de calibración. Un conjunto pasa a vivo, o revisa sus umbrales, solo mediante una nueva entrada de decisión.
-- **Alcance:** Jev es una herramienta del flujo de desarrollo: ayuda a soch a decidir cómo se hace el trabajo (enrutamiento de tareas, claridad, escalamiento de verificación, triaje de handoffs entre proyectos, una consulta de rúbrica en curate y — en modo sombra — triaje de checkpoints). Nunca es un componente ni una dependencia de las aplicaciones construidas con soch.
-- **Handoffs entre proyectos (D-020):** un libro (`docs/handoffs.md`) + una plantilla de handoff + el ritual del hijo escrito en el `CLAUDE.md` del proyecto, con estados condicionados por evidencia (emitted → received → processed → closed), mantenido por soch-scribe; sin comando extra.
-- **15 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku), esfuerzo de razonamiento declarado y herramientas mínimas — ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear; el feedback de UI posterior fluye como adendas (`docs/ui-amendments.md`) consolidadas en el contrato — trazable sin engordarlo (D-012).
+- **`/soch-harvest`** — envía una mejora local probada al repo central como issue candidato, con puntaje y redactado.
+- **`/soch-curate`** — evalúa los issues candidatos en el repo central (rúbrica + vetos): la compuerta que mantiene el núcleo mínimo mientras evoluciona.
+- **soch-architect** (agente, consultivo) — diagramas de arquitectura y chequeo de desvío entre lo planeado y lo construido, a través de la skill externa archify. Nunca se dispara solo. Ver [Integraciones](#integraciones-jev-y-archify).
+- **soch-debugger** (agente, fable/high) — el investigador detrás de `/soch-debug`: falsifica hipótesis, pasa una compuerta de razonamiento de cinco campos antes de cualquier arreglo, aplica él mismo los arreglos pequeños y devuelve los más grandes con comandos de validación. Nunca escribe docs compartidos (D-018).
+- **soch-security-auditor** (agente, fable/high, solo lectura) — una revisión que asume que todo es explotable sobre una superficie nombrada, con evidencia archivo:línea y hallazgos BLOCKER/WARNING. Nunca arregla. Corre solo cuando lo pides. Es una revisión a nivel de modelo, no un escáner en ejecución (D-013, D-018).
+- **Ruteo por banda de dificultad (D-018):** cada tarea recibe un puntaje de 0 a 8 y el puntaje elige el ejecutor y su verificador. Menos de 3: sonnet/medium. De 3 a 7.5: ejecuta opus/medium y verifica sonnet/high. Más de 7.5: ejecuta opus/high y verifica fable/high. La orquestación y la planificación corren en opus/high; la depuración y la seguridad, en fable/high.
+- **Capa de decisión Jev (opcional):** segundas opiniones tipadas para el ruteo, la compuerta de claridad, la escalada y el triaje de handoffs. Ver [Integraciones](#integraciones-jev-y-archify).
+- **Handoffs entre proyectos (D-020):** un libro (`docs/handoffs.md`), una plantilla de handoff y un ritual corto escrito en el `CLAUDE.md` de cada proyecto hijo, con estados que exigen evidencia (emitted → received → processed → closed), mantenido por soch-scribe. Sin comando extra.
+- **15 agentes centrales** con nivel de modelo declarado (fable/opus/sonnet/haiku), esfuerzo de razonamiento declarado y herramientas mínimas; ver `agents/`. Las fases de frontend reciben un contrato de UI (`docs/ui-contract.md`, escrito por soch-ui-researcher) antes de planear. El feedback de UI después de entregar llega como adendas (`docs/ui-amendments.md`) que se consolidan en el contrato, así queda trazable sin crecer (D-012).
 
 ### Instalación
 
-Global (recomendada — disponible en todos los proyectos):
+Global (recomendada; disponible en todos los proyectos):
 
 ```bash
-npx github:sosorno/soch-agentic-workflow     # o: node bin/install.js desde un clon
+npx github:sosorno/soch-agentic-workflow
 ```
 
-Por proyecto:
+Desde un clon, lo mismo es `node bin/install.js`.
+
+Por proyecto (instala en `./.claude` de la carpeta actual):
 
 ```bash
 npx github:sosorno/soch-agentic-workflow --project
 ```
-
-(Requiere acceso git al repo. `npx soch-agentic-workflow` desde el registro npm solo funcionará si/cuando el paquete se publique allí.)
-
-Dependencia opcional: al instalar o actualizar, el instalador busca la skill **archify** (el renderizador detrás de soch-architect) y ofrece clonarla en `skills/archify` — responde `y`, o pasa `--with-archify` / `--no-archify` en corridas no interactivas. Todo lo demás funciona sin ella; soch-architect reporta la dependencia faltante en vez de dibujar.
-
-El instalador también deja la capa de decisión (`soch-decide/`: decide.js + conjuntos de preguntas) junto a las skills; sin `TYPESAFE_API_KEY` queda inerte.
 
 Como plugin de Claude Code:
 
@@ -120,8 +214,81 @@ Como plugin de Claude Code:
 /plugin install soch-agentic-workflow
 ```
 
-Luego, en cualquier proyecto: `/soch-kickoff` para empezar, `/soch-progress` para ubicarte, `/soch-cycle` para trabajar, `/soch-close` para salir sin perder nada.
+Otras opciones: `--dry-run` muestra lo que pasaría, `--uninstall` quita solo los archivos `soch-*`, `--local` aplica la capa local de un proyecto (ver [Personalízalo](#personalízalo)), `--help` imprime el uso completo. La forma corta `npx soch-agentic-workflow` funciona solo si el paquete llega a publicarse en el registro npm, y cuando eso pase.
+
+- **archify (opcional):** después de instalar, el instalador ofrece clonar la skill archify con la que dibuja soch-architect. Responde `y`, o pasa `--with-archify` / `--no-archify`.
+- **Capa de decisión:** el instalador también deja `soch-decide/` junto a las skills. No hace nada hasta que defines `TYPESAFE_API_KEY`.
+
+### Inicio rápido en 5 minutos
+
+Necesitas Claude Code, Node.js 18 o superior y git. Empieza en una carpeta vacía.
+
+1. **Instala.** Corre `npx github:sosorno/soch-agentic-workflow` una vez. Los agentes y las skills quedan en la carpeta de configuración de Claude Code.
+2. **Abre Claude Code en la carpeta del proyecto.** Corre `git init` antes si la carpeta todavía no es un repo.
+3. **`/soch-kickoff`** — responde unas preguntas sobre el proyecto. Escribe `docs/project.md`, `docs/roadmap.md`, las fases del primer hito, `docs/state.md`, `docs/decisions.md`, más `docs/learnings.md` y `docs/suggestions.md` vacíos, y apunta tu `CLAUDE.md` hacia ellos.
+4. **`/soch-progress`** — muestra dónde va el proyecto y el siguiente comando exacto (normalmente `/soch-cycle` para la fase 1).
+5. **`/soch-cycle`** — planea la fase (`docs/planning.md`), corre cada tarea en un agente fresco, verifica el resultado contra el objetivo y actualiza `docs/roadmap.md` y `docs/state.md`.
+6. **`/soch-close`** — antes de parar, corre 7 verificaciones y deja `docs/state.md` con una siguiente acción concreta, para que la próxima sesión retome sin perder nada.
+
+soch espera un modelo de sesión de nivel opus o superior. Con un modelo menor, los comandos de trabajo preguntan una vez por sesión si continuar o cambiar.
+
+### Integraciones: Jev y Archify
+
+soch tiene dos integraciones opcionales. Cada una hace un trabajo que el núcleo no debería hacer por su cuenta. Las dos se pueden dejar afuera y soch sigue funcionando.
+
+#### Jev (TypeSafe) — la capa de decisión
+
+El modelo Jev "System One" de TypeSafe no devuelve texto libre. Devuelve juicios tipados (un puntaje, un sí/no con probabilidad, o una opción de una lista) junto con su nivel de confianza. Eso le permite a soch pedir una segunda opinión independiente en algunos puntos de decisión, y registrar y revisar esas opiniones con el tiempo.
+
+Cómo lo usa soch:
+
+- **Ruteo de tareas (D-019).** `/soch-cycle` y `/soch-fleet` le piden a Jev un puntaje de dificultad como primera pasada por tarea. Un veredicto confiable elige ejecutor y verificador; uno inseguro deja el puntaje a la sesión. La sesión puede subir la banda, nunca bajarla.
+- **Chequeos de juicio (D-021).** Segundas opiniones que solo suben la cautela en la compuerta de claridad del ciclo y en su escalera de fallas de verificación: Jev puede agregar un `/soch-clarify` o una escalada, nunca saltarlos ni bajarlos. En modo sombra también registra si cada checkpoint de decisión de verdad te necesitaba, junto a tu respuesta real. Se te sigue preguntando siempre.
+- **Triaje, rúbrica y revisión (D-022).** En un portafolio, `/soch-progress` y `/soch-close` le preguntan a Jev qué handoffs abiertos entre proyectos requieren acción (van primero, marcados `(jev)`). Jev nunca oculta una fila, nunca avanza un handoff ni escribe el libro. `/soch-curate` muestra los puntajes de rúbrica de Jev junto a los propios; un puntaje menor de Jev debe atenderse, y Jev nunca acepta ni rechaza un candidato: eso lo hacen la constitución y las compuertas de merge (D-024). `decide.js --review` compara los veredictos reales registrados de cada conjunto de preguntas con criterios registrados antes de los datos.
+
+Propiedades:
+
+- **Opcional.** Define `TYPESAFE_API_KEY` para activarla. Sin ella todo funciona como antes, más una línea de recordatorio.
+- **Versión fija.** La versión del modelo está fijada (`jev-1.13.0`), nunca un alias. Una versión nueva entra solo con una nueva entrada de decisión.
+- **Cero dependencias.** Un solo script de Node, `scripts/decide.js`, con los módulos integrados de Node.
+- **Datos mínimos.** Solo se envía un resumen corto en inglés, redactado: sin nombres, rutas, código ni datos. La clave se lee del entorno y nunca se registra.
+- **Registrada.** Cada solicitud queda en `docs/decision-log.jsonl` del proyecto, así los umbrales se calibran en vez de afirmarse.
+- **Solo sube la cautela.** Jev puede agregar precaución. Nunca baja una compuerta.
+- **Con límites.** Las acciones irreversibles o hacia afuera, las preguntas de seguridad, los cambios a decisiones bloqueadas y el gasto no aprobado nunca se envían a Jev.
+
+**Alcance:** Jev es una herramienta del flujo de desarrollo: ayuda a soch a decidir cómo se hace el trabajo (ruteo de tareas, claridad, escalada de verificación, triaje de handoffs entre proyectos, una consulta de rúbrica en curate y, en modo sombra, triaje de checkpoints). Nunca es un componente ni una dependencia de las aplicaciones construidas con soch.
+
+#### Archify — arquitectura que se puede ver
+
+[archify](https://github.com/tt-a1i/archify) es una Agent Skill externa y de código abierto. Genera diagramas de arquitectura, de secuencia y de flujo de datos, validados y explorables, como archivos HTML independientes.
+
+El agente soch-architect dibuja con ella (D-017):
+
+- **Planear:** una línea base de arquitectura planeada para cada hito.
+- **Alinear:** un diagrama para una bifurcación estructural o una hipótesis de depuración, para que tú y el modelo miren la misma imagen.
+- **Verificar:** al cerrar el hito, un diagrama de lo construido comparado con el planeado, que da una lista de desvíos donde cada cambio queda marcado como intencional (con su decisión) o sin explicar.
+
+Es solo consultiva. Kickoff, clarify, cycle, debug, fleet, progress, retro y close la sugieren en una línea, y tú decides. También es opcional: el instalador ofrece clonarla (`--with-archify` / `--no-archify`). Sin ella, solo soch-architect queda sin funcionar; reporta la dependencia faltante en vez de dibujar.
+
+Las dos siguen siendo integraciones y no parte del núcleo, porque el núcleo se mantiene sin dependencias y no necesita ningún servicio de terceros. Crédito y agradecimiento a los proyectos TypeSafe y archify por el trabajo sobre el que se apoyan.
+
+### Personalízalo
+
+El núcleo nunca se edita por proyecto. Los ajustes propios de cada proyecto viven en una carpeta `.soch/` en su raíz:
+
+- `.soch/profile.json` — idioma, modelo y esfuerzo por agente, cortes del ruteo.
+- `.soch/agents.local/` y `.soch/skills.local/` — tus propios agentes y skills, o reemplazos de los del núcleo. Lo local gana por nombre.
+
+Las instalaciones y actualizaciones nunca tocan `.soch/`. `/soch-forge` escribe ahí lo que genera. Aplica la capa con `--project` (núcleo y capa juntos) o `--local` (solo la capa, cuando el núcleo está instalado globalmente). Guía completa: [CUSTOMIZING.md](CUSTOMIZING.md).
+
+### Cómo se mantiene pequeño el núcleo
+
+El núcleo sigue una [constitución](docs/constitution.md) corta: primero simplicidad, luego aplicabilidad, luego velocidad. Presupuestos duros (cantidad de agentes y skills, tamaño por archivo, tamaño total) se verifican en CI con `scripts/budget.js`. Las mejoras fluyen en una sola dirección: un proyecto demuestra que algo funciona, `/soch-harvest` lo envía como issue candidato, soch-steward lo puntúa con la rúbrica de `/soch-curate`, y un candidato aceptado se vuelve un pull request pequeño que se fusiona solo cuando pasan todas las compuertas, seguido de un release patch. Cada decisión queda registrada en `CURATION_LOG.md`. Ver [CONTRIBUTING.md](CONTRIBUTING.md) para proponer un cambio y [SECURITY.md](SECURITY.md) para reportar un problema.
 
 ### Versionado
 
 Semver en `CHANGELOG.md`. Cada cambio de agente o skill sube la versión. Ver `docs/decisions.md` para entender el porqué de cada decisión.
+
+### Licencia
+
+MIT. Ver [LICENSE](LICENSE).

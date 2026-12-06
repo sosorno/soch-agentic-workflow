@@ -2,6 +2,24 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [1.0.0] — 2026-12-06
+
+The public core. soch becomes a public repository that anyone can install and tune per project without touching the core, and that an autonomous steward keeps small. / El núcleo público. soch pasa a ser un repositorio público que cualquiera puede instalar y ajustar por proyecto sin tocar el núcleo, y que un steward autónomo mantiene pequeño.
+
+### Added
+- **Local layer `.soch/` (D-023)** — per-project `profile.json` (language, per-agent model and effort, routing cut-offs), `agents.local/` and `skills.local/` (local wins by name). The installer reads it and never writes to it: `--project` applies it after the core, the new `--local` flag applies only it. `scripts/install.test.js` pins that installs and updates never touch the layer.
+- **Redacted harvest (D-023)** — `/soch-harvest` rewrites the candidate with generic placeholders and must pass `skills/soch-harvest/redact.js` before filing, because candidate issues are public.
+- **soch-steward (D-024)** — the autonomous curator of the core repo (repo tooling in `.claude/agents/`, not part of the shipped roster), `docs/constitution.md`, `scripts/budget.js` + `scripts/budgets.json`, `scripts/steward-gates.js`, `.github/CODEOWNERS` as the enforced exception queue, the `steward` and `release` workflows, and `CURATION_LOG.md`.
+- **Evaluation suite `evals/`** — fixed sample projects and tasks for kickoff, cycle, debug and verify; measures success, time and cost per model tier; used as the no-regression gate and for model watch.
+- **Docs for third parties** — README (origin, quickstart, integrations, customizing), `CUSTOMIZING.md`, `CONTRIBUTING.md`, `SECURITY.md`, a bug issue template.
+
+### Changed
+- **soch-forge** writes into `.soch/` and materializes with `--local`; never into the core or straight into `.claude/`.
+- **soch-curate** is now the rubric soch-steward applies against the constitution. The rule "the maintainer decides every ACCEPT" (D-008) is replaced by deterministic merge gates (D-024); the Jev rubric consult stays advisory.
+- **soch-cycle / soch-orchestrator** read `.soch/profile.json` for routing cut-offs and reply language.
+- **CI** — `verify` also runs the budgets and the evaluation suite's offline validation, and runs the merge gates from the base branch on every pull request the maintainer did not write.
+- **Session notes reset** — `docs/state.md`, `docs/suggestions.md`, `docs/planning.md` and `docs/decision-log.jsonl` start from clean templates in the public core.
+
 ## [0.16.3] — 2026-10-01
 
 Statusline context window fix: the bar now reads the window size Claude Code reports instead of guessing it from the model name.

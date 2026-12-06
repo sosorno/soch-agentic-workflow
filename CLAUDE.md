@@ -9,7 +9,7 @@
 5. **No silent scope reduction.** Words like "for now", "placeholder", "v2 later" in a plan mean the phase must be split, not simplified.
 6. **Detect and reply in the user's language** (English or Spanish). All docs keep the single-file EN/ES two-section convention — see `docs/language.md`.
 
-Conventions: agents live in `agents/`, skills in `skills/`, one folder per skill. Every agent declares `model` and `effort` per the D-018 table (verify.js enforces it) with a one-line reason. Every `description` field carries EN + ES trigger phrases. Semver in `CHANGELOG.md`; every agent/skill change bumps it.
+Conventions: agents live in `agents/`, skills in `skills/`, one folder per skill. Every agent declares `model` and `effort` per the D-018 table (verify.js enforces it) with a one-line reason. Every `description` field carries EN + ES trigger phrases. Semver in `CHANGELOG.md`; every agent/skill change bumps it. The core is never edited per project: project-specific changes live in the project's `.soch/` layer (D-023). Changes to the core follow `docs/constitution.md` — simplicity, applicability, speed, within the budgets in `scripts/budgets.json` (D-024).
 
 ## Español
 
@@ -20,4 +20,4 @@ Conventions: agents live in `agents/`, skills in `skills/`, one folder per skill
 5. **Sin reducción de alcance silenciosa.** Palabras como "por ahora", "placeholder", "en v2" en un plan significan que la fase debe dividirse, no simplificarse.
 6. **Detecta y responde en el idioma del usuario** (inglés o español). Todos los docs mantienen la convención de un archivo con dos secciones EN/ES — ver `docs/language.md`.
 
-Convenciones: los agentes viven en `agents/`, las skills en `skills/`, una carpeta por skill. Cada agente declara `model` y `effort` según la tabla D-018 (verify.js lo exige) con una razón de una línea. Cada campo `description` lleva frases disparadoras en EN + ES. Semver en `CHANGELOG.md`; cada cambio de agente/skill lo incrementa.
+Convenciones: los agentes viven en `agents/`, las skills en `skills/`, una carpeta por skill. Cada agente declara `model` y `effort` según la tabla D-018 (verify.js lo exige) con una razón de una línea. Cada campo `description` lleva frases disparadoras en EN + ES. Semver en `CHANGELOG.md`; cada cambio de agente/skill lo incrementa. El núcleo nunca se edita por proyecto: lo específico de un proyecto vive en su capa `.soch/` (D-023). Los cambios al núcleo siguen `docs/constitution.md` — simplicidad, aplicabilidad, velocidad, dentro de los presupuestos de `scripts/budgets.json` (D-024).
