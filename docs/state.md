@@ -5,11 +5,13 @@
 
 ## Current focus
 
-M5 — v1.0 (see docs/roadmap.md). 5.1 done. Phase 5.2 (one executor, one verifier): executing the plan in docs/planning.md, three serial waves. Work happens on branch m5; main moves only at 5.5. Jev consults are not run for this milestone in this repository; scores are the session's.
+M5 — v1.0 (see docs/roadmap.md). 5.1 done. 5.2 executed (commits 37fd107, ce77148, e61e83a), verification running on a separate worktree. Phase 5.3a (Jev autonomy): executing the plan in docs/planning.md. Work happens on branch m5; main moves only at 5.5. Jev consults are not run for this milestone in this repository; scores are the session's.
 
-- 5.2-T1 → 5 (2/1/1/1)
-- 5.2-T2 → 5 (2/1/1/1)
-- 5.2-T3 → 2 (1/0/1/0)
+- 5.3a-T1 → 7 (2/1/2/2)
+- 5.3a-T3 → 3 (2/0/1/0)
+- 5.3a-T2 → 5 (2/1/1/1)
+- 5.3b-T1 → 5 (1/1/2/1)
+- 5.3b-T2 → 6 (2/1/2/1)
 
 ## Done
 
@@ -18,4 +20,4 @@ M5 — v1.0 (see docs/roadmap.md). 5.1 done. Phase 5.2 (one executor, one verifi
 
 ## Next action
 
-Finish phase 5.2 (T1 → T2 → T3, then verify and document), then move the 5.3 plan into docs/planning.md: `/soch-cycle`.
+Close 5.2 once its verifier reports; run 5.3a (T1 and T3 in parallel, then T2, security audit, verify), then 5.3b, 5.4, 5.5: `/soch-cycle`.
