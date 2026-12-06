@@ -42,10 +42,10 @@ Every key is optional. Unknown keys are an error.
 
 | Key | Allowed values | Effect |
 |---|---|---|
-| `language` | `auto`, `en`, `es` | `en` or `es` fixes the language soch replies in, instead of detecting it from what you write. `auto` (or no key) keeps detection. |
+| `language` | `auto`, `en`, `es` | Read by the routing step of `/soch-cycle` and by soch-orchestrator (which `/soch-fleet` uses): `en` or `es` fixes the language they reply in, instead of detecting it from what you write. Other skills and agents keep detecting it. `auto` (or no key) keeps detection. |
 | `agents.<name>.model` | `fable`, `opus`, `sonnet`, `haiku`, `inherit` | Rewrites the `model:` line of the installed copy of that agent. `<name>` must be a core agent, for example `soch-executor`. |
 | `agents.<name>.effort` | `low`, `medium`, `high`, `xhigh`, `max`, `inherit` | Rewrites the `effort:` line of the installed copy of that agent. |
-| `routing.cutoffs` | two ascending numbers between 0 and 8, e.g. `[3, 7.5]` | Replace the default difficulty band limits (3 and 7.5) that pick the executor and verifier for each task. A Jev score is re-banded with them too. |
+| `routing.cutoffs` | two ascending numbers between 0 and 8, e.g. `[3, 7.5]` | Read by the routing step of `/soch-cycle` and by soch-orchestrator (which `/soch-fleet` uses): they replace the default difficulty band limits (3 and 7.5) that pick the executor and verifier for each task. A Jev score is re-banded with them too. |
 
 Each entry under `agents` must set `model`, `effort`, or both. If the layer has any error, the installer prints every problem and stops before writing anything.
 
@@ -98,7 +98,7 @@ One caveat. For skills, Claude Code prefers a personal copy in `~/.claude/skills
 
 ### The harvest deny-list: `.soch/redact.txt`
 
-`/soch-harvest` sends improvements to the public core repo. Before anything is filed, its redaction check reads `.soch/redact.txt`: one term per line (client, company, project and people names, internal code names). Lines starting with `#` are comments. Any draft that contains a listed term is blocked until it is rewritten.
+`/soch-harvest` sends improvements to the public core repo. Before anything is filed, its redaction check reads `.soch/redact.txt`: one term per line (client, company, project and people names, internal code names). Lines starting with `#` are comments. The file is required: without it `/soch-harvest` files nothing. A project with nothing to protect states so with a file whose only line is `# none`. Any draft that contains a listed term (also with other spacing, case, accents or punctuation) is blocked until it is rewritten.
 
 ### What updates touch
 
@@ -118,6 +118,8 @@ Remove only what the layer added, keeping a global install:
 ```bash
 npx github:sosorno/soch-agentic-workflow --local --uninstall
 ```
+
+`--local --uninstall` removes only the agents and skills named in `.soch/agents.local/` and `.soch/skills.local/`. Core agents that `profile.json` rewrote stay in `.claude/agents/` with the profile values (the installer lists them) until the next `--project` install or `--project --uninstall`.
 
 Neither command touches `.soch/` itself.
 
@@ -169,10 +171,10 @@ Todas las claves son opcionales. Una clave desconocida es un error.
 
 | Clave | Valores permitidos | Efecto |
 |---|---|---|
-| `language` | `auto`, `en`, `es` | `en` o `es` fija el idioma en que responde soch, en vez de detectarlo por lo que escribes. `auto` (o sin clave) mantiene la detección. |
+| `language` | `auto`, `en`, `es` | Lo leen el paso de ruteo de `/soch-cycle` y soch-orchestrator (que usa `/soch-fleet`): `en` o `es` fija el idioma en que responden, en vez de detectarlo por lo que escribes. Las demás skills y agentes siguen detectándolo. `auto` (o sin clave) mantiene la detección. |
 | `agents.<name>.model` | `fable`, `opus`, `sonnet`, `haiku`, `inherit` | Reescribe la línea `model:` de la copia instalada de ese agente. `<name>` debe ser un agente del núcleo, por ejemplo `soch-executor`. |
 | `agents.<name>.effort` | `low`, `medium`, `high`, `xhigh`, `max`, `inherit` | Reescribe la línea `effort:` de la copia instalada de ese agente. |
-| `routing.cutoffs` | dos números ascendentes entre 0 y 8, p. ej. `[3, 7.5]` | Reemplazan los límites de banda de dificultad por defecto (3 y 7.5) que eligen ejecutor y verificador de cada tarea. Un puntaje de Jev también se reubica con ellos. |
+| `routing.cutoffs` | dos números ascendentes entre 0 y 8, p. ej. `[3, 7.5]` | Los leen el paso de ruteo de `/soch-cycle` y soch-orchestrator (que usa `/soch-fleet`): reemplazan los límites de banda de dificultad por defecto (3 y 7.5) que eligen ejecutor y verificador de cada tarea. Un puntaje de Jev también se reubica con ellos. |
 
 Cada entrada bajo `agents` debe definir `model`, `effort` o ambos. Si la capa tiene algún error, el instalador muestra todos los problemas y se detiene antes de escribir nada.
 
@@ -225,7 +227,7 @@ Una advertencia. Para las skills, Claude Code prefiere una copia personal en `~/
 
 ### La lista de exclusión de harvest: `.soch/redact.txt`
 
-`/soch-harvest` envía mejoras al repo central, que es público. Antes de enviar nada, su chequeo de redacción lee `.soch/redact.txt`: un término por línea (nombres de clientes, empresas, proyectos y personas, nombres clave internos). Las líneas que empiezan con `#` son comentarios. Cualquier borrador que contenga un término de la lista queda bloqueado hasta que se reescriba.
+`/soch-harvest` envía mejoras al repo central, que es público. Antes de enviar nada, su chequeo de redacción lee `.soch/redact.txt`: un término por línea (nombres de clientes, empresas, proyectos y personas, nombres clave internos). Las líneas que empiezan con `#` son comentarios. El archivo es obligatorio: sin él `/soch-harvest` no envía nada. Un proyecto sin nada que proteger lo declara con un archivo cuya única línea es `# none`. Cualquier borrador que contenga un término de la lista (también con otros espacios, mayúsculas, tildes o puntuación) queda bloqueado hasta que se reescriba.
 
 ### Qué tocan las actualizaciones
 
@@ -245,6 +247,8 @@ Quitar solo lo que agregó la capa, manteniendo una instalación global:
 ```bash
 npx github:sosorno/soch-agentic-workflow --local --uninstall
 ```
+
+`--local --uninstall` quita solo los agentes y skills nombrados en `.soch/agents.local/` y `.soch/skills.local/`. Los agentes del núcleo que `profile.json` reescribió se quedan en `.claude/agents/` con los valores del perfil (el instalador los lista) hasta la próxima instalación con `--project` o un `--project --uninstall`.
 
 Ninguno de los dos toca la carpeta `.soch/`.
 

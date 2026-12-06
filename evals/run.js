@@ -209,7 +209,9 @@ function runChecks(dir, output, checks, env) {
       ok = k.type === 'file_matches' ? hit : !hit;
     } else if (k.type === 'output_matches') ok = compile(k.regex, k.flags).test(output || '');
     else if (k.type === 'command') {
-      const r = spawnSync(resolveBin(k.argv[0]), k.argv.slice(1), { cwd: dir, env, encoding: 'utf8', timeout: 120000, windowsHide: true });
+      // checks run project code: they never see a credential
+      const safeEnv = Object.fromEntries(Object.entries(env || process.env).filter(([n]) => !/TOKEN|KEY|SECRET|PASSWORD|CREDENTIAL/i.test(n)));
+      const r = spawnSync(resolveBin(k.argv[0]), k.argv.slice(1), { cwd: dir, env: safeEnv, encoding: 'utf8', timeout: 120000, windowsHide: true });
       ok = !r.error && r.status === k.exit && (!k.stdout_matches || compile(k.stdout_matches).test(r.stdout || ''));
     }
     return { label: label(k), ok };

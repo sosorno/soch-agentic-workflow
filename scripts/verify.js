@@ -27,7 +27,7 @@
  *     layer; docs/decision-log.jsonl lines are well-formed (origin consult|calibration);
  *     decide.test.js passes.
  *  9. D-023 local layer: forge writes to .soch/, harvest carries the mandatory redaction step and
- *     ships redact.js, the routing steps read the project profile, install.test.js passes.
+ *     ships redact.js, the routing steps read the project profile, install.test.js and redact.test.js pass.
  * 10. D-024 steward: constitution, steward agent, gates, budgets, curation log and CODEOWNERS exist
  *     and agree — every path the gate script protects is owned in CODEOWNERS.
  * Exit 0 = pass, 1 = fail (with findings).
@@ -44,24 +44,8 @@ const VALID_MODELS = ['fable', 'opus', 'sonnet', 'haiku', 'inherit'];
 const VALID_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max', 'inherit'];
 const failures = [];
 
-// D-018 — the single executable copy of the routing table
-const ROUTING = {
-  'soch-executor-lite': ['sonnet', 'medium'],
-  'soch-executor': ['opus', 'medium'],
-  'soch-executor-deep': ['opus', 'high'],
-  'soch-code-verifier-lite': ['sonnet', 'medium'],
-  'soch-code-verifier': ['sonnet', 'high'],
-  'soch-code-verifier-deep': ['fable', 'high'],
-  'soch-orchestrator': ['opus', 'high'],
-  'soch-planner': ['opus', 'high'],
-  'soch-debugger': ['fable', 'high'],
-  'soch-security-auditor': ['fable', 'high'],
-  'soch-architect': ['fable', 'high'],
-  'soch-researcher': ['opus', 'medium'],
-  'soch-ui-researcher': ['opus', 'high'],
-  'soch-scribe': ['sonnet', 'low'],
-  'soch-mapper': ['haiku', 'low'],
-};
+// D-018 — the single copy of the routing table (data, so a routing re-tune is a reviewable one-file change)
+const ROUTING = JSON.parse(fs.readFileSync(path.join(__dirname, 'routing.json'), 'utf8'));
 // S-003 — variant families whose bodies (everything below the frontmatter and the
 // one-line reason comment) must stay identical to the first member.
 const SYNC_FAMILIES = [
@@ -675,19 +659,35 @@ function read019(rel) {
   need('skills/soch-cycle/SKILL.md', ['Project profile (D-023)']);
   need('agents/soch-orchestrator.md', ['Project profile (D-023)']);
   need('bin/install.js', ['.soch', '--local']);
-  const t = spawnSync(process.execPath, ['scripts/install.test.js'], { cwd: ROOT, encoding: 'utf8', timeout: 300000 });
-  if (t.status !== 0) failures.push(`scripts/install.test.js: ${String(t.stdout || '').trim().split(/\r?\n/).pop() || `exit ${t.status}`}`);
+  for (const suite of ['scripts/install.test.js', 'scripts/redact.test.js']) {
+    const t = spawnSync(process.execPath, [suite], { cwd: ROOT, encoding: 'utf8', timeout: 600000 });
+    if (t.status !== 0) failures.push(`${suite}: ${String(t.stdout || '').trim().split(/\r?\n/).pop() || `exit ${t.status}`}`);
+  }
 }
 
 // 10: D-024 — steward, constitution, budgets
 {
   const read = (rel) => { const p = path.join(ROOT, rel); if (!fs.existsSync(p)) { failures.push(`${rel}: missing (D-024)`); return null; } return fs.readFileSync(p, 'utf8'); };
   const steward = read('.claude/agents/soch-steward.md');
-  if (steward !== null) for (const n of ['docs/constitution.md', 'needs-maintainer', 'never merge by hand', 'steward-gates.js', 'dry-run', 'Steward: true']) {
-    if (!steward.includes(n)) failures.push(`.claude/agents/soch-steward.md: missing '${n}'`);
+  if (steward !== null) {
+    for (const n of ['docs/constitution.md', 'needs-maintainer', 'never merge by hand', 'no shell', '.steward/in/candidates.json', '.steward/out/report.json']) {
+      if (!steward.includes(n)) failures.push(`.claude/agents/soch-steward.md: missing '${n}'`);
+    }
+    const tools = (steward.match(/^tools:(.*)$/m) || [])[1] || '';
+    if (/Bash|Task|Agent/.test(tools)) failures.push('.claude/agents/soch-steward.md: the steward must have no shell and no subagents (D-024)');
   }
   if (fs.existsSync(path.join(ROOT, 'agents', 'soch-steward.md'))) failures.push('agents/soch-steward.md: the steward is repo tooling, not part of the shipped roster (D-024)');
-  for (const rel of ['CURATION_LOG.md', 'scripts/budget.js', '.github/workflows/steward.yml', '.github/workflows/release.yml']) read(rel);
+  for (const rel of ['CURATION_LOG.md', 'scripts/budget.js', 'scripts/steward-publish.js', 'scripts/routing.json', '.github/workflows/gates.yml', '.github/workflows/release.yml']) read(rel);
+  const wf = read('.github/workflows/steward.yml');
+  if (wf !== null) {
+    if (!/^permissions: \{\}$/m.test(wf)) failures.push('.github/workflows/steward.yml: top-level permissions must be {} (each job declares its own)');
+    if (/Bash\(|bypassPermissions|claude-code-action/.test(wf)) failures.push('.github/workflows/steward.yml: the model job must have no shell and no GitHub token (D-024)');
+  }
+  for (const rel of fs.readdirSync(path.join(ROOT, '.github', 'workflows'))) {
+    const text = fs.readFileSync(path.join(ROOT, '.github', 'workflows', rel), 'utf8');
+    for (const m of text.matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)) if (!/@[0-9a-f]{40}$/.test(m[1])) failures.push(`.github/workflows/${rel}: '${m[1]}' is not pinned to a commit`);
+    if (/pull_request_target/.test(text)) failures.push(`.github/workflows/${rel}: pull_request_target is not allowed`);
+  }
   const budgets = read('scripts/budgets.json');
   if (budgets !== null) {
     try {
@@ -696,15 +696,15 @@ function read019(rel) {
       for (const k of ['max_diff_lines', 'max_files']) if (!Number.isFinite(b.steward && b.steward[k])) failures.push(`scripts/budgets.json: steward.${k} must be a number`);
     } catch (e) { failures.push(`scripts/budgets.json: ${e.message}`); }
   }
-  // the exception queue: CODEOWNERS is the single list (GitHub enforces it; steward-gates.js reads it)
-  const gates = read('scripts/steward-gates.js');
+  // the exception queue: everything is the maintainer's, except exactly the auto-merge allowlist
   const owners = read('.github/CODEOWNERS');
-  if (gates !== null && !gates.includes('CODEOWNERS')) failures.push('scripts/steward-gates.js: must take its protected paths from CODEOWNERS');
   if (owners !== null) {
-    const owned = owners.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.trim().split(/\s+/)[0]);
-    for (const p of ['/.github/', '/.claude/', '/bin/', '/decisions/', '/scripts/decide.js', '/scripts/verify.js', '/scripts/budget.js', '/scripts/budgets.json', '/scripts/steward-gates.js', '/skills/soch-harvest/redact.js', '/evals/run.js', '/evals/suite.json', '/docs/constitution.md']) {
-      if (!owned.includes(p)) failures.push(`.github/CODEOWNERS: must own '${p}' (D-024 exception queue)`);
-    }
+    const rules = owners.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => l.split(/\s+/));
+    if (!rules.length || rules[0][0] !== '*' || rules[0].length < 2) failures.push(".github/CODEOWNERS: the first rule must give '*' to the maintainer");
+    const free = rules.filter((r) => r.length === 1).map((r) => r[0]).sort().join(' ');
+    const expected = ['/.claude-plugin/plugin.json', '/CHANGELOG.md', '/CURATION_LOG.md', '/CUSTOMIZING.md', '/README.md', '/agents/*.md', '/docs/decisions.md', '/docs/language.md', '/docs/learnings.md', '/docs/planning.md', '/docs/roadmap.md', '/docs/state.md', '/docs/suggestions.md', '/evals/models.json', '/package.json', '/skills/*/SKILL.md', '/skills/soch-kickoff/templates/*.md'].sort().join(' ');
+    if (free !== expected) failures.push('.github/CODEOWNERS: the ownerless (auto-merge) paths differ from the allowlist pinned in verify.js');
+    if (!rules.some((r) => r[0] === '/skills/soch-curate/' && r.length > 1)) failures.push('.github/CODEOWNERS: /skills/soch-curate/ must be owned (the rubric)');
   }
 }
 

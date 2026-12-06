@@ -6,7 +6,7 @@
     "agent_max_bytes": 13200,
     "skill_max_lines": 95,
     "skill_max_bytes": 19000,
-    "shipped_max_bytes": 342000
+    "shipped_max_bytes": 350000
   },
   "steward": {
     "max_diff_lines": 300,

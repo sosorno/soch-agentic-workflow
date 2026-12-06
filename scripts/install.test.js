@@ -60,6 +60,17 @@ function withEnv(fn) {
   try { return fn({ proj, glob, run, claude: path.join(proj, '.claude'), soch: path.join(proj, '.soch') }); } finally { fs.rmSync(base, { recursive: true, force: true }); }
 }
 const doneCount = (out) => Number((out.match(/Done: (\d+) item\(s\)/) || [])[1]);
+const MARKER = /^<!-- \.soch\/profile\.json override: [^\r\n]*-->\r?\n/m;
+const SKIP = '(skipped: no symlink privilege)';
+/** Directory link that needs no privilege on Windows (junction); a plain symlink elsewhere. */
+const linkDir = (target, at) => { fs.mkdirSync(path.dirname(at), { recursive: true }); fs.symlinkSync(target, at, 'junction'); };
+/** An OUTSIDE folder (sibling of the project) with one file, for "untouched" assertions. */
+function outside(proj, name = 'outside') {
+  const dir = path.join(path.dirname(proj), name);
+  write(dir, 'mydata/keep.txt', 'precious');
+  return dir;
+}
+const refused = (r, why) => check(r.code === 1 && r.out.includes('symbolic link or junction') && r.out.includes('nothing was written'), `${why}: not refused (${r.code}): ${r.out}`);
 const fm = (text, key) => (text.match(new RegExp(`^${key}: *([^\\r\\n]*)`, 'm')) || [])[1];
 
 // --- cases ---------------------------------------------------------------------------
@@ -99,10 +110,10 @@ it(() => withEnv(({ run, proj, claude }) => {
   check(r.code === 0, `exit ${r.code}: ${r.out}`);
   check(r.out.includes('~ agents/soch-executor.md  (profile: model sonnet, effort high)'), 'profile line not printed');
   check(doneCount(r.out) === CORE_ITEMS, 'profile rewrite changed the item count');
-  const got = fs.readFileSync(path.join(claude, 'agents', 'soch-executor.md'), 'utf8');
+  const got = fs.readFileSync(path.join(claude, 'agents', 'soch-executor.md'), 'utf8').replace(MARKER, '');
   check(fm(got, 'model') === 'sonnet' && fm(got, 'effort') === 'high', 'model/effort not rewritten');
   const src = srcBefore.toString('utf8');
-  check(got.replace(/^model: .*$/m, '').replace(/^effort: .*$/m, '') === src.replace(/^model: .*$/m, '').replace(/^effort: .*$/m, ''), 'more than model/effort changed');
+  check(got.replace(/^model: .*$/m, '').replace(/^effort: .*$/m, '') === src.replace(/^model: .*$/m, '').replace(/^effort: .*$/m, ''), 'more than model/effort (+ marker line) changed');
   check((got.match(/\r\n/g) || []).length === (src.match(/\r\n/g) || []).length, 'line endings changed');
   const planner = fs.readFileSync(path.join(claude, 'agents', 'soch-planner.md'), 'utf8');
   const plannerSrc = fs.readFileSync(path.join(REPO, 'agents', 'soch-planner.md'), 'utf8');
@@ -296,7 +307,7 @@ it(() => withEnv(({ run, claude }) => {
   check(!fs.existsSync(claude), '.claude written');
 }));
 
-// IT-14 --local --uninstall removes only the materialized items.
+// IT-14 --local --uninstall removes only the overlay items; a profiled core agent is kept (one note line).
 it(() => withEnv(({ run, proj, claude }) => {
   write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'sonnet' } } }));
   write(proj, '.soch/agents.local/my-agent.md', AGENT('my-agent'));
@@ -306,7 +317,9 @@ it(() => withEnv(({ run, proj, claude }) => {
   write(proj, '.claude/agents/user-own.md', 'mine');
   const r = run('--local', '--uninstall');
   check(r.code === 0, `exit ${r.code}: ${r.out}`);
-  check(same(Object.keys(tree(claude)).sort(), ['agents/', 'agents/soch-planner.md', 'agents/user-own.md', 'skills/']), `left: ${Object.keys(tree(claude))}`);
+  check(same(Object.keys(tree(claude)).sort(), ['agents/', 'agents/soch-executor.md', 'agents/soch-planner.md', 'agents/user-own.md', 'skills/']), `left: ${Object.keys(tree(claude))}`);
+  check((r.out.match(/kept soch-executor: profile values stay until the next --project install/g) || []).length === 1, `no single kept line: ${r.out}`);
+  check(doneCount(r.out) === 2, `Done count ${doneCount(r.out)}`);
 }));
 
 // IT-15 BOM + CRLF profile.json accepted; re-install is idempotent.
@@ -333,10 +346,119 @@ it(() => {
   check(src.includes('soch-decide'), 'soch-decide missing from installer');
 });
 
+// IT-18 link at .claude → outside: every project-mode run is refused; outside byte-identical.
+it(() => withEnv(({ run, proj, claude }) => {
+  const out = outside(proj);
+  write(proj, '.soch/skills.local/mydata/SKILL.md', SKILL('mydata'));
+  write(out, 'agents/soch-executor.md', 'outside agent'); // so the uninstalls have something to delete
+  write(out, 'skills/mydata/SKILL.md', 'outside skill');
+  linkDir(out, claude);
+  const before = tree(out);
+  for (const args of [['--project'], ['--local'], ['--project', '--uninstall'], ['--local', '--uninstall']]) {
+    refused(run(...args), args.join(' '));
+    check(same(before, tree(out)), `${args.join(' ')}: outside changed`);
+  }
+}));
+
+// IT-19 the demonstrated attack: .claude/skills is a junction outside + skills.local/mydata.
+it(() => withEnv(({ run, proj, claude }) => {
+  const out = outside(proj);
+  write(proj, '.soch/skills.local/mydata/SKILL.md', SKILL('mydata'));
+  linkDir(out, path.join(claude, 'skills'));
+  const before = tree(out);
+  for (const args of [['--local'], ['--project'], ['--local', '--uninstall'], ['--project', '--uninstall']]) {
+    refused(run(...args), args.join(' '));
+    check(same(before, tree(out)), `${args.join(' ')}: outside changed`);
+  }
+  check(!fs.existsSync(path.join(claude, 'agents')), 'core agents were written before the refusal');
+}));
+
+// IT-20 link at the final entry (directory): project skill, global skill, global agents entry untouched.
+it(() => withEnv(({ run, proj, claude, glob }) => {
+  const out = outside(proj);
+  write(proj, '.soch/skills.local/mydata/SKILL.md', SKILL('mydata'));
+  linkDir(path.join(out, 'mydata'), path.join(claude, 'skills', 'mydata'));
+  const before = tree(out);
+  refused(run('--local'), '--local, final entry');
+  check(same(before, tree(out)), 'outside changed (project)');
+  fs.rmSync(path.join(claude), { recursive: true, force: true });
+  linkDir(path.join(out, 'mydata'), path.join(glob, 'skills', 'soch-close'));
+  refused(run(), 'global, final entry');
+  refused(run('--uninstall'), 'global uninstall, final entry');
+  check(same(before, tree(out)), 'outside changed (global)');
+  check(!fs.existsSync(path.join(glob, 'agents')), 'global agents written before the refusal');
+}));
+
+// IT-21 link at the final entry (file): copyFileSync must not overwrite the link's target.
+it(() => withEnv(({ run, proj, claude }) => {
+  const out = outside(proj);
+  write(proj, '.soch/agents.local/my-agent.md', AGENT('my-agent'));
+  fs.mkdirSync(path.join(claude, 'agents'), { recursive: true });
+  try { fs.symlinkSync(path.join(out, 'mydata', 'keep.txt'), path.join(claude, 'agents', 'my-agent.md'), 'file'); } catch (e) {
+    if (e.code === 'EPERM') return SKIP;
+    throw e;
+  }
+  const before = tree(out);
+  refused(run('--local'), '--local, file link');
+  refused(run('--project'), '--project, file link');
+  check(same(before, tree(out)), 'outside file overwritten');
+}));
+
+// IT-22 a link inside a local skill is refused before anything is written; never copied as a link.
+it(() => withEnv(({ run, proj, claude }) => {
+  const out = outside(proj);
+  write(proj, '.soch/skills.local/my-skill/SKILL.md', SKILL('my-skill'));
+  linkDir(path.join(out, 'mydata'), path.join(proj, '.soch', 'skills.local', 'my-skill', 'ref'));
+  const before = tree(out);
+  for (const mode of ['--local', '--project']) {
+    const r = run(mode);
+    check(r.code === 1 && r.out.includes('my-skill: contains a symbolic link or junction') && r.out.includes('nothing was written'), `${mode}: ${r.out}`);
+    check(!fs.existsSync(claude), `${mode}: .claude written`);
+  }
+  check(same(before, tree(out)), 'outside changed');
+}));
+
+// IT-23 an unknown / traversal-shaped agent name in profile.json → exactly one message, no path.
+it(() => {
+  for (const name of ['soch-nope', '../x', '..\\\\x']) {
+    withEnv(({ run, proj, claude }) => {
+      write(proj, '.soch/profile.json', JSON.stringify({ agents: { [name]: { model: 'opus' } } }));
+      const r = run('--project');
+      check(r.code === 1 && (r.out.match(/^ {2}x /gm) || []).length === 1 && r.out.includes('is not a core agent'), `${name}: ${r.out}`);
+      check(!/core file unusable|agents[\\/]\.\./.test(r.out), `${name}: second confusing error: ${r.out}`);
+      check(!fs.existsSync(claude), `${name}: .claude written`);
+    });
+  }
+});
+
+// IT-24 profile marker: one line right after the frontmatter, naming only the overridden keys.
+it(() => withEnv(({ run, proj, claude }) => {
+  write(proj, '.soch/profile.json', JSON.stringify({ agents: { 'soch-executor': { model: 'sonnet', effort: 'high' }, 'soch-planner': { effort: 'max' } } }));
+  check(run('--project').code === 0, 'install failed');
+  for (const [agent, what] of [['soch-executor', 'model sonnet, effort high'], ['soch-planner', 'effort max']]) {
+    const got = fs.readFileSync(path.join(claude, 'agents', `${agent}.md`), 'utf8');
+    const src = fs.readFileSync(path.join(REPO, 'agents', `${agent}.md`), 'utf8');
+    const end = got.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n/)[0].length;
+    const line = `<!-- .soch/profile.json override: ${what} — the note below describes the core default -->`;
+    check(got.slice(end).startsWith(line), `${agent}: marker missing or misplaced`);
+    check((got.match(/profile\.json override/g) || []).length === 1, `${agent}: marker not unique`);
+    check(got.slice(end).replace(MARKER, '') === src.slice(src.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n/)[0].length), `${agent}: body changed`);
+  }
+  check(!/profile\.json override/.test(fs.readFileSync(path.join(claude, 'agents', 'soch-mapper.md'), 'utf8')), 'marker on an unprofiled agent');
+}));
+
+// IT-25 --help: no shebang line, the npx github: form, accurate scope wording.
+it(() => {
+  const h = spawnSync(process.execPath, [INSTALL, '--help'], { encoding: 'utf8' }).stdout;
+  check(!h.includes('#!'), 'help prints the #! line');
+  check(h.includes('npx github:sosorno/soch-agentic-workflow') && !/npx soch-agentic/.test(h), 'help lacks the npx github: form');
+  check(!/Only soch-\* files are ever/.test(h) && h.includes('symbolic link'), 'help scope wording not updated');
+});
+
 // --- runner --------------------------------------------------------------------------
 let n = 0;
 for (const [i, fn] of cases.entries()) {
-  try { fn(); n++; console.log(`ok   IT-${i}`); } catch (e) {
+  try { const note = fn(); n++; console.log(`ok   IT-${i}${typeof note === 'string' ? ` ${note}` : ''}`); } catch (e) {
     console.log(`install.test.js: FAIL IT-${i}: ${e.message}`);
     process.exit(1);
   }

@@ -26,16 +26,20 @@ Self-veto before filing: Does the harness or model already do this? Does it comp
 
 ## Redaction — mandatory, before anything leaves the machine (D-023)
 
-1. Write the body (shape below) to a temp file with the Write tool.
-2. Rewrite it so it carries no client data: replace client, company, project and people names with `client-a`, `project-x`, `a teammate`; remove paths, URLs, hostnames, emails, ids, amounts and exact figures (say "dozens", "about a week"); keep dates, soch ids (D-012, S-004) and the general lesson. A draft artifact gets the same treatment — generic names only.
-3. Run the check from the project root: `node "$HOME/.claude/skills/soch-harvest/redact.js" <that file>` (use the project copy under `.claude/skills/` for a per-project install). It also reads the project's own deny-list, `.soch/redact.txt` (one term per line), and the names the repo gives away by itself. Exit 1 → fix every reported line and run it again. **File nothing until it prints `redact: clean`.** If the script cannot run, stop and tell the user — never file unchecked text.
-4. The title follows the same rules: generic words only.
+1. **Deny-list.** `.soch/redact.txt` (project root) lists this project's client, company, project and people names, one per line. Missing → ask the user for them — never guess; write `# none` only if the user says there is nothing to protect.
+2. **Draft.** With the Write tool, write a temp file: line 1 `# [candidate] <name>`, a blank line, the body (shape below).
+3. **Rewrite title and body to generic placeholders:** names → `client-a`, `project-x`, `a teammate`; remove paths, URLs, hostnames, emails, ids, amounts and exact figures (say "dozens", "about a week"); keep dates, soch ids (D-012, S-004) and the lesson.
+4. **Check:** `node "<path>/redact.js" <draft>` (`<path>` = `$HOME/.claude/skills/soch-harvest`, or `.claude/skills/soch-harvest` per project). Exit 1 → fix every reported line, run again. **File nothing until it prints `redact: clean`.** If the script cannot run, stop and tell the user — never file unchecked text.
 
 ## Filing
 
+Only through the script, which files exactly what it checked — never call `gh issue create` yourself:
+
 ```bash
-gh issue create --repo sosorno/soch-agentic-workflow --label candidate --title "[candidate] <name>" --body-file <tmp>
+node "<path>/redact.js" <draft> --file
 ```
+
+It prints the issue URL. Exit 3 = `gh` missing or failing: the checked draft is saved in `docs/harvest-outbox/`; tell the user to run the same command on it later.
 
 Structured body (this shape is soch-curate's input — keep it):
 
@@ -46,8 +50,6 @@ Structured body (this shape is soch-curate's input — keep it):
 ## Draft             — the artifact itself (SKILL.md/agent body/rule diff) if it exists locally
 ## Risks             — what could make this wrong for core
 ```
-
-If `gh` is unavailable or unauthenticated: write the redacted, checked body to `docs/harvest-outbox/<slug>.md` and tell the user to file it later — never lose the candidate.
 
 ## After filing
 

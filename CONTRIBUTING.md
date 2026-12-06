@@ -51,15 +51,15 @@ Each scored criterion needs evidence from the issue. No evidence, no points. The
 
 A pull request merges only when every gate in `scripts/steward-gates.js` passes:
 
-- **Protected paths** — none touched (the list mirrors `.github/CODEOWNERS`).
-- **No new reach** — no added lines that introduce network calls, permissions, secrets or process spawning.
-- **Patch bump** — the version moves by one patch step, and version files change only on the version line.
+- **Allowlist** — an automatic merge may only modify existing prose files of the core (agents, `SKILL.md` files, kickoff templates, a few docs), the known-models list and the version line of the two manifests. Any other path, and any added, deleted, renamed, linked or binary file, needs the maintainer. `.github/CODEOWNERS` enforces the same list on GitHub's side.
+- **No new reach** — frontmatter stays as it is except the description, and no added line may mention network calls, links, permissions, secrets or shell commands.
+- **Patch bump** — the version moves by one patch step, and the manifests change only in the version.
 - **Diff size** — within the size and file-count limits.
 - **Budgets** — `scripts/budget.js` passes.
 - **No growth without a reason** — the shipped core does not grow, unless the commit message carries a `Bug: <what it fixes>` line.
 - **The repo's own checks** — `scripts/verify.js` (which also runs the decision-layer and installer test suites) and `evals/run.js --validate`.
 
-In CI, the gate script and the budgets are taken from the base branch, so a pull request cannot loosen its own gates.
+In CI (`.github/workflows/gates.yml`) the gate script and the budgets are copies taken from `main`, so a pull request cannot loosen its own gates. When agents or skills change, the evaluation suite then runs and is compared with `evals/baseline.json`.
 
 Some changes never merge automatically. They go to the maintainer's queue (`needs-maintainer`):
 
@@ -84,10 +84,10 @@ From a clone of this repo:
 node scripts/verify.js
 node scripts/budget.js
 node evals/run.js --validate
-node scripts/steward-gates.js --base origin/main
+node scripts/steward-gates.js --base "$(git rev-parse origin/main)"
 ```
 
-The last command compares your branch against `origin/main`. Exit 0 means pass, 1 means a gate failed, 2 means the change needs the maintainer.
+The last command compares your branch against `main` (rebase on it first). Exit 0 means pass, 1 means a gate failed, 2 means the change needs the maintainer.
 
 ### Bug reports
 
@@ -150,15 +150,15 @@ Cada criterio puntuado necesita evidencia del issue. Sin evidencia, no hay punto
 
 Un pull request se fusiona solo cuando pasan todas las compuertas de `scripts/steward-gates.js`:
 
-- **Rutas protegidas** — ninguna tocada (la lista refleja `.github/CODEOWNERS`).
-- **Sin alcance nuevo** — ninguna línea agregada que introduzca llamadas de red, permisos, secretos o lanzamiento de procesos.
-- **Bump patch** — la versión sube un paso patch, y los archivos de versión cambian solo en la línea de versión.
+- **Lista blanca** — un merge automático solo puede modificar archivos de prosa existentes del núcleo (agentes, archivos `SKILL.md`, plantillas de kickoff, algunos docs), la lista de modelos conocidos y la línea de versión de los dos manifiestos. Cualquier otra ruta, y cualquier archivo agregado, borrado, renombrado, enlazado o binario, necesita al mantenedor. `.github/CODEOWNERS` aplica la misma lista del lado de GitHub.
+- **Sin alcance nuevo** — el frontmatter queda como está salvo la descripción, y ninguna línea agregada puede mencionar llamadas de red, enlaces, permisos, secretos o comandos de shell.
+- **Bump patch** — la versión sube un paso patch, y los manifiestos cambian solo en la versión.
 - **Tamaño del diff** — dentro de los límites de tamaño y de cantidad de archivos.
 - **Presupuestos** — `scripts/budget.js` pasa.
 - **Sin crecer sin razón** — el núcleo entregado no crece, salvo que el mensaje de commit lleve una línea `Bug: <qué corrige>`.
 - **Los chequeos propios del repo** — `scripts/verify.js` (que también corre las suites de prueba de la capa de decisión y del instalador) y `evals/run.js --validate`.
 
-En CI, el script de compuertas y los presupuestos se toman de la rama base, así un pull request no puede aflojar sus propias compuertas.
+En CI (`.github/workflows/gates.yml`) el script de compuertas y los presupuestos son copias tomadas de `main`, así un pull request no puede aflojar sus propias compuertas. Cuando cambian agentes o skills, corre después la suite de evaluación y se compara con `evals/baseline.json`.
 
 Algunos cambios nunca se fusionan solos. Van a la cola del mantenedor (`needs-maintainer`):
 
@@ -183,10 +183,10 @@ Desde un clon de este repo:
 node scripts/verify.js
 node scripts/budget.js
 node evals/run.js --validate
-node scripts/steward-gates.js --base origin/main
+node scripts/steward-gates.js --base "$(git rev-parse origin/main)"
 ```
 
-El último comando compara tu rama con `origin/main`. Salida 0 significa que pasa, 1 que falló una compuerta, 2 que el cambio necesita al mantenedor.
+El último comando compara tu rama con `main` (haz rebase sobre ella primero). Salida 0 significa que pasa, 1 que falló una compuerta, 2 que el cambio necesita al mantenedor.
 
 ### Reportes de bugs
 

@@ -2,17 +2,20 @@
 /**
  * soch-agentic-workflow installer.
  * Copies agents/ and skills/ into the Claude Code config directory using the
- * `soch-` namespace. Only soch-* files are ever created or removed — nothing
- * else in the target is touched.
+ * `soch-` namespace. It creates or removes only soch-* entries and, in project mode,
+ * the local-layer items named in the project's own .soch/ — nothing else. It never
+ * writes or deletes through a symbolic link or junction (exit 1, nothing written):
+ * project mode checks every path component under the project root and keeps the
+ * real parent inside it; a global install checks the entry it replaces.
  *
- * Usage:
- *   npx soch-agentic-workflow            install globally (~/.claude)
- *   npx soch-agentic-workflow --project  install into ./.claude of the cwd
- *   npx soch-agentic-workflow --local    materialize ONLY ./.soch (local layer) into ./.claude
- *   npx soch-agentic-workflow --uninstall [--project | --local]
- *   npx soch-agentic-workflow --dry-run  show what would happen
- *   npx soch-agentic-workflow --with-archify   also clone the archify skill (soch-architect's renderer) without asking
- *   npx soch-agentic-workflow --no-archify     skip the archify check/prompt entirely
+ * Usage: npx github:sosorno/soch-agentic-workflow [flags]
+ *   (no flag)       install globally (~/.claude)
+ *   --project       install into ./.claude of the cwd
+ *   --local         materialize ONLY ./.soch (local layer) into ./.claude
+ *   --uninstall [--project | --local]
+ *   --dry-run       show what would happen
+ *   --with-archify  also clone archify (soch-architect's renderer) without asking
+ *   --no-archify    skip the archify check/prompt entirely
  *
  * Optional dependency (D-017): soch-architect draws through the external
  * `archify` skill (github.com/tt-a1i/archify, Apache-2.0). After an install or
@@ -35,7 +38,9 @@
  *   .soch/skills.local/<name>/SKILL.md  same for skills (local wins by name)
  * --project applies it after copying the core; --local applies only it (core installed
  * globally); a global install ignores .soch/. Profile model/effort rewrite the INSTALLED
- * copy of the agent; a local agent overriding a core one is not touched by the profile.
+ * copy of the agent, plus a marker line under its frontmatter; a local agent overriding
+ * a core one is not touched by the profile. --local --uninstall removes only overlay items
+ * (profiled core agents stay until the next --project run). Links in .soch/ are refused.
  * Invalid layer → exit 1 before writing anything. Note: a personal ~/.claude skill wins
  * over a project skill of the same name (agents: project wins) — the installer warns.
  *
@@ -66,7 +71,7 @@ const flags = {
 };
 
 if (flags.help) {
-  console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0].replace(/^\/\*\*?/, ''));
+  console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0].replace(/^#!.*\r?\n/, '').replace(/^\/\*\*?/, ''));
   process.exit(0);
 }
 
@@ -183,13 +188,15 @@ function readOverlay(errs) {
         errs.push(`${sub}/${ent.name}: expected ${isAgent ? 'a <name>.md file' : 'a <name>/ folder'}, name matching ${NAME_RE.source} (no dots or separators)`);
       } else if (!isAgent && !fs.statSync(path.join(dir, name, 'SKILL.md'), { throwIfNoEntry: false })?.isFile()) {
         errs.push(`${sub}/${name}: missing SKILL.md`);
+      } else if (!isAgent && !flags.uninstall && linksIn(path.join(dir, name)).length) {
+        errs.push(`${sub}/${name}: contains a symbolic link or junction — copy the real files`);
       } else out[kind].push(name);
     }
   }
   return out;
 }
 
-// Rewrites `model:` / `effort:` lines inside the leading frontmatter only; line endings untouched.
+// Rewrites `model:` / `effort:` in the leading frontmatter only, adds a marker line; EOLs kept.
 function applyProfile(text, set) {
   const m = text.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
   if (!m) throw new Error('no frontmatter');
@@ -199,8 +206,16 @@ function applyProfile(text, set) {
     if (!re.test(fm)) throw new Error(`no ${k}: line in frontmatter`);
     fm = fm.replace(re, `${k}: ${v}`);
   }
-  return fm + text.slice(m[0].length);
+  const eol = fm.includes('\r\n') ? '\r\n' : '\n';
+  const what = Object.entries(set).map((e) => e.join(' ')).join(', ');
+  return `${fm}${fm.endsWith('\n') ? '' : eol}<!-- .soch/profile.json override: ${what} — the note below describes the core default -->${eol}${text.slice(m[0].length)}`;
 }
+
+// Links (symlinks/junctions) anywhere in a tree, never followed.
+const linksIn = (d) => fs.readdirSync(d).flatMap((n) => {
+  const st = fs.lstatSync(path.join(d, n));
+  return st.isSymbolicLink() ? [n] : st.isDirectory() ? linksIn(path.join(d, n)) : [];
+});
 
 // Returns false when ./.soch is absent. Exits 1 (nothing written) on any problem.
 function planLocal() {
@@ -208,23 +223,26 @@ function planLocal() {
   const errs = [];
   let profile = {};
   let ov = { agents: [], skills: [] };
+  const fail = () => {
+    for (const m of errs) console.error(`  x .soch/${m}`);
+    console.error(`soch-agentic-workflow: ${errs.length} problem(s) in ./.soch — nothing was written.`);
+    process.exit(1);
+  };
   if (!fs.statSync(SOCH).isDirectory()) errs.push('.soch must be a folder');
   else {
     if (!flags.uninstall || flags.local) profile = readProfile(errs);
     ov = readOverlay(errs);
   }
+  if (errs.length) fail(); // before reading any core file: one message per problem
   const agentsDst = path.join(targetRoot, 'agents');
   const skillsDst = path.join(targetRoot, 'skills');
-  const profiled = Object.entries(profile.agents || {}).filter(([name]) => !ov.agents.includes(name));
   if (flags.uninstall) {
-    const items = [
-      ...(flags.local ? profiled.map(([n]) => path.join(agentsDst, `${n}.md`)) : []),
-      ...ov.agents.map((n) => path.join(agentsDst, `${n}.md`)),
-      ...ov.skills.map((n) => path.join(skillsDst, n)),
-    ];
+    const items = [...ov.agents.map((n) => path.join(agentsDst, `${n}.md`)), ...ov.skills.map((n) => path.join(skillsDst, n))];
     for (const to of items) {
       if (fs.existsSync(to) && !plan.some((s) => s.to === to)) plan.push({ action: 'remove', to, dir: !to.endsWith('.md') });
     }
+    const kept = Object.keys(profile.agents || {}).filter((n) => !ov.agents.includes(n) && fs.existsSync(path.join(agentsDst, `${n}.md`)));
+    if (kept.length) plan.push({ action: 'note', text: `  = kept ${kept.join(', ')}: profile values stay until the next --project install` });
   } else {
     for (const [name, set] of Object.entries(profile.agents || {})) {
       if (ov.agents.includes(name)) {
@@ -248,11 +266,7 @@ function planLocal() {
       }
     }
   }
-  if (errs.length) {
-    for (const m of errs) console.error(`  x .soch/${m}`);
-    console.error(`soch-agentic-workflow: ${errs.length} problem(s) in ./.soch — nothing was written.`);
-    process.exit(1);
-  }
+  if (errs.length) fail();
   return true;
 }
 
@@ -268,6 +282,27 @@ if ((flags.project || flags.local) && !planLocal() && flags.local) {
   process.exit(0);
 }
 
+// Link guard over every planned write/delete, before the first one (TOCTOU aside). Project mode:
+// lstat each component below the project root, real parent must be inside it. Global: the entry.
+const ROOT = process.cwd();
+const PROJ = flags.project || flags.local;
+const linkProblem = (p) => {
+  for (let q = p; PROJ ? q !== ROOT && q !== path.dirname(q) : q === p; q = path.dirname(q)) {
+    if (fs.lstatSync(q, { throwIfNoEntry: false })?.isSymbolicLink()) return `${q} is a symbolic link or junction`;
+  }
+  let d = path.dirname(p);
+  while (!fs.existsSync(d)) d = path.dirname(d);
+  const real = fs.realpathSync.native(d);
+  const root = fs.realpathSync.native(ROOT);
+  return !PROJ || real === root || real.startsWith(root + path.sep) ? null : `${p} resolves outside the project`;
+};
+const unsafe = [...new Set(plan.filter((s) => s.to).map((s) => linkProblem(s.to)).filter(Boolean))];
+if (unsafe.length) {
+  for (const m of unsafe) console.error(`  x ${m}`);
+  console.error('soch-agentic-workflow: refusing to write or delete through a link — nothing was written.');
+  process.exit(1);
+}
+
 const verb = flags.uninstall ? 'remove' : 'install';
 console.log(`soch-agentic-workflow: ${verb} → ${targetRoot}${flags.dryRun ? '  (dry run)' : ''}`);
 
@@ -279,6 +314,7 @@ for (const step of plan) {
     console.log(`  ~ ${rel}  ${step.text}`);
     if (!flags.dryRun) {
       fs.mkdirSync(path.dirname(step.to), { recursive: true });
+      fs.rmSync(step.to, { force: true }); // replace; never write through a hard link
       fs.writeFileSync(step.to, step.content);
     }
   } else if (step.action === 'decide') {
@@ -297,6 +333,7 @@ for (const step of plan) {
         fs.rmSync(step.to, { recursive: true, force: true }); // clean re-install of the skill folder
         fs.cpSync(step.from, step.to, { recursive: true });
       } else {
+        fs.rmSync(step.to, { force: true });
         fs.copyFileSync(step.from, step.to);
       }
     }
@@ -344,6 +381,8 @@ function ask(question) {
 // docs, benchmarks, and integrations). Clone shallowly to a temp dir, copy the
 // subfolder into place, discard the rest — equivalent to `npx skills add tt-a1i/archify -g`.
 function cloneArchify(dest) {
+  const bad = linkProblem(dest);
+  if (bad) { console.error(`  archify not installed: ${bad}`); return false; }
   console.log(`  cloning ${ARCHIFY_REPO} → ${dest}`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'soch-archify-'));
   try {

@@ -1,8 +1,16 @@
 name: steward
 
 # soch-steward: the autonomous curator of the core (docs/constitution.md, D-024).
-# Scheduled runs act only when the repository variable STEWARD_MODE is "live".
-# A manual run defaults to dry-run: it decides and reports, and changes nothing.
+#
+#   collect  read-only          picks the trusted candidates (filed by the repository owner) and the health of main
+#   sweep    read-only + model  weekly: runs the evaluation suite per model tier
+#   think    read-only + model  the model reads ONLY the trusted inputs, has no shell and no GitHub token;
+#                               it leaves a report and a patch
+#   report   read-only          dry-run: validates, applies the patch locally, runs the gates, prints the plan
+#   publish  write              live: scripts/steward-publish.js (from main) opens the pull request and
+#                               enables auto-merge. Nothing here merges; the required checks do.
+#
+# Scheduled runs act only when the repository variable STEWARD_MODE is "live". A manual run defaults to dry-run.
 on:
   schedule:
     - cron: '17 9 * * *'
@@ -14,33 +22,32 @@ on:
         options: [dry-run, live]
         default: dry-run
       model_watch:
-        description: Check for new Claude models and run the evaluation suite
+        description: Run the weekly part now (model watch, tier sweep, summary)
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
-  actions: read
-  id-token: write
+permissions: {}
 
 concurrency:
   group: steward
   cancel-in-progress: false
 
 jobs:
-  steward:
+  collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    permissions:
+      contents: read
+      issues: read
+      actions: read
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      run: ${{ steps.plan.outputs.run }}
+      weekly: ${{ steps.plan.outputs.weekly }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - name: Decide whether there is anything to do
+          persist-credentials: false
+      - name: Trusted inputs
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,30 +57,160 @@ jobs:
           REPO_MODE: ${{ vars.STEWARD_MODE }}
           EVENT: ${{ github.event_name }}
         run: |
+          mkdir -p in
           if [ "$EVENT" = "workflow_dispatch" ]; then mode="$INPUT_MODE"; else mode="${REPO_MODE:-off}"; fi
-          candidates="$(gh issue list --label candidate --state open --author "$OWNER" --limit 100 --json labels \
-            --jq '[.[] | select([.labels[].name] | any(. == "iterating" or . == "needs-maintainer") | not)] | length')"
+          case "$mode" in live|dry-run) ;; *) mode=off ;; esac
+          # only issues the repository owner filed, and not parked ones
+          gh issue list --label candidate --state open --author "$OWNER" --limit 50 --json number,title,body,labels \
+            --jq '[.[] | select([.labels[].name] | any(. == "iterating" or . == "needs-maintainer" or . == "accepted") | not) | {number, title, body}]' > in/candidates.json
+          untrusted="$(gh issue list --label candidate --state open --limit 100 --json number,author,labels \
+            --jq '[.[] | select(.author.login != env.OWNER) | select([.labels[].name] | any(. == "needs-maintainer") | not) | .number]')"
           main_ci="$(gh run list --branch main --workflow verify --limit 1 --json conclusion --jq '.[0].conclusion // "none"')"
-          weekly=no; [ "$(date -u +%u)" = "1" ] && weekly=yes
-          watch="$weekly"; [ "$INPUT_WATCH" = "true" ] && watch=yes
+          weekly=false; [ "$(date -u +%u)" = "1" ] && weekly=true; [ "$INPUT_WATCH" = "true" ] && weekly=true
+          failed=false; [ "$main_ci" = "failure" ] && failed=true
+          steward=false; git log -1 --format=%B | grep -q '^Steward: true$' && steward=true
+          printf '{"main_failed":%s,"head_is_steward":%s,"regressed":false,"weekly":%s,"untrusted":%s}\n' "$failed" "$steward" "$weekly" "$untrusted" > in/health.json
+          n="$(node -p "require('./in/candidates.json').length")"
           run=no
-          if [ "$mode" = "live" ] || [ "$mode" = "dry-run" ]; then
-            if [ "$candidates" != "0" ] || [ "$weekly" = "yes" ] || [ "$watch" = "yes" ] || [ "$main_ci" = "failure" ] || [ "$EVENT" = "workflow_dispatch" ]; then run=yes; fi
+          if [ "$mode" != "off" ]; then
+            if [ "$n" != "0" ] || [ "$weekly" = "true" ] || [ "$failed" = "true" ] || [ "$untrusted" != "[]" ]; then run=yes; fi
           fi
-          { echo "mode=$mode"; echo "run=$run"; echo "weekly=$weekly"; echo "watch=$watch"; } >> "$GITHUB_OUTPUT"
-          echo "mode=$mode candidates=$candidates main_ci=$main_ci weekly=$weekly watch=$watch run=$run" >> "$GITHUB_STEP_SUMMARY"
-      - name: Run the steward cycle
-        if: steps.plan.outputs.run == 'yes'
-        uses: anthropics/claude-code-action@v1
+          { echo "mode=$mode"; echo "run=$run"; echo "weekly=$weekly"; } >> "$GITHUB_OUTPUT"
+          echo "mode=$mode candidates=$n main_ci=$main_ci weekly=$weekly run=$run" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          prompt: |
-            You are soch-steward. Read .claude/agents/soch-steward.md and docs/constitution.md, then run one cycle exactly as that file defines it.
-            mode: ${{ steps.plan.outputs.mode }}
-            weekly-summary: ${{ steps.plan.outputs.weekly }}
-            model-watch: ${{ steps.plan.outputs.watch }}
-            End with the run report in the format that file gives.
-          claude_args: |
-            --model opus
-            --max-turns 120
-            --allowedTools "Read,Grep,Glob,Edit,Write,WebFetch(domain:docs.anthropic.com),Bash(git:*),Bash(gh:*),Bash(node:*)"
+          name: steward-in
+          path: in/
+
+  sweep:
+    needs: collect
+    if: needs.collect.outputs.run == 'yes' && needs.collect.outputs.weekly == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+      - name: Evaluation suite, per tier and against the baseline
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          mkdir -p sweep
+          npm install -g @anthropic-ai/claude-code@2.1.337
+          node evals/run.js --run --models sonnet,opus --budget 5 --out "$RUNNER_TEMP/routed.json"
+          if node evals/run.js --compare "$RUNNER_TEMP/routed.json"; then echo false > sweep/regressed; else echo true > sweep/regressed; fi
+          node evals/run.js --run --models haiku,sonnet,opus,fable --pin-subagents --budget 5 --out "$RUNNER_TEMP/tiers.json"
+          node evals/run.js --tiers "$RUNNER_TEMP/tiers.json" > sweep/tiers.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: steward-sweep
+          path: sweep/
+
+  think:
+    needs: [collect, sweep]
+    if: always() && needs.collect.outputs.run == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: ${{ runner.temp }}/art
+      - name: Lay out the inputs
+        run: |
+          mkdir -p .steward/in .steward/out
+          cp "$RUNNER_TEMP/art/steward-in/"* .steward/in/
+          [ -f "$RUNNER_TEMP/art/steward-sweep/tiers.txt" ] && cp "$RUNNER_TEMP/art/steward-sweep/tiers.txt" .steward/in/ || true
+      - name: The model — files only, no shell, no GitHub token
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          WEEKLY: ${{ needs.collect.outputs.weekly }}
+        run: |
+          npm install -g @anthropic-ai/claude-code@2.1.337
+          tools="Read,Edit,Write,Grep,Glob"; [ "$WEEKLY" = "true" ] && tools="$tools,WebFetch"
+          claude -p "Run one soch-steward cycle. Inputs are in .steward/in/. model-watch: $WEEKLY. Write .steward/out/report.json." \
+            --agent soch-steward --model opus --max-turns 150 --output-format json --no-session-persistence \
+            --setting-sources project --tools "$tools" --allowedTools "WebFetch(domain:docs.anthropic.com)" \
+            --permission-mode acceptEdits --permission-prompts none \
+            --settings '{"permissions":{"deny":["Read(//proc/**)","Read(//etc/**)","Read(//home/**)","Read(//root/**)","Read(//tmp/**)","Read(//var/**)"]}}' \
+            > "$RUNNER_TEMP/session.json" || echo "the session ended with an error"
+      - name: Package the report and the patch
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          [ -f .steward/out/report.json ] && cp .steward/out/report.json "$RUNNER_TEMP/out/report.json"
+          rm -rf .steward
+          git add -A
+          git diff --cached --binary > "$RUNNER_TEMP/out/change.patch"
+          # the credential must not leave this job in any form the model could have written
+          for form in "$CLAUDE_CODE_OAUTH_TOKEN" "$(printf %s "$CLAUDE_CODE_OAUTH_TOKEN" | base64 -w0)" "$(printf %s "$CLAUDE_CODE_OAUTH_TOKEN" | rev)"; do
+            if [ -n "$form" ] && grep -rqF -- "$form" "$RUNNER_TEMP/out"; then echo "credential found in the model's output"; exit 1; fi
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: steward-out
+          path: ${{ runner.temp }}/out/
+
+  report:
+    needs: [collect, think]
+    if: always() && needs.collect.outputs.run == 'yes' && needs.collect.outputs.mode == 'dry-run'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: ${{ runner.temp }}/art
+      - name: Dry run — the plan, and nothing else
+        run: |
+          [ -f "$RUNNER_TEMP/art/steward-sweep/regressed" ] && node -e 'const f=process.argv[1],h=JSON.parse(require("fs").readFileSync(f));h.regressed=require("fs").readFileSync(process.argv[2],"utf8").trim()==="true";require("fs").writeFileSync(f,JSON.stringify(h))' "$RUNNER_TEMP/art/steward-in/health.json" "$RUNNER_TEMP/art/steward-sweep/regressed" || true
+          [ -f "$RUNNER_TEMP/art/steward-sweep/tiers.txt" ] && cp "$RUNNER_TEMP/art/steward-sweep/tiers.txt" "$RUNNER_TEMP/art/steward-in/" || true
+          mkdir -p "$RUNNER_TEMP/art/steward-out"
+          node scripts/steward-publish.js --in "$RUNNER_TEMP/art/steward-in" --out "$RUNNER_TEMP/art/steward-out" --mode dry-run | tee -a "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: [collect, think]
+    if: always() && needs.collect.outputs.run == 'yes' && needs.collect.outputs.mode == 'live'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: ${{ runner.temp }}/art
+      - name: Publish through the gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f "$RUNNER_TEMP/art/steward-sweep/regressed" ] && node -e 'const f=process.argv[1],h=JSON.parse(require("fs").readFileSync(f));h.regressed=require("fs").readFileSync(process.argv[2],"utf8").trim()==="true";require("fs").writeFileSync(f,JSON.stringify(h))' "$RUNNER_TEMP/art/steward-in/health.json" "$RUNNER_TEMP/art/steward-sweep/regressed" || true
+          [ -f "$RUNNER_TEMP/art/steward-sweep/tiers.txt" ] && cp "$RUNNER_TEMP/art/steward-sweep/tiers.txt" "$RUNNER_TEMP/art/steward-in/" || true
+          mkdir -p "$RUNNER_TEMP/art/steward-out"
+          node scripts/steward-publish.js --in "$RUNNER_TEMP/art/steward-in" --out "$RUNNER_TEMP/art/steward-out" --mode live | tee -a "$GITHUB_STEP_SUMMARY"

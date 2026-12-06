@@ -1,0 +1,17 @@
+{
+  "soch-executor-lite": ["sonnet", "medium"],
+  "soch-executor": ["opus", "medium"],
+  "soch-executor-deep": ["opus", "high"],
+  "soch-code-verifier-lite": ["sonnet", "medium"],
+  "soch-code-verifier": ["sonnet", "high"],
+  "soch-code-verifier-deep": ["fable", "high"],
+  "soch-orchestrator": ["opus", "high"],
+  "soch-planner": ["opus", "high"],
+  "soch-debugger": ["fable", "high"],
+  "soch-security-auditor": ["fable", "high"],
+  "soch-architect": ["fable", "high"],
+  "soch-researcher": ["opus", "medium"],
+  "soch-ui-researcher": ["opus", "high"],
+  "soch-scribe": ["sonnet", "low"],
+  "soch-mapper": ["haiku", "low"]
+}

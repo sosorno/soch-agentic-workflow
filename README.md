@@ -4,6 +4,8 @@
 
 A minimal, bilingual (EN/ES), stack-agnostic agentic workflow system for Claude Code, built for the Fable 5 era: give the model goal + reason + boundaries + a way to verify, and let it plan. Fifteen core agents, thirteen skills, file-based state, and goal-backward verification. No sprawl.
 
+**Version 1.0.0** (2026-12-06). In development since 2026-07-16 (v0.1.0), with 20 releases before going public. History: [CHANGELOG.md](CHANGELOG.md).
+
 ### Origin
 
 SOCH is a distillation. It began as a working layer on top of the **[Get Shit Done (GSD)](https://github.com/gsd-build/get-shit-done)** command
@@ -66,7 +68,7 @@ As a Claude Code plugin:
 /plugin install soch-agentic-workflow
 ```
 
-Other flags: `--dry-run` shows what would happen, `--uninstall` removes only `soch-*` files, `--local` applies a project's local layer (see [Customize it](#customize-it)), `--help` prints the full usage. The short form `npx soch-agentic-workflow` works only if and when the package is published to the npm registry.
+Other flags: `--dry-run` shows what would happen, `--uninstall` removes only `soch-*` files plus, in project mode, the local-layer items named in the project's own `.soch/` (it refuses to write or delete through symbolic links), `--local` applies a project's local layer (see [Customize it](#customize-it)), `--help` prints the full usage. The short form `npx soch-agentic-workflow` works only if and when the package is published to the npm registry.
 
 - **archify (optional):** after installing, the installer offers to clone the archify skill that soch-architect draws with. Answer `y`, or pass `--with-archify` / `--no-archify`.
 - **Decision layer:** the installer also places `soch-decide/` next to the skills. It does nothing until you set `TYPESAFE_API_KEY`.
@@ -151,6 +153,8 @@ MIT. See [LICENSE](LICENSE).
 
 Un sistema de flujos de trabajo agénticos para Claude Code, mínimo, bilingüe (EN/ES) y agnóstico al stack, diseñado para la era de Fable 5: dale al modelo objetivo + razón + límites + una forma de verificar, y deja que planifique. Quince agentes centrales, trece skills, estado en archivos y verificación desde el objetivo hacia atrás. Sin sobrecarga.
 
+**Versión 1.0.0** (2026-12-06). En desarrollo desde 2026-07-16 (v0.1.0), con 20 versiones antes de hacerse público. Historial: [CHANGELOG.md](CHANGELOG.md).
+
 ### Origen
 
 SOCH es un destilado. Nació como una capa de trabajo sobre el sistema de comandos **[Get Shit Done
@@ -214,7 +218,7 @@ Como plugin de Claude Code:
 /plugin install soch-agentic-workflow
 ```
 
-Otras opciones: `--dry-run` muestra lo que pasaría, `--uninstall` quita solo los archivos `soch-*`, `--local` aplica la capa local de un proyecto (ver [Personalízalo](#personalízalo)), `--help` imprime el uso completo. La forma corta `npx soch-agentic-workflow` funciona solo si el paquete llega a publicarse en el registro npm, y cuando eso pase.
+Otras opciones: `--dry-run` muestra lo que pasaría, `--uninstall` quita solo los archivos `soch-*` y, en modo proyecto, los elementos de la capa local nombrados en el propio `.soch/` del proyecto (se niega a escribir o borrar a través de enlaces simbólicos), `--local` aplica la capa local de un proyecto (ver [Personalízalo](#personalízalo)), `--help` imprime el uso completo. La forma corta `npx soch-agentic-workflow` funciona solo si el paquete llega a publicarse en el registro npm, y cuando eso pase.
 
 - **archify (opcional):** después de instalar, el instalador ofrece clonar la skill archify con la que dibuja soch-architect. Responde `y`, o pasa `--with-archify` / `--no-archify`.
 - **Capa de decisión:** el instalador también deja `soch-decide/` junto a las skills. No hace nada hasta que defines `TYPESAFE_API_KEY`.
