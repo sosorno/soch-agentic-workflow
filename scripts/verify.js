@@ -17,12 +17,14 @@
  *     Nouls/Choice/each policy shape, outcomes) and each carries a `review` block deep-equal to
  *     its pre-registered D-022 criteria; the D-021 sets (clarity-gate, verify-escalation,
  *     checkpoint-triage) match their fixed shape, with checkpoint-triage held in shadow; the D-022
- *     sets (handoff-triage, curate-score) match theirs; decisions/ holds exactly the six sets; the
- *     seven consumers (cycle, fleet, debug, orchestrator, progress, close, curate) cite D-019, carry
- *     the locate one-liner and their needles; the four D-021 consumers cite D-021 and carry the
- *     raise-only phrases and an identical D-021 triage block (guardrail before the call); progress,
- *     close and curate cite D-022, progress and close carry an identical D-022 handoff-triage block
- *     with its fence, curate carries its fence and none; the D-020 ritual block names no Jev; the
+ *     sets (handoff-triage, curate-score) match theirs; decisions/ holds exactly the six sets and
+ *     the Jev guide (decisions/jev.md, D-025); the seven consumers (cycle, fleet, debug,
+ *     orchestrator, progress, close, curate) cite D-019, carry the locate one-liner, their needles,
+ *     the guide path and their one-line pointers; the four D-021 consumers cite D-021, progress,
+ *     close and curate cite D-022; the guide holds the shared rules, every set call, the raise-only
+ *     phrases and fences, exactly one D-021 triage block (guardrail before the call) and one D-022
+ *     handoff-triage block, and its sections and the consumers' pointers resolve both ways; no
+ *     agent or skill carries a block marker or a set call (single copy); the D-020 ritual block names no Jev; the
  *     orchestrator has Write, not Edit; the scope fence holds; the installer and package ship the
  *     layer; docs/decision-log.jsonl lines are well-formed (origin consult|calibration);
  *     decide.test.js passes.
@@ -452,34 +454,56 @@ function read019(rel) {
       }
     }
   }
-  // 8e D-022: the top level of decisions/ holds exactly the six sets (task-routing, D-021 ×3, D-022 ×2)
+  // 8e D-022/D-025: the top level of decisions/ holds exactly the six sets (task-routing, D-021 ×3, D-022 ×2) and the Jev guide
   if (fs.existsSync(decisionsDir)) {
     const topFiles = fs.readdirSync(decisionsDir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort();
-    const wantFiles = ['task-routing', ...Object.keys(D021_SETS), ...Object.keys(D022_SETS)].map((s) => `${s}.json`).sort();
-    for (const f of wantFiles) if (!topFiles.includes(f)) failures.push(`decisions/${f}: missing (D-022)`);
-    for (const f of topFiles) if (!wantFiles.includes(f)) failures.push(`decisions/${f}: unexpected file at the top level of decisions/ (D-022: only ${wantFiles.join(', ')})`);
+    const wantFiles = [...['task-routing', ...Object.keys(D021_SETS), ...Object.keys(D022_SETS)].map((s) => `${s}.json`), 'jev.md'].sort();
+    for (const f of wantFiles) if (!topFiles.includes(f)) failures.push(`decisions/${f}: missing (${f.endsWith('.md') ? 'D-025' : 'D-022'})`);
+    for (const f of topFiles) if (!wantFiles.includes(f)) failures.push(`decisions/${f}: unexpected file at the top level of decisions/ (only ${wantFiles.join(', ')})`);
   }
   // 8f consumers + scope fence (16b extends DECIDE_CONSUMERS)
   // The one prescribed locate command (W1): realpath-based, rejects any in-tree config/home copy.
-  // All four consumers must carry it verbatim; empty output is the keyless-equivalent path.
+  // All seven consumers must carry it verbatim; empty output is the keyless-equivalent path.
+  // Everything else about a consult lives once, in the Jev guide (D-025): consumers keep the
+  // preamble and one-line pointers ("the Jev guide's `## <heading>`").
   const LOCATE = 'node -e \'const f=require(`fs`),p=require(`path`),o=require(`os`),w=process.platform===`win32`;const k=(x)=>{try{const r=p.resolve(f.realpathSync.native(x));return w?r.toLowerCase():r}catch{return null}};const T=[k(process.cwd())];try{T.push(k(require(`child_process`).execFileSync(`git`,[`rev-parse`,`--show-toplevel`],{stdio:[`ignore`,`pipe`,`ignore`]}).toString().trim()))}catch{}const R=T.filter(Boolean),inT=(x)=>R.some((r)=>x===r||x.startsWith(r.endsWith(p.sep)?r:r+p.sep));for(const d of [process.env.CLAUDE_CONFIG_DIR,p.join(o.homedir(),`.claude`)]){if(!d)continue;const r=k(d);if(r&&inT(r))continue;const s=p.join(d,`soch-decide`,`scripts`,`decide.js`),t=k(s);if(t&&!inT(t))console.log(f.realpathSync.native(s));break}\'';
+  const GUIDE = 'decisions/jev.md';
+  const GUIDE_POINTER = 'replaced by `decisions/jev.md`';
+  const RULES_POINTER = "the Jev guide's `## Rules for every call`";
+  const SET_CALLS = ['task-routing --in', 'clarity-gate --in', 'verify-escalation --in', 'checkpoint-triage --in', 'handoff-triage --in', 'curate-score --in'];
+  const H_CLARITY = 'Clarity consult (D-021)';
+  const H_ROUTING = 'First pass: task routing (D-019)';
+  const H_ESCALATION = 'Escalation consult (D-021)';
+  const H_TRIAGE = 'Checkpoint triage (D-021)';
+  const H_HANDOFF = 'Handoff triage (D-022)';
+  const H_RUBRIC = 'Rubric consult (D-022)';
+  // the guide sections each consumer points to (`## <heading>` must appear in the consumer and in the guide)
+  const GUIDE_POINTERS = {
+    'skills/soch-cycle/SKILL.md': [H_CLARITY, H_ROUTING, H_ESCALATION, H_TRIAGE],
+    'skills/soch-fleet/SKILL.md': [H_CLARITY, H_ROUTING, H_ESCALATION, H_TRIAGE],
+    'skills/soch-debug/SKILL.md': [H_TRIAGE],
+    'agents/soch-orchestrator.md': [H_ROUTING, H_ESCALATION, H_TRIAGE],
+    'skills/soch-progress/SKILL.md': [H_HANDOFF],
+    'skills/soch-close/SKILL.md': [H_HANDOFF],
+    'skills/soch-curate/SKILL.md': [H_RUBRIC],
+  };
   const NEEDLES = {
-    'skills/soch-cycle/SKILL.md': ['Jev first pass (D-019)', '<printed path>" --status', 'right above the context gauge line', 'task-routing --in', 'with the Write tool', 'Empty output → no global copy', 'the global copy is the only copy ever run',
-      'Jev clarity consult (D-021)', 'Jev escalation consult (D-021)', 'clarity-gate --in', 'verify-escalation --in', RAISE_GATE, RAISE_LADDER],
-    'skills/soch-fleet/SKILL.md': ['Jev first pass (D-019)', 'only the global copy is ever run', 'Empty output → the silent keyless-equivalent path',
-      'clarity-gate --in', 'verify-escalation --in', RAISE_GATE, RAISE_LADDER],
-    'skills/soch-debug/SKILL.md': ['Jev decision layer (D-019, D-021)'],
-    'agents/soch-orchestrator.md': ['Jev first pass (D-019)', 'task-routing --in', 'verify-escalation --in', RAISE_LADDER, 'exists only for the Jev input files'],
+    'skills/soch-cycle/SKILL.md': ['Jev first pass (D-019)', 'Jev clarity consult (D-021)', 'Jev escalation consult (D-021)', '<printed path>" --status', 'right above the context gauge line',
+      'Empty output → no global copy', 'the global copy is the only copy ever run', 'only if this invocation reaches step 2'],
+    'skills/soch-fleet/SKILL.md': ['<printed path>" --status', 'right above the context gauge line', 'Empty output → no global copy', 'the global copy is the only copy ever run'],
+    'skills/soch-debug/SKILL.md': ['Jev decision layer (D-019, D-021)', KEYLESS_QUIET],
+    'agents/soch-orchestrator.md': ['Jev first pass (D-019)', 'exists only for the Jev input files', KEYLESS_QUIET],
     'skills/soch-progress/SKILL.md': ['Jev decision layer (D-019, D-022)', 'Jev handoff triage (D-022)', KEYLESS_QUIET],
     'skills/soch-close/SKILL.md': ['Jev decision layer (D-019, D-022)', 'Jev handoff triage (D-022)', KEYLESS_QUIET],
-    'skills/soch-curate/SKILL.md': ['Jev decision layer (D-019, D-022)', 'Jev rubric consult (D-022)', 'curate-score --in', FENCE_CURATE, KEYLESS_QUIET, 'never posted'],
+    'skills/soch-curate/SKILL.md': ['Jev decision layer (D-019, D-022)', 'Jev rubric consult (D-022)', KEYLESS_QUIET],
   };
   const consumerText = {};
   for (const rel of DECIDE_CONSUMERS) consumerText[rel] = read019(rel);
   for (const rel of DECIDE_CONSUMERS) {
     const text = consumerText[rel];
     if (text === null) continue;
-    for (const needle of NEEDLES[rel] || []) {
+    const pointers = (GUIDE_POINTERS[rel] || []).map((h) => `\`## ${h}\``);
+    for (const needle of [...(NEEDLES[rel] || []), GUIDE_POINTER, RULES_POINTER, ...pointers]) {
       if (!text.includes(needle)) failures.push(`${rel}: missing '${needle}'`);
     }
   }
@@ -492,86 +516,59 @@ function read019(rel) {
       if (tools.includes('Edit')) failures.push(`${orchRel}: frontmatter tools include 'Edit' (D-021: Write only, for Jev input files)`);
     }
   }
-  // the D-021 triage block: one start/end pair in order per consumer, identical to the cycle's
-  const triage = {};
+  // citations: D-021 in its four consumers, D-022 in progress, close and curate
   for (const rel of TRIAGE_CONSUMERS) {
     const text = consumerText[rel];
-    if (text === null) continue;
-    if (!text.includes('D-021')) failures.push(`${rel}: does not cite D-021`);
-    const starts = text.split(TRIAGE_START).length - 1;
-    const ends = text.split(TRIAGE_END).length - 1;
-    if (starts !== 1) failures.push(`${rel}: expected exactly one '${TRIAGE_START}', found ${starts}`);
-    if (ends !== 1) failures.push(`${rel}: expected exactly one '${TRIAGE_END}', found ${ends}`);
-    if (starts === 1 && ends === 1) {
-      const a = text.indexOf(TRIAGE_START);
-      const b = text.indexOf(TRIAGE_END);
-      if (b < a) { failures.push(`${rel}: D-021 triage end marker precedes the start marker`); continue; }
-      triage[rel] = text.slice(a, b + TRIAGE_END.length).split('\n').map((l) => l.trimEnd());
-    }
+    if (text !== null && !text.includes('D-021')) failures.push(`${rel}: does not cite D-021`);
   }
-  const cycleRel = TRIAGE_CONSUMERS[0];
-  const ref = triage[cycleRel];
-  if (ref) {
-    const block = ref.join('\n');
-    for (const needle of ['the user is still asked every time', '`decision` checkpoints only', '`human-verify` and `human-action` checkpoints are never triaged', 'Guardrail first, before any call', 'never send this checkpoint to decide.js', "logs Jev's verdict and the user's actual answer as one pair", 'checkpoint-triage --in']) {
-      if (!block.includes(needle)) failures.push(`${cycleRel}: D-021 triage block missing '${needle}'`);
-    }
-    const g = block.indexOf('Guardrail first, before any call');
-    const c = block.indexOf('checkpoint-triage --in');
-    if (g >= 0 && c >= 0 && !(g < c)) failures.push(`${cycleRel}: D-021 triage block runs 'checkpoint-triage --in' before 'Guardrail first, before any call' (guardrail must come first)`);
-    for (const rel of TRIAGE_CONSUMERS.slice(1)) {
-      const other = triage[rel];
-      if (!other) continue;
-      const n = Math.max(ref.length, other.length);
-      for (let i = 0; i < n; i++) {
-        if (ref[i] !== other[i]) {
-          failures.push(`${rel}: D-021 triage block differs from ${cycleRel} at block line ${i + 1}`);
-          break;
-        }
-      }
-    }
-  }
-  // the D-022 handoff-triage block: one start/end pair in order in progress and close, identical text
-  const handoff = {};
   for (const rel of [...HANDOFF_CONSUMERS, CURATE_CONSUMER]) {
     const text = consumerText[rel];
     if (text !== null && !text.includes('D-022')) failures.push(`${rel}: does not cite D-022`);
   }
-  for (const rel of HANDOFF_CONSUMERS) {
-    const text = consumerText[rel];
-    if (text === null) continue;
-    const starts = text.split(HANDOFF_START).length - 1;
-    const ends = text.split(HANDOFF_END).length - 1;
-    if (starts !== 1) failures.push(`${rel}: expected exactly one '${HANDOFF_START}', found ${starts}`);
-    if (ends !== 1) failures.push(`${rel}: expected exactly one '${HANDOFF_END}', found ${ends}`);
-    if (starts === 1 && ends === 1) {
-      const a = text.indexOf(HANDOFF_START);
-      const b = text.indexOf(HANDOFF_END);
-      if (b < a) { failures.push(`${rel}: D-022 handoff-triage end marker precedes the start marker`); continue; }
-      handoff[rel] = text.slice(a, b + HANDOFF_END.length).split('\n').map((l) => l.trimEnd());
+  // the Jev guide (D-025): the one copy of every consult, read only after --status says Jev is on
+  const guide = read019(GUIDE);
+  if (guide !== null) {
+    for (const needle of ['## Rules for every call', 'with the Write tool', 'never reach the shell', 'cycles inside /soch-fleet never do', ...SET_CALLS,
+      RAISE_GATE, RAISE_LADDER, FENCE_HANDOFF, "logged next to Jev's reading and never sent", "Never state the row's declared type", FENCE_CURATE, 'never posted', 'D-019', 'D-021', 'D-022']) {
+      if (!guide.includes(needle)) failures.push(`${GUIDE}: missing '${needle}'`);
     }
-  }
-  {
-    const [progRel, closeRel] = HANDOFF_CONSUMERS;
-    const hp = handoff[progRel];
-    if (hp) {
-      const block = hp.join('\n');
+    // pointer headings resolve both ways (line-anchored)
+    const guideHeadings = guide.split('\n').filter((l) => l.startsWith('## ')).map((l) => l.slice(3).trimEnd());
+    const pointed = new Set(Object.values(GUIDE_POINTERS).flat());
+    for (const h of pointed) if (!guideHeadings.includes(h)) failures.push(`${GUIDE}: lacks the section '## ${h}' that a consumer points to`);
+    for (const h of guideHeadings) if (h !== 'Rules for every call' && !pointed.has(h)) failures.push(`${GUIDE}: section '## ${h}' is not pointed to by any consumer`);
+    // LOCATE lives only in the consumers: it decides whether the guide is read at all
+    if (guide.includes('realpathSync')) failures.push(`${GUIDE}: carries the locate one-liner (it lives only in the consumers, D-025)`);
+    if (/<<-?\s*['"]?\w+/.test(guide)) failures.push(`${GUIDE}: prescribes a shell heredoc (D-019: pass the JSON via --in <file>)`);
+    if (/\.claude[\\/]soch-decide/.test(guide)) failures.push(`${GUIDE}: references a project '.claude/soch-decide' run path (D-019: global copy only)`);
+    // the D-021 triage block: exactly one ordered pair, guardrail before the call
+    const block = (start, end, label) => {
+      const starts = guide.split(start).length - 1;
+      const ends = guide.split(end).length - 1;
+      if (starts !== 1) failures.push(`${GUIDE}: expected exactly one '${start}', found ${starts}`);
+      if (ends !== 1) failures.push(`${GUIDE}: expected exactly one '${end}', found ${ends}`);
+      if (starts !== 1 || ends !== 1) return null;
+      const a = guide.indexOf(start);
+      const b = guide.indexOf(end);
+      if (b < a) { failures.push(`${GUIDE}: ${label} end marker precedes the start marker`); return null; }
+      return guide.slice(a, b + end.length);
+    };
+    const tb = block(TRIAGE_START, TRIAGE_END, 'D-021 triage');
+    if (tb !== null) {
+      for (const needle of ['the user is still asked every time', '`decision` checkpoints only', '`human-verify` and `human-action` checkpoints are never triaged', 'Guardrail first, before any call', 'never send this checkpoint to decide.js', "logs Jev's verdict and the user's actual answer as one pair", 'checkpoint-triage --in']) {
+        if (!tb.includes(needle)) failures.push(`${GUIDE}: D-021 triage block missing '${needle}'`);
+      }
+      const g = tb.indexOf('Guardrail first, before any call');
+      const c = tb.indexOf('checkpoint-triage --in');
+      if (g >= 0 && c >= 0 && !(g < c)) failures.push(`${GUIDE}: D-021 triage block runs 'checkpoint-triage --in' before 'Guardrail first, before any call' (guardrail must come first)`);
+    }
+    // the D-022 handoff-triage block: exactly one ordered pair, with its fence
+    const hb = block(HANDOFF_START, HANDOFF_END, 'D-022 handoff-triage');
+    if (hb !== null) {
       for (const needle of ['handoff-triage --in', FENCE_HANDOFF, "logged next to Jev's reading and never sent", "Never state the row's declared type"]) {
-        if (!block.includes(needle)) failures.push(`${progRel}: D-022 handoff-triage block missing '${needle}'`);
-      }
-      const hc = handoff[closeRel];
-      if (hc) {
-        const n = Math.max(hp.length, hc.length);
-        for (let i = 0; i < n; i++) {
-          if (hp[i] !== hc[i]) {
-            failures.push(`${closeRel}: D-022 handoff-triage block differs from ${progRel} at block line ${i + 1}`);
-            break;
-          }
-        }
+        if (!hb.includes(needle)) failures.push(`${GUIDE}: D-022 handoff-triage block missing '${needle}'`);
       }
     }
-    const cur = consumerText[CURATE_CONSUMER];
-    if (cur !== null && cur.includes(HANDOFF_START)) failures.push(`${CURATE_CONSUMER}: must not carry the D-022 handoff-triage block`);
   }
   // D-022 scope OUT: no Jev in the child CLAUDE.md ritual
   {
@@ -598,6 +595,13 @@ function read019(rel) {
     const rel = path.relative(ROOT, file).split(path.sep).join('/');
     if (DECIDE_CONSUMERS.includes(rel)) continue;
     if (fs.readFileSync(file, 'utf8').includes('decide.js')) failures.push(`${rel}: mentions decide.js outside the D-019 consumers (scope fence)`);
+  }
+  // single copy (D-025): no agent or skill carries consult text that lives in the guide
+  for (const file of [...walk(agentsDir), ...walk(skillsDir)]) {
+    const rel = path.relative(ROOT, file).split(path.sep).join('/');
+    const text = fs.readFileSync(file, 'utf8');
+    const hit = [TRIAGE_START, TRIAGE_END, HANDOFF_START, HANDOFF_END, ...SET_CALLS].find((n) => text.includes(n));
+    if (hit) failures.push(`${rel}: carries Jev consult text that lives only in ${GUIDE} (D-025): '${hit}'`);
   }
   // 8g distribution
   const installer = read019('bin/install.js');
