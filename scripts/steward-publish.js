@@ -50,7 +50,6 @@ const readJson = (p, fallback) => {
 const clean = (s, max) => String(s == null ? '' : s)
   .replace(/[^\x20-\x7e\xa1-\xff]/g, ' ').replace(/[@<>\[\]()`!|#]/g, ' ')
   .replace(/[a-z][a-z0-9+.-]*:\/\//gi, ' ').replace(/\bwww\./gi, ' ')
-  .replace(/\b(clos(e|es|ed)|fix(es|ed)?|resolv(e|es|ed))\b/gi, 'addresses')
   .replace(/\s+/g, ' ').trim().slice(0, max);
 
 const candidates = readJson(path.join(IN, 'candidates.json'), []);
