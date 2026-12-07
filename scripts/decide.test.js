@@ -98,7 +98,9 @@ let FAKE_HOME = null;
 function run(args, { key = true, stdin = tasks(SUMMARY), env = {}, cwd, script: scr = DECIDE } = {}) {
   return new Promise((resolve) => {
     if (!FAKE_HOME) FAKE_HOME = tmpCwd(false);
-    const e = baseEnv({ HOME: FAKE_HOME, USERPROFILE: FAKE_HOME, ...env });
+    // AW5: --public runs only on GitHub Actions; the cases that use it say so, unless they set it themselves
+    const ga = args.includes('--public') || scr === PRESCORE ? { GITHUB_ACTIONS: 'true' } : {};
+    const e = baseEnv({ HOME: FAKE_HOME, USERPROFILE: FAKE_HOME, ...ga, ...env });
     if (key) e.TYPESAFE_API_KEY = FAKE_KEY;
     const child = spawn(process.execPath, [scr, ...args], { cwd, env: e });
     let stdout = ''; let stderr = '';
@@ -2491,6 +2493,22 @@ tc('TC-104', async () => {
   for (const t of fx.tasks) ok(ot(t.summary, t.options) !== null, `fixture ${t.id} out of shape`);
 });
 
+tc('TC-105', async () => {
+  // AW5 (round 2): --public sends unredacted text and writes no log, so decide.js refuses it (exit 2, one fixed
+  // message, no request) unless GITHUB_ACTIONS is exactly "true" - the steward workflow; other sets are unaffected.
+  hits.length = 0;
+  for (const v of ['', 'TRUE', '1', 'false', ' true']) {
+    for (const key of [true, false]) {
+      const r = await run(['curate-score', '--public'], { cwd: tmpCwd(), key, stdin: items(P_ITEM), env: { GITHUB_ACTIONS: v } });
+      ok(r.code === 2 && r.stdout === '' && r.stderr.startsWith('decide.js: --public runs only in the steward workflow on GitHub Actions (D-027)\n'), `GITHUB_ACTIONS=${JSON.stringify(v)} key ${key}: exit ${r.code} ${r.stderr.split('\n')[0]}`);
+    }
+  }
+  ok(hits.length === 0, `a refused --public made ${hits.length} requests`);
+  script = () => ({ status: 200, body: eachBody(CS, CS_SCORES) });
+  const o = one(await run(['curate-score', '--public'], { cwd: tmpCwd(), stdin: items(P_ITEM), env: { GITHUB_ACTIONS: 'true' } }));
+  ok(o.results[0].status === 'decided' && hits.length === 1, `GITHUB_ACTIONS=true: ${JSON.stringify(o.results[0])}`);
+});
+
 // --- runner ------------------------------------------------------------------------
 async function main() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -2510,7 +2528,7 @@ async function main() {
   server.close();
   for (const d of tmpRoots) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   if (failed) { console.log(`decide.test.js: FAIL ${failed}`); process.exit(1); }
-  if (cases.length !== 101) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 101`); process.exit(1); }
+  if (cases.length !== 102) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 102`); process.exit(1); }
   console.log(`decide.test.js: PASS (${cases.length} cases)`);
 }
 

@@ -10,7 +10,7 @@
  *   node decide.js <set> --pending
  *   node decide.js <set> --public [--in <file>]
  *
- * --public (D-027) is for the steward workflow only, on a set with policy.public (curate-score):
+ * --public (D-027) is for the steward workflow only (refused unless GITHUB_ACTIONS is "true"), on a set with policy.public (curate-score):
  * it scores issue text that is already public but untrusted. The summary is normalized and capped
  * (publicText), the redaction guard is skipped (only `empty` stays), `ref` is optional, and nothing
  * is ever logged; stdout never carries the text.
@@ -1461,6 +1461,8 @@ async function main() {
   let opts; let set; let items; let reviewOut = null; let outcomes = null;
   try {
     opts = parseArgs(process.argv.slice(2));
+    // AW5 (round 2): --public sends unredacted public text and logs nothing, so it runs only in the steward workflow
+    if (opts.public && process.env.GITHUB_ACTIONS !== 'true') throw new UsageError('--public runs only in the steward workflow on GitHub Actions (D-027)');
     if (opts.status) {
       return emit({ enabled: Boolean(KEY), model: MODEL, sets: listSets(), notice: KEY ? null : REMINDER });
     }
