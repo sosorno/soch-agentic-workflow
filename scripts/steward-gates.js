@@ -175,8 +175,10 @@ for (const c of CLASSES) {
 // the repo's own checks — only when nothing executable differs from the base
 if (!exceptions.length) {
   for (const [name, argv] of [['verify.js', ['scripts/verify.js']], ['evals --validate', ['evals/run.js', '--validate']]]) {
-    const r = spawnSync(process.execPath, argv, { cwd: ROOT, encoding: 'utf8', timeout: 300000 });
-    if (r.status === 0) passed.push(name); else failures.push(`${name} failed (exit ${r.status})`);
+    // round 5: verify.js runs four suites capped at 600 s each; the gates job itself has no shorter limit
+    const r = spawnSync(process.execPath, argv, { cwd: ROOT, encoding: 'utf8', timeout: 2700000 });
+    if (r.status === 0) passed.push(name);
+    else failures.push(r.error && r.error.code === 'ETIMEDOUT' ? `${name} timed out after 2700 s` : `${name} failed (exit ${r.status})`);
   }
 }
 

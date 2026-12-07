@@ -79,6 +79,9 @@ const RITUAL_END = '<!-- D-020 ritual:end -->';
 // D-019 — decision layer
 const DECIDE = 'scripts/decide.js';
 const DECIDE_TEST = 'scripts/decide.test.js';
+/** Round 5: each test suite's cap (decide.test.js takes ~200 s on a slow machine); a killed child reports "timed out". */
+const SUITE_MS = 600000;
+const timedOut = (r) => Boolean(r.error && r.error.code === 'ETIMEDOUT');
 const REMINDER = 'Jev decision layer off: TYPESAFE_API_KEY is not set, so the session scored tasks as before (D-019). / Capa de decisión Jev apagada: TYPESAFE_API_KEY no está definida, así que la sesión puntuó las tareas como siempre (D-019).';
 // the eight D-019 consumers (LOCATE, fence, D-019); D-021 and D-027 citations per list
 const D021_CONSUMERS = ['skills/soch-cycle/SKILL.md', 'skills/soch-fleet/SKILL.md', 'agents/soch-orchestrator.md'];
@@ -793,8 +796,9 @@ function read019(rel) {
   }
   // 8i behavior — the loopback mock-server suite, including the no-key path (TC-1)
   if (decideTest !== null) {
-    const r = spawnSync(process.execPath, [DECIDE_TEST], { cwd: ROOT, encoding: 'utf8', timeout: 120000 });
-    if (r.status !== 0) {
+    const r = spawnSync(process.execPath, [DECIDE_TEST], { cwd: ROOT, encoding: 'utf8', timeout: SUITE_MS });
+    if (timedOut(r)) failures.push(`${DECIDE_TEST}: timed out after ${SUITE_MS / 1000} s`);
+    else if (r.status !== 0) {
       const lines = (t) => String(t || '').split(/\r?\n/).filter((l) => l.trim());
       // the suite's status line starts with 'decide.test.js:' (a FAIL may embed a child's multi-line stderr)
       const all = [...lines(r.stdout), ...lines(r.stderr)];
@@ -822,8 +826,9 @@ function read019(rel) {
   need('skills/soch-debug/SKILL.md', ['`routing.bands`']);
   need('bin/install.js', ['.soch', '--local']);
   for (const suite of ['scripts/install.test.js', 'scripts/redact.test.js', 'evals/run.test.js']) {
-    const t = spawnSync(process.execPath, [suite], { cwd: ROOT, encoding: 'utf8', timeout: 600000 });
-    if (t.status !== 0) failures.push(`${suite}: ${String(t.stdout || '').trim().split(/\r?\n/).pop() || `exit ${t.status}`}`);
+    const t = spawnSync(process.execPath, [suite], { cwd: ROOT, encoding: 'utf8', timeout: SUITE_MS });
+    if (timedOut(t)) failures.push(`${suite}: timed out after ${SUITE_MS / 1000} s`);
+    else if (t.status !== 0) failures.push(`${suite}: ${String(t.stdout || '').trim().split(/\r?\n/).pop() || `exit ${t.status}`}`);
   }
 }
 

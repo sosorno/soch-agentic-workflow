@@ -1535,7 +1535,8 @@ function review(opts, raw) {
     const allPass = conditions.every((c) => c.pass === true);
     // VW-2/VW-4 (round 2): a proceed set reads healthy only when the outcomes are evidence, not one among many silences
     const evidence = !set.policy.proceed || (metrics.with_outcome >= HEALTHY_OUTCOMES && metrics.with_outcome >= HEALTHY_SHARE * metrics.proceeds - EPS);
-    const outcome = !enough || conditions.some((c) => c.actual === null) ? 'insufficient-data' // W-9: no number, no verdict
+    // W3 (round 5): no decision taken without asking, no verdict on them; the recommendation metrics stand on their own
+    const outcome = !enough || conditions.some((c) => c.actual === null) || (set.policy.proceed && !metrics.proceeds) ? 'insufficient-data' // W-9
       : mode === 'shadow' ? (allPass ? 'met' : 'not-met') : (allPass ? (evidence ? 'healthy' : 'insufficient-data') : 're-review-due');
     out[s] = { mode, basis: rv.basis, min: rv.min, count, outcome, metrics, conditions };
     if (metrics.without_outcome) out[s].note = 'override_rate is a lower bound: a decision taken without asking that has no outcome counts as kept';

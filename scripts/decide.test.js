@@ -96,16 +96,35 @@ const tasks = (...list) => JSON.stringify({ tasks: list.map((s, i) => (typeof s 
 // decide.js runs with an empty home and no CLAUDE_CONFIG_DIR unless a case sets them, and a preload (NODE_OPTIONS,
 // inherited by the pre-score's own decide.js) points os.userInfo() at that home too: a real soch-autonomy-off in the
 // developer's ~/.claude (AW2, W4) never decides a result here, nor in verify.js, which runs this suite.
-let FAKE_HOME = null; let HOME_PRELOAD = null;
+// Round 5, W6: a second preload, added to every run's NODE_OPTIONS, hides `.soch`, `.git` and `docs` in the temporary
+// directory and every directory above it, so a `.soch` the developer keeps above it (in the home directory, say) never
+// decides a result. Test-only: production code has no such boundary and honours no variable for it.
+let FAKE_HOME = null; let HOME_PRELOAD = null; let BOUND_PRELOAD = null;
+const boundTops = () => { const t = os.tmpdir(); let r = t; try { r = fs.realpathSync.native(t); } catch { /* as given */ } return [t, r]; };
+const writeBound = (file, tops) => fs.writeFileSync(file, `const fs = require('fs'); const path = require('path'); const win = process.platform === 'win32';
+const norm = (p) => (win ? p.toLowerCase() : p); const tops = new Set();
+for (const t of ${JSON.stringify(tops)}) for (let d = path.resolve(t); ; d = path.dirname(d)) { tops.add(norm(d)); if (path.dirname(d) === d) break; }
+const hidden = (p) => { const r = path.resolve(String(p)); return ['.soch', '.git', 'docs'].includes(path.basename(r).toLowerCase()) && tops.has(norm(path.dirname(r))); };
+for (const k of ['lstatSync', 'statSync']) {
+  const orig = fs[k];
+  fs[k] = function (p, o) {
+    if (!hidden(p)) return orig.apply(this, arguments);
+    if (o && o.throwIfNoEntry === false) return undefined;
+    const e = new Error('ENOENT: hidden by the test boundary'); e.code = 'ENOENT'; throw e;
+  };
+}
+`);
 function run(args, { key = true, stdin = tasks(SUMMARY), env = {}, cwd, script: scr = DECIDE } = {}) {
   return new Promise((resolve) => {
     if (!FAKE_HOME) {
-      FAKE_HOME = tmpCwd(false); HOME_PRELOAD = path.join(tmpCwd(false), 'home.js');
+      FAKE_HOME = tmpCwd(false); HOME_PRELOAD = path.join(tmpCwd(false), 'home.js'); BOUND_PRELOAD = path.join(tmpCwd(false), 'bound.js');
       fs.writeFileSync(HOME_PRELOAD, `require('os').userInfo = () => ({ username: 'test', uid: -1, gid: -1, shell: null, homedir: ${JSON.stringify(FAKE_HOME)} });\n`);
+      writeBound(BOUND_PRELOAD, boundTops());
     }
     // AW5: --public runs only on GitHub Actions; the cases that use it say so, unless they set it themselves
     const ga = args.includes('--public') || scr === PRESCORE ? { GITHUB_ACTIONS: 'true' } : {};
     const e = baseEnv({ HOME: FAKE_HOME, USERPROFILE: FAKE_HOME, NODE_OPTIONS: `--require "${HOME_PRELOAD.replace(/\\/g, '/')}"`, ...ga, ...env });
+    e.NODE_OPTIONS = `${e.NODE_OPTIONS ? `${e.NODE_OPTIONS} ` : ''}--require "${BOUND_PRELOAD.replace(/\\/g, '/')}"`;
     if (key) e.TYPESAFE_API_KEY = FAKE_KEY;
     const child = spawn(process.execPath, [scr, ...args], { cwd, env: e });
     let stdout = ''; let stderr = '';
@@ -2186,6 +2205,11 @@ tc('TC-91', async () => {
   s = (await reviewOf([...K, ...K.map((l) => outLine(l.request_id, LA))])).rv.sets['option-pick'];
   ok(s.metrics.proceeds === 0 && s.metrics.override_rate === null && s.outcome === 'insufficient-data'
     && s.conditions.find((c) => c.metric === 'override_rate').pass === null, `zero proceeds: ${JSON.stringify(s)}`);
+  // Round 5, W3: with autonomy off, recommendations answered against Jev are no verdict on proceeds (there are none)
+  const R = Array.from({ length: M }, (_, i) => opLine({ task: `R${i}`, status: 'shadow', reason: 'autonomy-not-enabled' }));
+  s = (await reviewOf([...R, ...R.map((l) => outLine(l.request_id, LB))])).rv.sets['option-pick'];
+  ok(s.metrics.proceeds === 0 && s.outcome === 'insufficient-data' && s.metrics.recommendation_pairs === M && s.metrics.recommendation_agreement === 0,
+    `recommendations only: ${JSON.stringify(s)}`);
 });
 
 tc('TC-92', async () => {
@@ -2944,6 +2968,14 @@ fs.realpathSync.native = (p, ...a) => (path.resolve(String(p)).toLowerCase() ===
     fs.rmSync(f); fs.writeFileSync(f, OPT_IN);
     ok((await opIn(p)).action === 'proceed', `a plain profile after the ${kind} link (control)`);
   }
+  // W6: the suite's boundary preload, with a stand-in root: an off profile above the project decides until it is hidden
+  const top = tmpCwd(false); fs.mkdirSync(path.join(top, '.soch')); fs.writeFileSync(path.join(top, '.soch', 'profile.json'), '{"autonomy": false}');
+  const proj = path.join(top, 'proj'); for (const d of ['.git', 'docs', '.soch']) fs.mkdirSync(path.join(proj, d), { recursive: true });
+  fs.writeFileSync(path.join(proj, '.soch', 'profile.json'), OPT_IN);
+  r = await opIn(proj);
+  ok(r.action === 'ask' && r.autonomy_off === '..', `an off profile above, no boundary: ${JSON.stringify(r)}`);
+  const alt = path.join(tmpCwd(false), 'bound-alt.js'); writeBound(alt, [top]);
+  ok((await opIn(proj, O_ITEM, pre(` --require "${alt.replace(/\\/g, '/')}"`))).action === 'proceed', 'the same profile hidden by the boundary');
 });
 
 // --- runner ------------------------------------------------------------------------
