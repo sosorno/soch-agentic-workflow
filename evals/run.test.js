@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Offline unit tests for evals/run.js (D-028): RT-1..RT-29. No test spawns claude: exit codes are
+// Offline unit tests for evals/run.js (D-028): RT-1..RT-31. No test spawns claude: exit codes are
 // tested by spawning `node evals/run.js --compare ...`, `--plan ...` and `--report ...` only, on
 // evals/testdata files; RT-28 runs one session through a fake claude (a node script) that dumps its env.
 
@@ -51,21 +51,21 @@ const test = (name, fn) => tests.push([name, fn]);
 
 // ---------------------------------------------------------------- the NR table rows
 
-test('RT-1 NR row 3/3: now 3/3, 1/1 and 2/3 are ok; 1/3 and 0/3 regress (exit 1)', () => {
+test('RT-1 NR row 3/3: now 3/3, 1/1 and 2/3 are ok; 1/3 and 0/3 regress (exit 10)', () => {
   assert.strictEqual(verdict('PPP', 'PPP'), 0);
   assert.strictEqual(verdict('PPP', 'P', { rerun: true }), 0);
   assert.strictEqual(verdict('PPP', 'FPP'), 0);
-  assert.strictEqual(verdict('PPP', 'FFP'), 1);
-  assert.strictEqual(verdict('PPP', 'FFF'), 1);
+  assert.strictEqual(verdict('PPP', 'FFP'), 10);
+  assert.strictEqual(verdict('PPP', 'FFF'), 10);
   assert.strictEqual(cli(['--compare', 'evals/testdata/now-ok.json', '--baseline', 'evals/testdata/base-opus.json']).code, 0);
   const r = cli(['--compare', 'evals/testdata/now-case-regress.json', '--baseline', 'evals/testdata/base-opus.json']);
-  assert.strictEqual(r.code, 1, r.out);
+  assert.strictEqual(r.code, 10, r.out);
   assert.match(r.out, /REGRESSION opus\/cycle-kelvin: pass rate 3\/3 -> 1\/3/);
 });
 
 test('RT-2 NR row 2/3: now 1/3 is ok, 0/3 regresses', () => {
   assert.strictEqual(verdict('FPP', 'FFP'), 0);
-  assert.strictEqual(verdict('FPP', 'FFF'), 1);
+  assert.strictEqual(verdict('FPP', 'FFF'), 10);
 });
 
 test('RT-3 NR row 1/3: now 0/3 is ok for the case, and still counts in the arm mean', () => {
@@ -78,14 +78,14 @@ test('RT-3 NR row 1/3: now 0/3 is ok for the case, and still counts in the arm m
   assert.strictEqual(r.code, 0);
   assert.match(r.rows[0][2], /^93\.3% -> 90\.0%$/);
   // with --repeat 1, a case at 1/1 that now fails 0/1 regresses: one run is as strict as before
-  assert.strictEqual(R.compare(ten('P', 'P', { repeat: 1 }), ten('F', 'P', { repeat: 1 }), REG).code, 1);
+  assert.strictEqual(R.compare(ten('P', 'P', { repeat: 1 }), ten('F', 'P', { repeat: 1 }), REG).code, 10);
 });
 
 // ---------------------------------------------------------------- the other compare rules
 
 test('RT-4 4 of 10 cases 3/3 -> 2/3 (mean -0.133): an arm regression with no case regression', () => {
   const r = cli(['--compare', 'evals/testdata/now-suite-regress.json', '--baseline', 'evals/testdata/base-opus.json']);
-  assert.strictEqual(r.code, 1, r.out);
+  assert.strictEqual(r.code, 10, r.out);
   assert.match(r.out, /REGRESSION: mean pass rate drop > 0\.1/);
   assert.doesNotMatch(r.out, /REGRESSION opus\//);
   // three such cases (-0.100) are not more than suite_drop
@@ -97,10 +97,10 @@ test('RT-4 4 of 10 cases 3/3 -> 2/3 (mean -0.133): an arm regression with no cas
 
 test('RT-5 cost: per-case means +26% regress, +24% is ok; base n=3 against now n=1', () => {
   const r = cli(['--compare', 'evals/testdata/now-cost.json', '--baseline', 'evals/testdata/base-opus.json']);
-  assert.strictEqual(r.code, 1, r.out);
+  assert.strictEqual(r.code, 10, r.out);
   assert.match(r.out, /REGRESSION: cost > \+25%/);
   const base = one({ runs: 'PPP', cost: 1 });
-  assert.strictEqual(R.compare(base, one({ runs: 'P', cost: 1.26 }, { rerun: true }), REG).code, 1);
+  assert.strictEqual(R.compare(base, one({ runs: 'P', cost: 1.26 }, { rerun: true }), REG).code, 10);
   assert.strictEqual(R.compare(base, one({ runs: 'P', cost: 1.24 }, { rerun: true }), REG).code, 0);
   // means, not totals: three runs at 1.0 against one run at 1.0 is +0%
   assert.strictEqual(R.compare(base, one({ runs: 'P', cost: 1 }, { rerun: true }), REG).code, 0);
@@ -109,7 +109,7 @@ test('RT-5 cost: per-case means +26% regress, +24% is ok; base n=3 against now n
 test('RT-6 time: the same boundaries', () => {
   const base = one({ runs: 'PPP', seconds: 100 });
   const r = R.compare(base, one({ runs: 'P', seconds: 126 }, { rerun: true }), REG);
-  assert.strictEqual(r.code, 1);
+  assert.strictEqual(r.code, 10);
   assert.match(r.rows[0][5], /time > \+25%/);
   assert.strictEqual(R.compare(base, one({ runs: 'P', seconds: 124 }, { rerun: true }), REG).code, 0);
 });
@@ -158,7 +158,7 @@ test('RT-25 E1: an arm or a case of the baseline that the result lacks is inconc
   // a regression elsewhere still reads as a regression; a case only in the result is new, not judged
   const reg = ten('PPP', 'PPP'); reg.arms.opus.cases.s0.runs.forEach((x) => { x.pass = false; });
   delete reg.arms.opus.cases.c;
-  assert.strictEqual(R.compare(base, reg, REG).code, 1);
+  assert.strictEqual(R.compare(base, reg, REG).code, 10);
   const extra = ten('PPP', 'PPP'); extra.arms.opus.cases.fresh = { kind: 'cycle', runs: [{ pass: false, invalid: null, seconds: 1, cost_usd: 1 }] };
   const e = R.compare(base, extra, REG);
   assert.strictEqual(e.code, 0);
@@ -181,7 +181,7 @@ test('RT-26 AW8: malformed result files are inconclusive (exit 4), never an exce
   }
 });
 
-test('RT-27 AW8: through the CLI, a malformed file exits 4, an unreadable one 2, an unexpected exception 5 (never 1)', () => {
+test('RT-27 AW8: through the CLI, a malformed file exits 4, an unreadable one 2, an unexpected exception 5 (never 10)', () => {
   const os = require('os'); const fs = require('fs');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evals-rt27-'));
   try {
@@ -571,6 +571,32 @@ test('RT-24 validateSuite: kind execute needs agent soch-executor, the executor 
   assert.match(errsWith((cs) => { by(cs, 'debug-median').agent = 'soch-executor'; by(cs, 'debug-median').difficulty = 1; }), /case debug-median: agent soch-executor needs kind "execute"/);
   assert.match(errsWith((cs) => { by(cs, 'verifier-wordstat-pass').agent = 'soch-executor'; }), /case verifier-wordstat-pass: agent soch-executor needs kind "execute"/);
   assert.match(errsWith((cs) => { for (const c of cs.filter((x) => x.kind === 'execute')) c.kind = 'cycle'; }), /agent soch-executor needs kind "execute"[\s\S]*no case covers kind "execute"/);
+});
+
+test('RT-30 W7 (round 3): a regression exits 10, a code Node never uses itself; Node itself exits 1 on its own failures', () => {
+  assert.strictEqual(R.REGRESSION, 10);
+  const r = cli(['--compare', 'evals/testdata/now-case-regress.json', '--baseline', 'evals/testdata/base-opus.json']);
+  assert.strictEqual(r.code, 10, r.out);
+  // what the steward's sweep used to read as a regression: a missing runner or a syntax error exits 1, never 10
+  const missing = spawnSync(process.execPath, [path.join(__dirname, 'no-such-runner.js'), '--compare', 'x.json'], { encoding: 'utf8', timeout: 60000 });
+  const syntax = spawnSync(process.execPath, ['-e', 'this is not javascript'], { encoding: 'utf8', timeout: 60000 });
+  assert.deepStrictEqual([missing.status, syntax.status], [1, 1]);
+});
+
+test('RT-31 W8 (round 3): arms and cases are looked up as own properties, so one named constructor is never found by accident', () => {
+  const base = ten('PPP', 'PPP'); base.arms.opus.cases.constructor = base.arms.opus.cases.c; base.arms.opus.cases.toString = base.arms.opus.cases.c;
+  let c = R.compare(base, ten('PPP', 'PPP'), REG);
+  assert.strictEqual(c.code, 4, c.message);
+  assert.ok(c.findings.includes('MISSING opus/constructor: in the baseline, not in this result'), c.findings.join('\n'));
+  const arm = ten('PPP', 'PPP'); arm.arms.constructor = arm.arms.opus;
+  c = R.compare(arm, ten('PPP', 'PPP'), REG);
+  assert.strictEqual(c.code, 4, c.message);
+  assert.ok(c.findings.includes('MISSING arm constructor: in the baseline, not in this result'), c.findings.join('\n'));
+  // the other way round: a case named constructor only in the result is new, not judged against Object.prototype
+  const now = ten('PPP', 'PPP'); now.arms.opus.cases.constructor = now.arms.opus.cases.c;
+  c = R.compare(ten('PPP', 'PPP'), now, REG);
+  assert.strictEqual(c.code, 0, c.message);
+  assert.ok(c.findings.includes('NEW opus/constructor: not in the baseline (not judged)'), c.findings.join('\n'));
 });
 
 // ---------------------------------------------------------------- runner

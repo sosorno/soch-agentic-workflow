@@ -4,8 +4,9 @@ name: steward
 #
 #   collect  read-only          picks the trusted candidates (filed by the repository owner) and the health of main
 #   prescore read-only, no model   scores external candidates that have no jev:* label yet with Jev (D-027), oldest
-#                               first, at most 20 a run; numbers out, labels via publish; an issue Jev did not
-#                               really answer gets no label and is tried again on the next run
+#                               first, at most 20 a run; numbers out, labels via publish; an issue whose own text
+#                               fails (HTTP 4xx, a malformed answer) gets jev:error and leaves the window; any other
+#                               failure gives no label and the issue is tried again on the next run
 #   sweep   read-only + model  weekly: runs the evaluation suite per model tier
 #   think    read-only + model  the model reads ONLY the trusted inputs, has no shell and no GitHub token;
 #                               it leaves a report and a patch
@@ -149,22 +150,30 @@ jobs:
         with:
           node-version: 24
       - run: npm install -g @anthropic-ai/claude-code@2.1.337
-      - name: Evaluation suite, per tier and against the baseline
+      - name: Evaluation suite against the baseline
+        timeout-minutes: 110
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           mkdir -p sweep
           # an early stop leaves an incomplete file, which only makes the comparison inconclusive
           node evals/run.js --run --gate --out "$RUNNER_TEMP/routed.json" || echo "the gate run ended early (exit $?)"
-          # D-028: only a regression (exit 1) sets regressed, which reverts; inconclusive (4), usage (2) and an
-          # unexpected error (5) never do. The code is saved now and written only after the last model run below.
+          # D-028: only a regression (exit 10, a code Node never produces on its own) sets regressed, which reverts;
+          # inconclusive (4), usage (2), an unexpected error (5) and Node's own failures (1) never do. Written now, so
+          # the tier run below cannot lose it.
           code=0; node evals/run.js --compare "$RUNNER_TEMP/routed.json" || code=$?
-          if [ "$code" != "0" ] && [ "$code" != "1" ]; then echo "evaluation inconclusive or failed (compare exit $code)" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ "$code" != "0" ] && [ "$code" != "10" ]; then echo "evaluation inconclusive or failed (compare exit $code)" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ "$code" = "10" ]; then echo true > sweep/regressed; else echo false > sweep/regressed; fi
+      - name: Evaluation suite per model tier
+        timeout-minutes: 120
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
           node evals/run.js --run --models haiku,sonnet,opus,fable --pin-subagents --budget 5 --max-total-usd 40 --out "$RUNNER_TEMP/tiers.json" || echo "the tier run ended early (exit $?)"
           node evals/run.js --tiers "$RUNNER_TEMP/tiers.json" > sweep/tiers.txt || echo "the tier table failed (exit $?)"
-          # written last, from the saved code: nothing after it can turn a crash into a regression
-          if [ "$code" = "1" ]; then echo true > sweep/regressed; else echo false > sweep/regressed; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
         with:
           name: steward-sweep
           path: sweep/
