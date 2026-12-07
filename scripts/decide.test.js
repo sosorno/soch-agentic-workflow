@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022, D-027), TC-1..TC-86
+ * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022, D-027), TC-1..TC-96
  * (TC-42, TC-43 and TC-59 retired with checkpoint-triage, D-027).
  * Zero-dependency: a loopback node:http mock with scripted responses per case; every case
  * runs decide.js in a fresh temp cwd (with docs/, except TC-19) and an explicit env, so the
  * real API and the real TYPESAFE_API_KEY are never reached. Run by scripts/verify.js (check 8i).
- * Last line: `decide.test.js: PASS (83 cases)` or `decide.test.js: FAIL <TC-n>: <why>` (exit 1).
+ * Last line: `decide.test.js: PASS (93 cases)` or `decide.test.js: FAIL <TC-n>: <why>` (exit 1).
  */
 'use strict';
 
@@ -1358,7 +1358,8 @@ tc('TC-67', async () => {
   ok(s.outcome === 'insufficient-data' && s.metrics.answered === 1, `option-pick ${JSON.stringify(s)}`);
   ok(rv.sets['task-routing'].metrics.lines === 1, `task-routing ${JSON.stringify(rv.sets['task-routing'].metrics)}`);
   // Control: 30 distinct request ids are 30 data points.
-  const ctl = (await reviewOf(Array.from({ length: 30 }, (_, i) => opLine({ task: `D${i}` })))).rv;
+  const L30 = Array.from({ length: 30 }, (_, i) => opLine({ task: `D${i}` }));
+  const ctl = (await reviewOf([...L30, outLine(L30[0].request_id, LA)])).rv;
   ok(ctl.real === 30 && ctl.excluded.duplicate === 0 && ctl.sets['option-pick'].outcome === 'healthy', `control ${JSON.stringify(ctl.excluded)} ${ctl.sets['option-pick'].outcome}`);
 });
 
@@ -1480,16 +1481,15 @@ tc('TC-70', async () => {
 tc('TC-71', async () => {
   // ET2: the margin boundary. Exactly min_margin proceeds; 0.01 less, a pick that is not the top probability,
   // `none` close behind, or no probability for the pick ask with `margin`.
-  const at = (m) => ({ [LA]: 1, [LB]: r2(1 - m) });
+  const at = (m, other = LB) => ({ ...Object.fromEntries(OP_KEYS.map((k) => [k, 0])), [LA]: (1 + m) / 2, [other]: (1 - m) / 2 });
   script = () => ({ status: 200, body: opBody({ probs: at(MIN_MARGIN) }) });
   let { r } = await op();
   ok(r.status === 'decided' && r.action === 'proceed' && same(r.ask, []) && r.margin === MIN_MARGIN, `at the margin: ${JSON.stringify(r)}`);
   for (const [what, probs, margin] of [
     ['0.01 below', at(r2(MIN_MARGIN - 0.01)), r2(MIN_MARGIN - 0.01)],
-    ['0.004 below (the raw lead is compared, not the rounded margin)', { [LA]: 1, [LB]: 1 - (MIN_MARGIN - 0.004) }, MIN_MARGIN],
-    ['not the top', { [LA]: 0.2, [LB]: 0.8 }, -0.6],
-    ['none close behind', { [LA]: 1, [NONE]: r2(1 - MIN_MARGIN + 0.01) }, r2(MIN_MARGIN - 0.01)],
-    ['no probabilities', {}, 0],
+    ['0.004 below (the raw lead is compared, not the rounded margin)', at(MIN_MARGIN - 0.004), MIN_MARGIN],
+    ['not the top', { ...at(0), [LA]: 0.2, [LB]: 0.8 }, -0.6],
+    ['none close behind', at(r2(MIN_MARGIN - 0.01), NONE), r2(MIN_MARGIN - 0.01)],
   ]) {
     script = () => ({ status: 200, body: opBody({ probs }) });
     ({ r } = await op());
@@ -1530,7 +1530,7 @@ tc('TC-73', async () => {
     ok(r.action === 'proceed', `${q} at the clear cut: ${JSON.stringify(r)}`);
   }
   // several failures at once: every code, in the fixed order
-  script = () => ({ status: 200, body: opBody({ choice: LB, probs: { [LA]: 0.5, [LB]: 0.5 }, nouls: { guardrail: OP_YES } }) });
+  script = () => ({ status: 200, body: opBody({ choice: LB, probs: { [LA]: 0.5, [LB]: 0.5, [NONE]: 0 }, nouls: { guardrail: OP_YES } }) });
   const { r } = await op();
   ok(r.action === 'ask' && same(r.ask, ['margin', 'flag', 'disagree']), `codes in order: ${JSON.stringify(r)}`);
 });
@@ -1550,7 +1550,7 @@ tc('TC-74', async () => {
     ['1', '{"autonomy": 1}'], ['null value', '{"autonomy": null}'], ['an array', '[]'], ['null', 'null'], ['a string', '"on"'],
     ['a directory', DIR], ['over 64 KB', JSON.stringify({ autonomy: true, pad: 'x'.repeat(65536) })]]) {
     const { r, cwd } = await op(O_ITEM, { cwd: prof(content) });
-    ok(r.status === 'shadow' && r.reason === 'autonomy-off' && r.action === 'ask' && same(r.ask, ['autonomy-off']) && r.shadow_action === 'proceed', `${what}: ${JSON.stringify(r)}`);
+    ok(r.status === 'shadow' && r.reason === 'autonomy-off' && r.action === 'ask' && same(r.ask, ['autonomy-off']) && !('shadow_action' in r), `${what}: ${JSON.stringify(r)}`);
     ok(r.firm && r.firm[PR.choice] === LA && same(r.flags, []) && r.pick === LA && r.margin === 1 && r.probabilities[LA] === 1, `${what}: live values nulled ${JSON.stringify(r)}`);
     const L = readLog(cwd);
     ok(L.length === 1 && L[0].status === 'shadow' && L[0].reason === 'autonomy-off' && L[0].origin === 'consult' && L[0].result.action === 'proceed', `${what}: log ${JSON.stringify(L[0])}`);
@@ -1563,7 +1563,7 @@ tc('TC-74', async () => {
   // off and a failing rule: every code; the would-be action is ask
   script = () => ({ status: 200, body: opBody({ nouls: { guardrail: 0.5 } }) });
   const { r } = await op(O_ITEM, { cwd: prof('{"autonomy": false}') });
-  ok(r.reason === 'autonomy-off' && same(r.ask, ['autonomy-off', 'loose']) && r.shadow_action === 'ask', `off + loose: ${JSON.stringify(r)}`);
+  ok(r.reason === 'autonomy-off' && same(r.ask, ['autonomy-off', 'loose']) && !('shadow_action' in r), `off + loose: ${JSON.stringify(r)}`);
   // other sets ignore the profile
   script = () => ({ status: 200, body: nouls(CG) });
   const c = one(await run(['clarity-gate'], { cwd: prof('{"autonomy": false}'), stdin: items({ id: 'P1', summary: PHASE, floor: READY }) })).results[0];
@@ -1609,11 +1609,11 @@ tc('TC-75', async () => {
   // --shadow, a set in policy.mode shadow, and a calibration item (with `expected`) never act
   script = () => ({ status: 200, body: opBody() });
   x = await op(O_ITEM, { args: ['--shadow'] });
-  ok(x.r.status === 'shadow' && x.r.reason === 'shadow' && x.r.action === 'ask' && same(x.r.ask, ['shadow']) && x.r.shadow_action === 'proceed' && x.r.firm === null, `--shadow: ${JSON.stringify(x.r)}`);
+  ok(x.r.status === 'shadow' && x.r.reason === 'shadow' && x.r.action === 'ask' && same(x.r.ask, ['shadow']) && !('shadow_action' in x.r) && x.r.firm === null, `--shadow: ${JSON.stringify(x.r)}`);
   ok(readLog(x.cwd)[0].origin === 'calibration', '--shadow origin');
   const m = mirror(OP, (s) => { s.policy.mode = 'shadow'; });
   const ms =one(await run(['option-pick'], { cwd: m.root, script: m.script, stdin: items(O_ITEM) })).results[0];
-  ok(ms.status === 'shadow' && ms.reason === 'shadow' && ms.action === 'ask' && same(ms.ask, ['shadow']) && ms.shadow_action === 'proceed', `policy shadow: ${JSON.stringify(ms)}`);
+  ok(ms.status === 'shadow' && ms.reason === 'shadow' && ms.action === 'ask' && same(ms.ask, ['shadow']) && !('shadow_action' in ms), `policy shadow: ${JSON.stringify(ms)}`);
   x = await op({ ...O_ITEM, expected: { [PR.choice]: LA } });
   ok(x.r.status === 'shadow' && x.r.action === 'ask' && same(x.r.ask, ['shadow']) && readLog(x.cwd)[0].origin === 'calibration', `calibration item: ${JSON.stringify(x.r)}`);
 });
@@ -1723,7 +1723,7 @@ tc('TC-78', async () => {
 });
 
 tc('TC-79', async () => {
-  // ET10: outcome lines. Forged ones are malformed; the first per (set, request_id) counts and a repeat is a
+  // ET10: outcome lines. Forged ones are malformed; the last per (set, request_id) counts and an earlier one is a
   // duplicate; one with no counted line is unmatched; an outcome never counts as real.
   const base = opLine({ task: 'B1' });
   const forged = [
@@ -1734,11 +1734,11 @@ tc('TC-79', async () => {
   ];
   let { rv } = await reviewOf([base, ...forged]);
   let s = rv.sets['option-pick'];
-  ok(rv.real === 1 && rv.excluded.malformed === forged.length && rv.excluded.unmatched === 0 && s.metrics.pairs === 0 && s.metrics.override_rate === 0, `forged: ${rv.real} ${JSON.stringify(rv.excluded)} ${JSON.stringify(s.metrics)}`);
+  ok(rv.real === 1 && rv.excluded.malformed === forged.length && rv.excluded.unmatched === 0 && s.metrics.pairs === 0 && s.metrics.override_rate === null, `forged: ${rv.real} ${JSON.stringify(rv.excluded)} ${JSON.stringify(s.metrics)}`);
   ({ rv } = await reviewOf([outLine(base.request_id, LB), base, outLine(base.request_id, LA), outLine(rid(4242), LA)]));
   s = rv.sets['option-pick'];
   ok(rv.real === 1 && rv.excluded.duplicate === 1 && rv.excluded.unmatched === 1 && JSON.stringify(Object.keys(rv.excluded)) === EXCLUDED_KEYS, `join: ${rv.real} ${JSON.stringify(rv.excluded)}`);
-  ok(s.metrics.pairs === 1 && s.metrics.override_rate === 1, `the first outcome counts: ${JSON.stringify(s.metrics)}`);
+  ok(s.metrics.pairs === 1 && s.metrics.override_rate === 0, `the last outcome counts: ${JSON.stringify(s.metrics)}`);
   // outcomes alone never make a line real
   rv = (await reviewOf(Array.from({ length: 30 }, (_, i) => outLine(rid(5000 + i), LA)))).rv;
   ok(rv.real === 0 && rv.excluded.unmatched === 30 && rv.sets['option-pick'].metrics.answered === 0 && rv.sets['option-pick'].outcome === 'insufficient-data', `outcomes only: ${JSON.stringify(rv.excluded)}`);
@@ -1942,6 +1942,193 @@ tc('TC-86', async () => {
   noLog(cwd, 'keyless');
 });
 
+// --- D-027 security review (5.3a): every path fails closed ------------------------------------------
+/** A temp project: `files` maps relative paths to content (null = a directory). */
+function project(files = {}) {
+  const root = tmpCwd(false);
+  for (const [rel, c] of Object.entries(files)) {
+    const p = path.join(root, rel);
+    if (c === null) fs.mkdirSync(p, { recursive: true });
+    else { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, c); }
+  }
+  return root;
+}
+const opIn = async (cwd, item = O_ITEM, env) => one(await run(['option-pick'], { cwd, env, stdin: items(item) })).results[0];
+
+tc('TC-87', async () => {
+  // B1: ONE root (git top level, else the nearest .soch/ or docs/, else the cwd) for the profile and the log;
+  // a proceed set never proceeds without its log line.
+  script = () => ({ status: 200, body: opBody() });
+  let root = project({ docs: null, '.soch/profile.json': '{"autonomy": false}', 'packages/web': null });
+  let r = await opIn(path.join(root, 'packages', 'web'));
+  ok(r.action === 'ask' && r.reason === 'autonomy-off' && readLog(root).length === 1 && !fs.existsSync(path.join(root, 'packages', 'web', 'docs')), `subdir, profile off: ${JSON.stringify(r)}`);
+  root = project({ '.git': null, docs: null, 'packages/web/docs': null });
+  r = await opIn(path.join(root, 'packages', 'web'));
+  ok(r.action === 'proceed' && readLog(root).length === 1 && readLog(path.join(root, 'packages', 'web')).length === 0, `git root wins over a nested docs/: ${JSON.stringify(r)}`);
+  script = () => ({ status: 200, body: answers() });
+  const t = one(await run(['task-routing'], { cwd: path.join(root, 'packages', 'web') })).results[0];
+  ok(t.status === 'decided' && readLog(root).length === 2, 'task-routing logs at the same root');
+  const rv = one(await run(['--review'], { key: false, cwd: path.join(root, 'packages', 'web'), stdin: null })).review;
+  ok(rv.lines === 2 && rv.real === 2, `--review reads the root log: ${JSON.stringify(rv.excluded)}`);
+  script = () => ({ status: 200, body: opBody() });
+  const ro = project({ 'docs/decision-log.jsonl': '' });
+  fs.chmodSync(logPath(ro), 0o444); // a failed append
+  for (const [what, cwd] of [['no docs/', project()], ['a read-only log', ro]]) {
+    r = await opIn(cwd);
+    ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['no-log']) && r.pick === LA, `${what}: ${JSON.stringify(r)}`);
+  }
+  fs.chmodSync(logPath(ro), 0o644);
+  ok(!fs.existsSync(path.join(root, '..', 'docs')), 'a docs/ was created outside the project');
+});
+
+tc('TC-88', async () => {
+  // W2: SOCH_AUTONOMY can only turn autonomy off; an ambiguous profile is off.
+  script = () => ({ status: 200, body: opBody() });
+  for (const v of ['off', 'OFF', ' Off ', '0', 'false', 'FALSE', 'no']) {
+    const r = await opIn(tmpCwd(), O_ITEM, { SOCH_AUTONOMY: v });
+    ok(r.action === 'ask' && r.reason === 'autonomy-off' && same(r.ask, ['autonomy-off']), `SOCH_AUTONOMY=${v}: ${JSON.stringify(r)}`);
+  }
+  for (const v of ['', 'on', 'true', '1']) {
+    const r = await opIn(tmpCwd(), O_ITEM, { SOCH_AUTONOMY: v });
+    ok(r.action === 'proceed', `SOCH_AUTONOMY=${JSON.stringify(v)}: ${JSON.stringify(r)}`);
+  }
+  const off = await opIn(project({ docs: null, '.soch/profile.json': '{"autonomy": false}' }), O_ITEM, { SOCH_AUTONOMY: 'on' });
+  ok(off.reason === 'autonomy-off', 'SOCH_AUTONOMY=on turned a profile off back on');
+  for (const [what, files] of [['"Autonomy"', { '.soch/profile.json': '{"Autonomy": false}' }], ['"autonomy "', { '.soch/profile.json': '{"autonomy ": false}' }],
+    ['nested', { '.soch/profile.json': '{"jev": {"autonomy": false}}' }], ['"autonomous"', { '.soch/profile.json': '{"autonomous": false}' }],
+    ['a duplicate key', { '.soch/profile.json': '{"autonomy": false, "autonomy": true}' }],
+    ['an escaped duplicate', { '.soch/profile.json': '{"autonomy": false, "\\u0061utonomy": true}' }], ['.soch a file', { '.soch': 'x' }]]) {
+    const r = await opIn(project({ docs: null, ...files }));
+    ok(r.action === 'ask' && r.reason === 'autonomy-off', `${what}: ${JSON.stringify(r)}`);
+  }
+  const on = await opIn(project({ docs: null, '.soch/profile.json': '{"language": "es", "routing": {"cutoffs": [3, 7.5]}, "autonomy": true}' }));
+  ok(on.action === 'proceed', `installer keys only: ${JSON.stringify(on)}`);
+});
+
+tc('TC-89', async () => {
+  // W3: every listed label and `none` need a probability in [0, 1], summing to 1 within proceed.sum_tolerance.
+  const TOL = PR.sum_tolerance;
+  ok(typeof TOL === 'number' && TOL > 0 && TOL <= 0.05, 'sum_tolerance');
+  for (const [what, probs, ask] of [['sum 1.6', { [LA]: 1, [LB]: 0.6, [NONE]: 0 }, ['probs']], ['the pick only', { [LA]: 0.41 }, ['probs']],
+    ['none missing', { [LA]: 0.8, [LB]: 0.2 }, ['probs']], ['empty', {}, ['probs', 'margin']],
+    ['sum past the tolerance', { [LA]: 0.8, [LB]: 0.1, [NONE]: r2(0.1 + TOL + 0.01) }, ['probs']]]) {
+    script = () => ({ status: 200, body: opBody({ probs }) });
+    const r = await opIn(tmpCwd());
+    ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ask), `${what}: ${JSON.stringify(r)}`);
+  }
+  script = () => ({ status: 200, body: opBody({ probs: { [LA]: 0.8, [LB]: 0.1, [NONE]: r2(0.1 + TOL - 0.01) } }) });
+  const r = await opIn(tmpCwd());
+  ok(r.action === 'proceed', `within the tolerance: ${JSON.stringify(r)}`);
+});
+
+tc('TC-90', async () => {
+  // W4: no valid request id, no proceed.
+  for (const id of ['', 'nope', `REQ_${'A'.repeat(32)}`]) {
+    script = () => ({ status: 200, body: opBody(), headers: { 'x-typesafe-request-id': id } });
+    const r = await opIn(tmpCwd());
+    ok(r.request_id === null && r.action === 'ask' && same(r.ask, ['request-id']), `request id ${JSON.stringify(id)}: ${JSON.stringify(r)}`);
+  }
+});
+
+tc('TC-91', async () => {
+  // W5 + B-1(d) + W-9: the LAST outcome wins; proceeds/with_outcome/without_outcome next to override_rate, a
+  // lower-bound note while any proceed lacks an outcome; zero proceeds or zero outcomes is insufficient data.
+  const P = opLine({ task: 'P' });
+  let s = (await reviewOf([P, outLine(P.request_id, LA), outLine(P.request_id, 'redirect')])).rv.sets['option-pick'];
+  ok(s.metrics.override_rate === 1 && s.metrics.pairs === 1, `a later redirect: ${JSON.stringify(s.metrics)}`);
+  const M = OP.review.min;
+  const L = Array.from({ length: M }, (_, i) => opLine({ task: `D${i}` }));
+  let { rv } = await reviewOf(L);
+  s = rv.sets['option-pick'];
+  ok(s.metrics.proceeds === M && s.metrics.with_outcome === 0 && s.metrics.without_outcome === M && s.metrics.override_rate === null && s.outcome === 'insufficient-data'
+    && /lower bound/.test(s.note), `silence alone: ${JSON.stringify(s)}`);
+  ({ rv } = await reviewOf([...L, outLine(L[0].request_id, LA)]));
+  s = rv.sets['option-pick'];
+  ok(s.outcome === 'healthy' && s.metrics.with_outcome === 1 && s.metrics.without_outcome === M - 1 && /lower bound/.test(s.note), `one confirmed: ${JSON.stringify(s)}`);
+  ({ rv } = await reviewOf([...L, ...L.map((l) => outLine(l.request_id, LA))]));
+  ok(rv.sets['option-pick'].note === undefined && rv.sets['option-pick'].metrics.without_outcome === 0, 'no note when every proceed has an outcome');
+  const K = Array.from({ length: M }, (_, i) => opLine({ task: `K${i}`, result: opResult({ flags: ['guardrail'], action: 'ask' }) }));
+  s = (await reviewOf([...K, ...K.map((l) => outLine(l.request_id, LA))])).rv.sets['option-pick'];
+  ok(s.metrics.proceeds === 0 && s.metrics.override_rate === null && s.outcome === 'insufficient-data'
+    && s.conditions.find((c) => c.metric === 'override_rate').pass === null, `zero proceeds: ${JSON.stringify(s)}`);
+});
+
+tc('TC-92', async () => {
+  // W6: docs/ or the log a symbolic link or junction → refused, nothing lands outside, option-pick asks.
+  script = () => ({ status: 200, body: opBody() });
+  const outside = tmpCwd(false); const proj = tmpCwd(false);
+  fs.symlinkSync(outside, path.join(proj, 'docs'), 'junction');
+  let r = await run(['option-pick'], { cwd: proj, stdin: items(O_ITEM) });
+  let x = one(r).results[0];
+  ok(x.action === 'ask' && same(x.ask, ['no-log']) && fs.readdirSync(outside).length === 0 && r.stderr.includes('a link or junction'), `docs junction: ${JSON.stringify(x)}`);
+  const proj2 = tmpCwd(); const victim = path.join(tmpCwd(false), 'victim.txt');
+  fs.writeFileSync(victim, 'ORIGINAL\n');
+  let linked = true;
+  try { fs.symlinkSync(victim, logPath(proj2), 'file'); } catch { linked = false; } // file links may need a privilege on Windows
+  if (linked) {
+    r = await run(['option-pick'], { cwd: proj2, stdin: items(O_ITEM) });
+    x = one(r).results[0];
+    ok(x.action === 'ask' && same(x.ask, ['no-log']) && fs.readFileSync(victim, 'utf8') === 'ORIGINAL\n', `log symlink: ${JSON.stringify(x)}`);
+  }
+});
+
+tc('TC-93', async () => {
+  // W8: stdout never says proceed unless action is proceed; the would-be action stays in the log.
+  script = () => ({ status: 200, body: opBody() });
+  const m = mirror(OP, (s) => { s.policy.mode = 'shadow'; });
+  for (const [what, args, cwd, env, scr] of [['autonomy off', [], tmpCwd(), { SOCH_AUTONOMY: 'off' }], ['--shadow', ['--shadow'], tmpCwd()],
+    ['policy shadow', [], m.root, {}, m.script]]) {
+    const r = await run(['option-pick', ...args], { cwd, env, stdin: items(O_ITEM), script: scr });
+    const x = one(r).results[0];
+    ok(x.action === 'ask' && !r.stdout.includes('proceed') && readLog(cwd)[0].result.action === 'proceed', `${what}: ${r.stdout.slice(0, 300)}`);
+  }
+});
+
+tc('TC-94', async () => {
+  // W1: the guardrail word list (policy.guardrail_words, schema-checked) asks on a match; word-bounded.
+  script = () => ({ status: 200, body: opBody() });
+  for (const s of ['Option A: force-push the branch. Option B: wait.', 'Option A: it deploys the site. Option B: wait.',
+    'Option A: deleting the old rows. Option B: keep them.', 'Option A: a key rotation now. Option B: later.', 'Option A: email the team. Option B: no.']) {
+    const r = await opIn(tmpCwd(), { ...O_ITEM, summary: s });
+    ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['guardrail-word']), `${s}: ${JSON.stringify(r)}`);
+  }
+  const clean = await opIn(tmpCwd(), { ...O_ITEM, summary: 'Option A: a dropdown for the payload. Option B: an accessible list. Local files only.' });
+  ok(clean.action === 'proceed', `word boundaries: ${JSON.stringify(clean)}`);
+  for (const [what, set, mutate] of [['missing', OP, (s) => { delete s.policy.guardrail_words; }], ['empty', OP, (s) => { s.policy.guardrail_words = []; }],
+    ['uppercase', OP, (s) => { s.policy.guardrail_words = ['Push']; }], ['on clarity-gate', CG, (s) => { s.policy.guardrail_words = ['push']; }]]) {
+    const mm = mirror(set, mutate);
+    const r = await run([set.set], { cwd: mm.root, script: mm.script, stdin: items(O_ITEM) });
+    ok(r.code === 2 && r.stdout === '' && r.stderr.includes('policy.guardrail_words must be'), `${what}: exit ${r.code} ${r.stderr.split('\n')[0]}`);
+  }
+});
+
+tc('TC-95', async () => {
+  // W7: framework and extension-less file names are blocked too.
+  delete process.env.TYPESAFE_API_KEY;
+  const { guard } = require(DECIDE);
+  for (const s of ['Change pom.xml', 'Change main.tf', 'Change the Dockerfile', 'Change App.vue', 'Edit styles.scss', 'Edit schema.prisma',
+    'Edit Program.kt', 'Edit notes.txt', 'Edit build.gradle', 'Add a Makefile target']) ok(guard(s) === 'file-name', `not blocked: ${s} (${guard(s)})`);
+});
+
+tc('TC-96', async () => {
+  // B-1(c): --pending lists the decisions taken without asking that have no outcome yet; read-only, keyless.
+  const P = [1, 2, 3].map((i) => opLine({ task: `P${i}`, ts: `2026-10-0${i}T10:00:00Z` }));
+  const A = opLine({ task: 'A', result: opResult({ flags: ['guardrail'], action: 'ask' }) });
+  const S = opLine({ task: 'S', status: 'shadow', reason: 'autonomy-off' });
+  const forged = { ...opLine({ task: 'F' }), ts: 'free text here' };
+  const text = [...P, A, S, forged, outLine(P[1].request_id, 'redirect')].map((l) => JSON.stringify(l)).join('\n') + '\n';
+  const root = project({ 'docs/decision-log.jsonl': text, sub: null });
+  const r = await run(['option-pick', '--pending'], { key: false, cwd: path.join(root, 'sub'), stdin: null });
+  const o = one(r).pending;
+  ok(o.set === 'option-pick' && same(o.decisions.map((d) => d.request_id), [forged.request_id, P[2].request_id, P[0].request_id]), `ids ${JSON.stringify(o)}`);
+  ok(same(o.decisions[1], { request_id: P[2].request_id, ts: P[2].ts, pick: LA }) && o.decisions[0].ts === null, `entries ${JSON.stringify(o.decisions)}`);
+  ok(fs.readFileSync(logPath(root), 'utf8') === text && hits.length === 0, 'read-only, no request');
+  for (const args of [['clarity-gate', '--pending'], ['option-pick', '--pending', '--in', 'x.json'], ['option-pick', '--pending', '--shadow']]) {
+    const u = await run(args, { cwd: tmpCwd(), stdin: null });
+    ok(u.code === 2 && u.stdout === '', `${args.join(' ')}: exit ${u.code}`);
+  }
+});
+
 // --- runner ------------------------------------------------------------------------
 async function main() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -1961,7 +2148,7 @@ async function main() {
   server.close();
   for (const d of tmpRoots) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   if (failed) { console.log(`decide.test.js: FAIL ${failed}`); process.exit(1); }
-  if (cases.length !== 83) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 83`); process.exit(1); }
+  if (cases.length !== 93) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 93`); process.exit(1); }
   console.log(`decide.test.js: PASS (${cases.length} cases)`);
 }
 

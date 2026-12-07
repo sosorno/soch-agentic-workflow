@@ -20,13 +20,14 @@
  *     pre-registered D-022/D-027 criteria; the D-021 sets (clarity-gate, verify-escalation) match
  *     their fixed shape; the D-022 sets (handoff-triage, curate-score) match theirs; option-pick
  *     (D-027) is live with its fixed questions, clear_when, ref and proceed rule (labels, 0.40
- *     margin); decisions/ holds exactly the six sets and
+ *     margin, 0.03 sum tolerance) and a guardrail word list; decisions/ holds exactly the six sets and
  *     the Jev guide (decisions/jev.md, D-025); the eight consumers (cycle, fleet, debug,
  *     orchestrator, progress, close, curate, forge) cite D-019, carry the locate one-liner, their
  *     needles, the guide path and their one-line pointers; cycle, fleet and the orchestrator cite
  *     D-021, progress, close and curate cite D-022, and cycle, fleet, debug, the orchestrator, close
  *     and forge cite D-027; the guide holds the shared rules, every set call, the raise-only phrases
- *     and fences, exactly one D-027 decisions block (guardrail before the call) and one D-022
+ *     and fences, exactly one D-027 decisions block (guardrail before the call; every guardrail category, the
+ *     request-id records, SOCH_AUTONOMY=off, cannot append → ask, the word-list backstop) and one D-022
  *     handoff-triage block, and its sections and the consumers' pointers resolve both ways; no
  *     agent or skill carries a block marker or a set call (single copy); the D-020 ritual block names no Jev; the
  *     orchestrator has Write, not Edit; the scope fence holds and no agent, skill or the guide
@@ -120,7 +121,7 @@ const D027_SETS = {
   'option-pick': { state_key: 'decision', evaluate: 'each', mode: 'live',
     questions: { pick: 'choice', all_undoable: 'noul', owner_only: 'noul', guardrail: 'noul' }, pick_keys: ['A', 'B', 'C', 'D', 'none'],
     clear_when: { all_undoable: true, owner_only: false, guardrail: false }, ref: ['pick'],
-    proceed: { choice: 'pick', labels: ['A', 'B', 'C', 'D'], min_margin: 0.40 } },
+    proceed: { choice: 'pick', labels: ['A', 'B', 'C', 'D'], min_margin: 0.40, sum_tolerance: 0.03 } },
 };
 // RV — the pre-registered review criteria; a change needs a new decision entry (D-022, D-027)
 const REVIEW_CRITERIA = {
@@ -551,6 +552,8 @@ function read019(rel) {
       if (!deepEqual(p.clear_when, want27.clear_when)) failures.push(`${rel}: policy.clear_when ${JSON.stringify(p.clear_when)} != D-027 ${JSON.stringify(want27.clear_when)}`);
       if (!deepEqual(p.ref, want27.ref)) failures.push(`${rel}: policy.ref ${JSON.stringify(p.ref)} != D-027 ${JSON.stringify(want27.ref)}`);
       if (!deepEqual(p.proceed, want27.proceed)) failures.push(`${rel}: policy.proceed ${JSON.stringify(p.proceed)} != D-027 ${JSON.stringify(want27.proceed)}`);
+      const gw = p.guardrail_words; // the code-side backstop (D-027, security review): present, plain words, the core ones included
+      if (!Array.isArray(gw) || !gw.every((w) => typeof w === 'string' && /^[a-z]+(?:[ -][a-z]+)*$/.test(w)) || !['push', 'publish', 'deploy', 'delete', 'send', 'credential', 'access', 'pay'].every((w) => gw.includes(w))) failures.push(`${rel}: policy.guardrail_words must list plain lowercase words, push, publish, deploy, delete, send, credential, access and pay included (D-027)`);
     }
     if (stem === 'task-routing') {
       const got = Object.entries(qs).map(([id, q]) => `${id}:${q.type}`).sort().join(',');
@@ -582,7 +585,7 @@ function read019(rel) {
   const GUIDE = 'decisions/jev.md';
   const GUIDE_POINTER = 'replaced by `decisions/jev.md`';
   const RULES_POINTER = "the Jev guide's `## Rules for every call`";
-  const SET_CALLS = ['task-routing --in', 'clarity-gate --in', 'verify-escalation --in', 'option-pick --in', 'option-pick --outcome', 'handoff-triage --in', 'curate-score --in'];
+  const SET_CALLS = ['task-routing --in', 'clarity-gate --in', 'verify-escalation --in', 'option-pick --in', 'option-pick --outcome', 'option-pick --pending', 'handoff-triage --in', 'curate-score --in'];
   const H_CLARITY = 'Clarity consult (D-021)';
   const H_ROUTING = 'First pass: task routing (D-019)';
   const H_ESCALATION = 'Escalation consult (D-021)';
@@ -602,9 +605,11 @@ function read019(rel) {
   };
   const NEEDLES = {
     'skills/soch-cycle/SKILL.md': ['Jev first pass (D-019)', 'Jev clarity consult (D-021)', 'Jev escalation consult (D-021)', '<printed path>" --status', 'right above the context gauge line',
-      'Empty output → no global copy', 'the global copy is the only copy ever run', 'only if this invocation reaches step 2'],
-    'skills/soch-fleet/SKILL.md': ['<printed path>" --status', 'right above the context gauge line', 'Empty output → no global copy', 'the global copy is the only copy ever run'],
-    'skills/soch-debug/SKILL.md': ['Jev decision layer (D-019, D-027)', KEYLESS_QUIET],
+      'Empty output → no global copy', 'the global copy is the only copy ever run', 'only if this invocation reaches step 2',
+      "two bounces on the same phase → checkpoint the user directly (Jev on: the Jev guide's `## Decisions (D-027)` first)", "with both reports (Jev on: the Jev guide's `## Decisions (D-027)` first)"],
+    'skills/soch-fleet/SKILL.md': ['<printed path>" --status', 'right above the context gauge line', 'Empty output → no global copy', 'the global copy is the only copy ever run',
+      "two consecutive FAILs on one blocker: the Jev guide's `## Decisions (D-027)` first"],
+    'skills/soch-debug/SKILL.md': ['Jev decision layer (D-019, D-027)', KEYLESS_QUIET, "run the Jev guide's `## Decisions (D-027)` before the round (one item per question, one call), and ask only the questions it does not settle"],
     'agents/soch-orchestrator.md': ['Jev first pass (D-019)', 'exists only for the Jev input files', KEYLESS_QUIET],
     'skills/soch-progress/SKILL.md': ['Jev decision layer (D-019, D-022)', 'Jev handoff triage (D-022)', KEYLESS_QUIET],
     'skills/soch-close/SKILL.md': ['Jev decision layer (D-019, D-022, D-027)', 'Jev handoff triage (D-022)', KEYLESS_QUIET, "a diff still needs the user's OK"],
@@ -673,7 +678,11 @@ function read019(rel) {
     const db = block(DECISIONS_START, DECISIONS_END, 'D-027 decisions');
     if (db !== null) {
       for (const needle of ['`decision` checkpoints only', '`human-verify` and `human-action` checkpoints are never triaged', 'Guardrail first, before any call', 'never send this decision to decide.js',
-        'Only `"action": "proceed"` proceeds', '"autonomy": false', 'Decided without asking (Jev, D-027)', 'Decidido sin preguntar (Jev, D-027)', 'option-pick --in', 'option-pick --outcome --in']) {
+        'Only `"action": "proceed"` proceeds', '"autonomy": false', 'Decided without asking (Jev, D-027)', 'Decidido sin preguntar (Jev, D-027)', 'option-pick --in', 'option-pick --outcome --in',
+        // the security review (D-027): every guardrail category, the records with the request id, the env switch, the log rule, the backstop, later reversals
+        'would push, publish, deploy, delete data, or send a message outside this session', 'touches security, credentials or access', 'changes a locked decision', 'spends money not already approved',
+        '`D1 → proceed (jev <pick>, margin <margin>) <request_id>`', 'to reverse, say so (<request_id>)', 'para revertir, dilo (<request_id>)', '`SOCH_AUTONOMY=off`', 'cannot append → `ask`',
+        'policy.guardrail_words', 'permission settings', 'option-pick --pending', 'in any later session', 'that rate is a lower bound', 'sum_tolerance']) {
         if (!db.includes(needle)) failures.push(`${GUIDE}: D-027 decisions block missing '${needle}'`);
       }
       const g = db.indexOf('Guardrail first, before any call');

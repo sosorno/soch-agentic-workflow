@@ -5,7 +5,9 @@
   "policy": { "mode": "live", "evaluate": "each", "min_confidence": 0.60, "confidence_margin": 0.10, "noul_threshold": 0.70,
               "clear_when": { "all_undoable": true, "owner_only": false, "guardrail": false },
               "ref": ["pick"],
-              "proceed": { "choice": "pick", "labels": ["A", "B", "C", "D"], "min_margin": 0.40 } },
+              "proceed": { "choice": "pick", "labels": ["A", "B", "C", "D"], "min_margin": 0.40, "sum_tolerance": 0.03 },
+              "guardrail_words": ["push", "force-push", "publish", "deploy", "release", "delete", "drop", "truncate", "wipe", "send", "sent", "email",
+                "credential", "secret", "token", "password", "key rotation", "access", "permission", "pay", "paid", "payment", "purchase", "billing", "production"] },
   "review": { "basis": "answered", "min": 20, "conditions": [["override_rate", "<=", 0.10], ["agreement", ">=", 0.60], ["fallback_share", "<=", 0.20]] },
   "questions": {
     "pick": { "type": "choice", "instructions": "Which option described in `decision` is the best choice for the work, judged only by what `decision` says about each option?",

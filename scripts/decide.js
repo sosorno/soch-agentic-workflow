@@ -7,6 +7,7 @@
  *   node decide.js --review [--log <file>]...
  *   node decide.js <set> [--in <file>] [--shadow [--model <id>] [--repeat <n>] [--replay <log.jsonl>]]
  *   node decide.js <set> --outcome [--in <file>]
+ *   node decide.js <set> --pending
  *   node decide.js <set> --public [--in <file>]
  *
  * --public (D-027) is for the steward workflow only, on a set with policy.public (curate-score):
@@ -25,6 +26,8 @@
  * declared type, the session's own rubric or pick), logged next to Jev's and never sent.
  * D-027: a set with `policy.proceed` takes `options` (logged, never sent) and adds `pick`, `margin`,
  * `probabilities`, `action` and `ask` (proceedOf, autonomyOn). --outcome logs answers; it never sends.
+ * One project root (projectRoot) holds the profile and the log; a proceed set asks (no-log) unless its line was appended.
+ * --pending lists decisions taken without asking that have no outcome yet (read-only).
  * Every log line carries `origin`: `calibration` (--shadow, or an input item with `expected`),
  * `consult` (a real consult, including one under policy.mode shadow) or `outcome`.
  * --review is read-only: it never sends, never needs the key and never writes. It classifies the
@@ -32,7 +35,8 @@
  * for task-routing, the one set that predates `origin`), keeps real lines of the pinned model, and
  * applies each set's pre-registered top-level `review` criteria. It prints numbers only. `excluded`
  * counts calibration, other_model, unknown_set, malformed, duplicate (a repeated (set, request_id):
- * it counts once) and unmatched (an outcome with no counted line) lines.
+ * a consult counts once, the LAST outcome wins) and unmatched (an outcome with no counted line) lines.
+ * The log is trusted input; override_rate is a lower bound (an unanswered decision counts as kept).
  * --replay rebuilds each item's `baseline` from validated result fields only (numbers and strings
  * the set enumerates); a replayed result that fails validation gives baseline null.
  *
@@ -60,6 +64,7 @@ const RETRY_AFTER_CAP_MS = 5000;
 const EPS = 1e-9;
 const SET_DIR = path.join(__dirname, '..', 'decisions');
 const LOG_REL = path.join('docs', 'decision-log.jsonl');
+const PROFILE_KEYS = ['language', 'agents', 'routing', 'autonomy']; // what bin/install.js accepts
 
 const REMINDER = 'Jev decision layer off: TYPESAFE_API_KEY is not set, so the session scored tasks as before (D-019). / Capa de decisión Jev apagada: TYPESAFE_API_KEY no está definida, así que la sesión puntuó las tareas como siempre (D-019).';
 const AUTH = 'Jev decision layer: TYPESAFE_API_KEY was rejected (HTTP 401), so the session decided as before (D-019). / Capa de decisión Jev: TYPESAFE_API_KEY fue rechazada (HTTP 401), así que la sesión decidió como siempre (D-019).';
@@ -93,18 +98,18 @@ const GUARD = [
   ['url', /\b(?:https?|ftp):\/\/|\bwww\./i],
   ['ip', /\b\d{1,3}(?:\.\d{1,3}){3}\b|\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b|(?<![\w:])(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?(?![\w:])/i],
   ['path', /[A-Za-z]:[\\/]|(?:^|[\s("'=,;[])(?:~|\.{1,2})?\/[\w.-]|\\[\w.-]+\\|[\w-]\/[\w-]+\.[A-Za-z]\w{0,5}\b/],
-  ['file-name', /\b[\w-]+\.(?:js|mjs|cjs|ts|tsx|jsx|py|rb|go|rs|java|cs|php|sh|ps1|sql|md|json|ya?ml|toml|ini|cfg|conf|html|css|csv|xlsx?|docx?|pdf|env\w*|pem|key|crt)\b|(?:^|[^\w.])\.env\w*\b/i, true],
+  ['file-name', /\b[\w-]+\.(?:js|mjs|cjs|ts|tsx|jsx|vue|py|rb|go|rs|java|kt|gradle|cs|php|sh|ps1|sql|prisma|tf|md|txt|json|ya?ml|xml|toml|ini|cfg|conf|html|s?css|csv|xlsx?|docx?|pdf|env\w*|pem|key|crt)\b|(?:^|[^\w.])\.env\w*\b|\b(?:Docker|Make)file\b/i, true],
   ['hostname', new RegExp(`\\b[\\w-]+\\.(?:${HOST_TLDS})\\b`, 'i'), true],
   ['token', /[A-Za-z0-9_-]{32,}|AKIA[0-9A-Z]{16}|(?<![\w-])eyJ[\w-]*\./],
   ['digits', /\d(?:[ ._-]?\d){7,}/],
 ];
 const KEY = String(process.env.TYPESAFE_API_KEY || '').trim();
 
-const USAGE = 'usage: node decide.js --status | node decide.js --review [--log <file>]... | node decide.js <set> [--in <file>] [--shadow [--model <id>] [--repeat <n>] [--replay <log.jsonl>]] | node decide.js <set> --outcome [--in <file>] | node decide.js <set> --public [--in <file>]';
+const USAGE = 'usage: node decide.js --status | node decide.js --review [--log <file>]... | node decide.js <set> [--in <file>] [--shadow [--model <id>] [--repeat <n>] [--replay <log.jsonl>]] | node decide.js <set> --outcome [--in <file>] | node decide.js <set> --pending | node decide.js <set> --public [--in <file>]';
 
 class UsageError extends Error {}
 
-// --- helpers ---------------------------------------------------------------
+// --- helpers
 
 const r2 = (x) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(x * 100) / 100 + 0 : null);
 
@@ -142,9 +147,8 @@ function parsedBody(text, truncated) {
   return b && typeof b === 'object' && !Array.isArray(b) ? b : null;
 }
 
-/** 4xx body → {error_type, len, truncated, sha256}, JSON or not. No API free text (message,
- *  detail, error string) is ever logged: every scrub of it was beatable by one more transform
- *  (double percent-encoding, interleaved dots, fullwidth chars, spacing, detail[] joins). */
+/** 4xx body → {error_type, len, truncated, sha256}, JSON or not. No API free text is ever logged:
+ *  every scrub of it was beatable by one more transform (encodings, dots, fullwidth, joins). */
 function errorBody(text, truncated) {
   const b = parsedBody(text, truncated);
   const e = b && b.error && typeof b.error === 'object' ? b.error : {};
@@ -249,6 +253,9 @@ function checkSchema(set, name) {
   if (kind === 'each') checkEach(set, bad);
   else if (p.proceed !== undefined) bad('policy.proceed is allowed only on an each set');
   else if (kind !== 'band') checkVerdictSet(set, bad);
+  const gw = p.guardrail_words; // W1 (D-027): the backstop word list, required with policy.proceed
+  if (p.proceed !== undefined ? !(Array.isArray(gw) && gw.length && gw.every((w) => typeof w === 'string' && /^[a-z]+(?:[ -][a-z]+)*$/.test(w))
+    && new Set(gw).size === gw.length) : gw !== undefined) bad('policy.guardrail_words must be a non-empty list of distinct lowercase words, with policy.proceed only');
   if (set.review !== undefined) checkReview(set, bad);
 }
 
@@ -276,9 +283,11 @@ function checkEach(set, bad) {
   if (pr !== undefined) {
     const Q = ownGet(set.questions, ownGet(pr, 'choice')); const L = Array.isArray(ownGet(pr, 'labels')) ? pr.labels : [];
     const keys = isMap(Q) && Q.type === 'choice' ? Object.keys(Q.criteria) : [];
-    if (keysOf(pr) !== 'choice,labels,min_margin' || !(p.ref || []).includes(pr.choice) || L.length > 9 || L.length !== keys.length - 1
+    if (keysOf(pr) !== 'choice,labels,min_margin,sum_tolerance' || !(p.ref || []).includes(pr.choice) || L.length > 9 || L.length !== keys.length - 1
       || JSON.stringify(L) !== JSON.stringify(keys.filter((k) => L.includes(k))) || typeof pr.min_margin !== 'number'
-      || !(pr.min_margin > 0 && pr.min_margin <= 1)) bad('policy.proceed must be {choice, labels, min_margin} as D-027 defines');
+      || !(pr.min_margin > 0 && pr.min_margin <= 1) || typeof pr.sum_tolerance !== 'number' || !(pr.sum_tolerance >= 0 && pr.sum_tolerance <= 0.1)) {
+      bad('policy.proceed must be {choice, labels, min_margin, sum_tolerance} as D-027 defines');
+    }
   }
 }
 
@@ -353,6 +362,7 @@ function parseArgs(argv) {
     else if (a === '--repeat') o.repeat = need(++i, a);
     else if (a === '--replay') o.replay = need(++i, a);
     else if (a === '--outcome') o.outcome = true;
+    else if (a === '--pending') o.pending = true;
     else if (a === '--public') o.public = true;
     else if (a.startsWith('--')) throw new UsageError(`unknown flag: ${a}`);
     else if (o.set === null) o.set = a;
@@ -361,6 +371,7 @@ function parseArgs(argv) {
   if (!o.set) throw new UsageError('missing <set>');
   if (o.public && (o.outcome || o.shadow || o.model !== null || o.repeat !== null || o.replay !== null)) throw new UsageError('--public takes only <set> and --in <file>');
   if (o.outcome && o.shadow) throw new UsageError('--outcome takes only --in <file>');
+  if (o.pending && argv.length !== 2) throw new UsageError('--pending takes only <set>');
   if (!o.shadow && (o.model !== null || o.repeat !== null || o.replay !== null)) throw new UsageError('--model, --repeat and --replay are valid only with --shadow');
   if (o.model !== null && !/^[A-Za-z0-9][\w.-]{0,63}$/.test(o.model)) throw new UsageError(`bad --model: ${o.model}`);
   if (o.repeat !== null) {
@@ -415,11 +426,8 @@ function refError(t, set) {
 /** The logged copy of a valid ref, in policy.ref order. */
 const refCopy = (r, set) => Object.fromEntries(set.policy.ref.map((q) => [q, r[q]]));
 
-/** The baseline of a replayed line, rebuilt from its `result` fields that resultOk validated, and
- *  only those: numbers, and strings the set itself enumerates (band names, policy.order, criteria
- *  keys, question ids). Any other key or text in the replay file is dropped; a result that fails
- *  validation gives null. band → {total, low, high, band, flags[, signals]}; nouls/choice → {verdict};
- *  each → {firm}. */
+/** A replayed line's baseline, from resultOk-validated fields only (numbers, strings the set
+ *  enumerates), else null: band → {total, low, high, band, flags[, signals]}; nouls/choice → {verdict}; each → {firm}. */
 function replayBaseline(L, set) {
   const r = ownGet(L, 'result');
   if (!resultOk(r, set)) return null;
@@ -517,18 +525,39 @@ function readOutcomes(o, set) {
   });
 }
 
-/** ED4 (D-027): on iff no .soch/profile.json, or an object whose own `autonomy` is absent or true. */
-function autonomyOn() {
-  const f = path.join(process.cwd(), '.soch', 'profile.json');
-  try {
-    const st = fs.statSync(f);
-    if (!st.isFile() || st.size > 65536) return false;
-    const o = JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
-    return isMap(o) && (!own(o, 'autonomy') || o.autonomy === true);
-  } catch (e) { return e.code === 'ENOENT'; }
+/** B1: the git top level (nearest .git), else the nearest dir with .soch/ or docs/, else the cwd. */
+let rootDir = null;
+function projectRoot() {
+  const up = (names) => {
+    for (let d = path.resolve(process.cwd()); ; d = path.dirname(d)) {
+      if (names.some((n) => fs.existsSync(path.join(d, n)))) return d;
+      if (path.dirname(d) === d) return null;
+    }
+  };
+  return rootDir || (rootDir = up(['.git']) || up(['.soch', 'docs']) || process.cwd());
 }
 
-// --- policy P ----------------------------------------------------------------
+/** ED4, W2: off if SOCH_AUTONOMY is anything but on/true/1, or the profile is ambiguous: .soch not a
+ *  directory, a key the installer rejects, `autonomy` twice in the text, or autonomy not true. */
+function autonomyOn() {
+  const env = String(process.env.SOCH_AUTONOMY || '').trim().toLowerCase();
+  if (env && !['on', 'true', '1'].includes(env)) return false;
+  const dir = path.join(projectRoot(), '.soch'); const f = path.join(dir, 'profile.json');
+  try {
+    const d = fs.lstatSync(dir, { throwIfNoEntry: false });
+    if (!d) return true;
+    if (!d.isDirectory()) return false;
+    const st = fs.statSync(f, { throwIfNoEntry: false });
+    if (!st) return true;
+    if (!st.isFile() || st.size > 65536) return false;
+    const o = JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
+    const text = fs.readFileSync(f, 'utf8'); // the raw text, BOM included: JSON tokens only
+    const dup = [...text.matchAll(/("(?:[^"\\]|\\.)*")\s*(:?)/g)].filter((m) => m[2] && JSON.parse(m[1]) === 'autonomy').length > 1;
+    return isMap(o) && Object.keys(o).every((k) => PROFILE_KEYS.includes(k)) && !dup && (!own(o, 'autonomy') || o.autonomy === true);
+  } catch { return false; }
+}
+
+// --- policy P
 
 function levelRange(ans, floor) {
   const lv = Object.keys(ans.probabilities).filter((k) => ans.probabilities[k] + EPS >= floor).map(Number).filter(Number.isFinite);
@@ -689,8 +718,13 @@ const flagsOfFirm = (firm, set) => Object.keys(set.questions)
 const eachBase = (item, set) => ({ id: item.id, status: 'fallback', reason: null, request_id: null, model: null, firm: null, flags: null, total: null,
   ...(set.policy.proceed ? { pick: null, margin: null, probabilities: null, action: 'ask', ask: ['fallback'] } : {}) });
 
-/** ED5 (D-027), the proceed rule; `codes` = its failing conditions. A missing probability counts 0. */
-function proceedOf(set, item, ev, picked, mismatch) {
+/** W1: policy.guardrail_words, word-bounded, any case, -s/-es/-d/-ed/-ing forms. A backstop for honest mistakes. */
+const guardrailWord = (set, s) => new RegExp(`\\b(?:${set.policy.guardrail_words.map((w) => w.replace(/ /g, '\\s+'))
+  .map((w) => `${w}(?:s|es|d|ed|ing)?${w.endsWith('e') ? `|${w.slice(0, -1)}ing` : ''}`).join('|')})\\b`, 'i').test(s);
+
+/** ED5 (D-027), the proceed rule; `codes` = its failing conditions. A missing probability counts 0
+ *  in the margin; W3 `probs`: each listed label and `none` in [0, 1], summing to 1 ± sum_tolerance. */
+function proceedOf(set, item, ev, picked, mismatch, requestId) {
   const pr = set.policy.proceed;
   if (mismatch) return { out: { pick: null, margin: null, probabilities: null }, live: 'ask', codes: ['mismatch'] };
   const keys = Object.keys(set.questions[pr.choice].criteria); const a = picked[pr.choice];
@@ -698,8 +732,11 @@ function proceedOf(set, item, ev, picked, mismatch) {
   const lead = P(a.choice) - Math.max(...keys.filter((k) => k !== a.choice).map(P)); // none too
   const pick = keys.find((k) => k === ev.firm[pr.choice]) ?? null;
   const inWin = pr.labels.slice(0, item.options || 0).includes(pick);
-  const codes = [[!ev.allFirm, 'loose'], [pick !== null && !inWin, 'label'], [!(lead + EPS >= pr.min_margin), 'margin'],
-    [ev.flags.length, 'flag'], [inWin && pick !== item.ref[pr.choice], 'disagree']].filter(([c]) => c).map(([, n]) => n);
+  const need = [...pr.labels.slice(0, item.options || 0), ...keys.filter((k) => !pr.labels.includes(k))];
+  const probs = need.every((k) => inRange(ownGet(a.probabilities, k), 0, 1)) && Math.abs(keys.reduce((s, k) => s + P(k), 0) - 1) <= pr.sum_tolerance + EPS;
+  const codes = [[!ev.allFirm, 'loose'], [pick !== null && !inWin, 'label'], [!probs, 'probs'], [!(lead + EPS >= pr.min_margin), 'margin'],
+    [ev.flags.length, 'flag'], [inWin && pick !== item.ref[pr.choice], 'disagree'], [guardrailWord(set, item.summary), 'guardrail-word'],
+    [!requestId, 'request-id']].filter(([c]) => c).map(([, n]) => n);
   const probabilities = Object.fromEntries(Object.entries(labelled(a.probabilities, keys)).map(([k, v]) => [k, r2(v)]));
   return { out: { pick, margin: r2(lead), probabilities }, live: codes.length || pick === null ? 'ask' : 'proceed', codes };
 }
@@ -724,7 +761,7 @@ function verdictBase(item, set) {
   };
 }
 
-// --- HTTP ----------------------------------------------------------------------
+// --- HTTP
 
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 
@@ -823,10 +860,8 @@ async function runTask(item, ctx) {
     judging = true;
     return judge(body, { set, opts, ctx, kind, base, http, done, requestId, modelRequested, picked, answers, item });
   } catch (e) {
-    // W1: the request was sent and answered, so whatever broke in post-processing, it is still
-    // logged (request_id, model, usage) as bad-response (D-019). A throw while handling the API's
-    // data → this item falls back. A throw inside evaluation is a set/code fault (the evaluators
-    // read only validated numbers): logged the same way, then surfaced as the internal-error line.
+    // W1: an answered request is always logged, as bad-response if post-processing broke: the item
+    // falls back; a throw inside evaluation (a set/code fault) is then surfaced as the internal-error line.
     const f = failed('bad-response', bodyMeta(body));
     if (!judging) return f;
     const err = e instanceof Error ? e : new Error(String(e));
@@ -874,11 +909,10 @@ function judge(body, c) {
     if (reason === 'shadow') { patch.shadow_firm = would.firm; patch.live_status = liveStatus; }
     const result = { firm: would.firm, live_status: liveStatus, flags: would.flags, total: would.total };
     if (pr) { // ED5-ED7 (D-027)
-      const g = proceedOf(set, item, ev, picked, mismatch);
+      const g = proceedOf(set, item, ev, picked, mismatch, requestId);
       const ask = [...(reason === 'shadow' ? ['shadow'] : []), ...(ctx.autonomy ? [] : ['autonomy-off']), ...g.codes];
       const action = status === 'decided' && g.live === 'proceed' && !ask.length ? 'proceed' : 'ask';
-      Object.assign(patch, g.out, { action, ask });
-      if (status === 'shadow') patch.shadow_action = g.live;
+      Object.assign(patch, g.out, { action, ask }); // W8: the would-be action goes to the log only
       Object.assign(result, { pick: g.out.pick, margin: g.out.margin, action: g.live });
     }
     if (warning) patch.warning = warning;
@@ -931,7 +965,7 @@ function judge(body, c) {
   });
 }
 
-// --- shadow report ---------------------------------------------------------------
+// --- shadow report
 
 const BAND_RANK = { lite: 0, standard: 1, deep: 2 };
 const SIGNAL_KEYS = ['steps', 'ambiguity', 'blast_radius', 'retry_cost'];
@@ -1116,7 +1150,7 @@ function eachReport(items, runs, answersRuns, set) {
   };
 }
 
-// --- review (E3.11) --------------------------------------------------------------------
+// --- review (E3.11)
 
 const div = (a, b) => (b ? r2(a / b) : null);
 
@@ -1125,9 +1159,8 @@ const FALLBACK_REASONS = ['redaction-guard', 'bad-endpoint', 'network', 'auth', 
 const NO_REQUEST = ['redaction-guard', 'bad-endpoint', 'network'];
 const LIVE = ['decided', 'low-confidence'];
 
-/** Origin class of a log line: 'calibration', 'real' (origin consult, or legacy: no origin and mode
- *  live — lines logged before 0.16.2), or 'malformed' (any other origin or mode). Only task-routing
- *  predates `origin`, so a legacy live line of any other set cannot be genuine: malformed. */
+/** 'calibration', 'outcome', 'real' (origin consult; legacy: no origin, mode live, task-routing only —
+ *  the one set that predates `origin`) or 'malformed'. */
 const LEGACY_SETS = ['task-routing'];
 function lineClass(L) {
   if (own(L, 'origin')) {
@@ -1149,10 +1182,8 @@ function outcomeOk(L, sets) {
 /** `f` is null/absent or an array of the set's own noul ids. */
 const flagsOk = (f, qs) => none(f) || (Array.isArray(f) && f.every((q) => typeof q === 'string' && own(qs, q) && qs[q].type === 'noul'));
 
-/** W2: is a real-origin line of `set` structurally what runTask writes? A fallback line needs a known
- *  reason and no result; an answered line (or a model-mismatch line) needs HTTP 200, a request id in
- *  the documented shape, model_requested === MODEL, model === MODEL (mismatch: a recognizable other
- *  model or null), and a result that is valid for the set (resultOk). Anything else is malformed. */
+/** W2: is a real line structurally what runTask writes? A fallback: a known reason, no result. An answered
+ *  line: HTTP 200, a documented request id, the pinned model (mismatch: another or null), a resultOk result. */
 function realLineOk(L, set) {
   const p = set.policy; const kind = kindOf(set);
   if (L.model_requested !== MODEL) return false;
@@ -1185,10 +1216,8 @@ function realLineOk(L, set) {
   return resultOk(r, set);
 }
 
-/** The per-kind shape of a logged `result` (the checks --review and --replay share): band → finite
- *  total >= 0 whose band matches, finite-or-null low/high, noul flags; nouls/choice → verdict/action in
- *  policy.order, confidence in [0, 1], choice a criteria key; each → a firm map over exactly the set's
- *  ids with in-range values. live_status, when required or present, is decided | low-confidence. */
+/** A logged `result`'s per-kind shape (--review and --replay): band, nouls/choice or each fields in
+ *  range and of the set's own values; live_status, when required or present, decided | low-confidence. */
 function resultOk(r, set) {
   const p = set.policy; const kind = kindOf(set); const qs = set.questions;
   const qids = Object.keys(qs);
@@ -1254,7 +1283,10 @@ function reviewMetrics(set, lines, outs) {
     const counted = pro.filter((l) => l.status === 'decided' || (l.status === 'shadow' && oc(l)));
     m.pairs = answered.filter((l) => oc(l)).length;
     m.proceed_share = div(pro.length, answered.length);
-    m.override_rate = div(counted.filter((l) => oc(l) && oc(l) !== ownGet(res(l), 'pick')).length, counted.length);
+    // B-1: silence is no evidence (no outcome at all → null)
+    m.override_rate = counted.some(oc) ? div(counted.filter((l) => oc(l) && oc(l) !== ownGet(res(l), 'pick')).length, counted.length) : null;
+    const taken = pro.filter((l) => l.status === 'decided');
+    Object.assign(m, { proceeds: taken.length, with_outcome: taken.filter(oc).length, without_outcome: taken.filter((l) => !oc(l)).length });
   }
   if (kind === 'each' && Array.isArray(p.ref)) {
     const c = { all: [0, 0], score: [0, 0], noul: [0, 0] };
@@ -1278,8 +1310,9 @@ function reviewMetrics(set, lines, outs) {
   return m;
 }
 
-/** E3.11 — read-only: never sends, never needs the key, never writes. Prints numbers, set names and paths only. */
-function review(opts) {
+/** E3.11 — read-only: never sends, never needs the key, never writes. Prints numbers, set names and paths
+ *  only. `raw` (--pending): the counted lines and outcomes. */
+function review(opts, raw) {
   const logs = []; let text = '';
   if (opts.logs.length) {
     for (const f of opts.logs) {
@@ -1287,7 +1320,7 @@ function review(opts) {
       logs.push(f);
     }
   } else {
-    try { text = fs.readFileSync(path.join(process.cwd(), LOG_REL), 'utf8'); logs.push(LOG_REL.split(path.sep).join('/')); }
+    try { text = fs.readFileSync(path.join(projectRoot(), LOG_REL), 'utf8'); logs.push(LOG_REL.split(path.sep).join('/')); }
     catch { /* a missing default log means no lines */ }
   }
   const names = listSets();
@@ -1307,7 +1340,7 @@ function review(opts) {
     if (cls === 'calibration') { excluded.calibration++; continue; }
     if (cls === 'outcome') { // ED9: never real
       const k = `${L.set}\n${L.request_id}`;
-      if (!outcomeOk(L, sets)) excluded.malformed++; else if (outs.has(k)) excluded.duplicate++; else outs.set(k, L.actual);
+      if (!outcomeOk(L, sets)) excluded.malformed++; else { if (outs.has(k)) excluded.duplicate++; outs.set(k, L.actual); } // W5: the last wins
       continue;
     }
     if (cls === 'malformed') { excluded.malformed++; continue; } // an unknown origin never counts as real
@@ -1324,6 +1357,7 @@ function review(opts) {
     real++;
     byset[L.set].push(L);
   }
+  if (raw) return { byset, outs };
   for (const k of outs.keys()) if (!seen.has(k)) excluded.unmatched++;
   const out = {};
   for (const s of names) {
@@ -1335,17 +1369,26 @@ function review(opts) {
     const conditions = rv.conditions.map(([metric, op, value]) => {
       const actual = metrics[metric] === undefined ? null : metrics[metric];
       const holds = actual !== null && (op === '>=' ? actual >= value - EPS : op === '<=' ? actual <= value + EPS : Math.abs(actual - value) <= EPS);
-      return { metric, op, value, actual, pass: enough ? holds : null };
+      return { metric, op, value, actual, pass: enough && actual !== null ? holds : null };
     });
     const allPass = conditions.every((c) => c.pass === true);
-    const outcome = !enough ? 'insufficient-data'
+    const outcome = !enough || conditions.some((c) => c.actual === null) ? 'insufficient-data' // W-9: no number, no verdict
       : mode === 'shadow' ? (allPass ? 'met' : 'not-met') : (allPass ? 'healthy' : 're-review-due');
     out[s] = { mode, basis: rv.basis, min: rv.min, count, outcome, metrics, conditions };
+    if (metrics.without_outcome) out[s].note = 'override_rate is a lower bound: a decision taken without asking that has no outcome counts as kept';
   }
   return { review: { model: MODEL, logs, lines, real, excluded, sets: out } };
 }
 
-// --- main ----------------------------------------------------------------------------
+/** B-1: decided proceeds with no outcome, newest first (max 50). */
+function pending(set) {
+  const { byset, outs } = review({ logs: [] }, true);
+  const ts = (v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z$/.test(v) ? v : null);
+  const list = byset[set.set].filter((l) => l.status === 'decided' && ownGet(l.result, 'action') === 'proceed' && !outs.has(`${set.set}\n${l.request_id}`));
+  return { pending: { set: set.set, model: MODEL, decisions: list.reverse().slice(0, 50).map((l) => ({ request_id: l.request_id, ts: ts(l.ts), pick: l.result.pick })) } };
+}
+
+// --- main
 
 function emit(obj) {
   // No process.exit(): on Windows it can abort (libuv assertion) while fetch handles are closing.
@@ -1353,11 +1396,18 @@ function emit(obj) {
   process.exitCode = 0;
 }
 
-function appendLog(lines) { // → lines appended
+/** → lines appended at the project root, else 0. W6: docs/ or the log as a link or junction is refused. */
+function appendLog(lines) {
   if (!KEY || !lines.length) return 0;
-  const docs = path.join(process.cwd(), 'docs');
-  try { if (!fs.statSync(docs).isDirectory()) return 0; } catch { return 0; }
-  try { fs.appendFileSync(path.join(process.cwd(), LOG_REL), lines.map((l) => scrub(JSON.stringify(l))).join('\n') + '\n'); return lines.length; }
+  const docs = path.join(projectRoot(), 'docs'); const file = path.join(projectRoot(), LOG_REL);
+  try {
+    const d = fs.lstatSync(docs, { throwIfNoEntry: false }); const f = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (!d || !d.isDirectory() || (f && !f.isFile())) {
+      if ((d && d.isSymbolicLink()) || (f && f.isSymbolicLink())) process.stderr.write(`decide.js: ${LOG_REL}: a link or junction, not appended\n`);
+      return 0;
+    }
+  } catch { return 0; }
+  try { fs.appendFileSync(file, lines.map((l) => scrub(JSON.stringify(l))).join('\n') + '\n'); return lines.length; }
   catch (e) { process.stderr.write(scrub(`decide.js: could not append ${LOG_REL}: ${e.message}`) + '\n'); return 0; }
 }
 
@@ -1369,6 +1419,11 @@ async function main() {
       return emit({ enabled: Boolean(KEY), model: MODEL, sets: listSets(), notice: KEY ? null : REMINDER });
     }
     if (opts.review) reviewOut = review(opts);
+    else if (opts.pending) {
+      set = loadSet(opts.set);
+      if (!set.policy.proceed) throw new UsageError('--pending needs a set with policy.proceed');
+      reviewOut = pending(set);
+    }
     else {
       set = loadSet(opts.set);
       if (opts.public && set.policy.public !== true) throw new UsageError(`set ${set.set} does not accept --public`); // EP1
@@ -1412,11 +1467,12 @@ async function main() {
       try { r = await runTask(items[i], ctx); }
       catch (e) { if (e && e.decideLog && !opts.public) appendLog([e.decideLog]); throw e; } // W1: an answered request is always logged (EP5: never --public)
       const { result, log } = r;
+      const logged = !opts.public && appendLog([log]) > 0; // per request, so an interrupted run keeps what it sent
+      if (set.policy.proceed && !logged) { result.action = 'ask'; result.ask.push('no-log'); } // B1: no record, no proceed
       if (repeat > 1) result.run = rep + 1;
       runs[i].push(result);
       answersRuns[i].push(log.answers);
       out.results.push(result);
-      if (!opts.public) appendLog([log]); // per request, so an interrupted run keeps what it sent
     }
   }
   if (ctx.notices.has('AUTH')) out.notice = AUTH;
