@@ -40,6 +40,8 @@ const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const BAND_MISS = 'band model not used';
 const BARE_FAIL = 'VERDICT: FAIL (1 blockers)';
 const REGRESSION_KEYS = ['rate_drop', 'suite_drop', 'cost_pct', 'time_pct'];
+// W7 (round 3): --compare's regression exit code, one Node never uses on its own (it exits 1 on a syntax error or a missing file)
+const REGRESSION = 10;
 const GATE_KEYS = ['models', 'bands', 'repeat', 'rerun_failed', 'budget_usd', 'max_total_usd'];
 const GIT_ID = ['-c', 'user.name=soch-evals', '-c', 'user.email=evals@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false'];
 
@@ -132,10 +134,10 @@ const HELP = `soch evals — fixed evaluation suite (see evals/README.md)
 Exit codes
   --run       0 complete · 1 the claude CLI is missing · 2 usage or invalid suite ·
               3 stopped at --max-total-usd (resumable with --resume)
-  --compare   0 no regression · 1 regression · 4 inconclusive · 2 usage or unreadable file
+  --compare   0 no regression · 10 regression · 4 inconclusive · 2 usage or unreadable file · 5 unexpected error
   --validate  0 ok · 1 a broken case or suite
   --plan, --tiers, --report   0 ok · 2 usage
-  any mode    5 an unexpected error (never 1, so it is never read as a regression)`;
+  any mode    5 an unexpected error (never 10, so it is never read as a regression)`;
 
 // ---------------------------------------------------------------------------- small helpers
 
@@ -723,7 +725,7 @@ function normalize(res) {
 // ---------------------------------------------------------------------------- noise rule (pure)
 
 // AW8 (round 2): a result file a hand or a bug could have broken — null arms, null runs, no planned — is
-// inconclusive, never an exception (an exception used to exit 1, which the steward reads as a regression)
+// inconclusive, never an exception (an exception used to exit 1; a regression is exit 10 only)
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 function wellFormed(res) {
   return isObj(res) && isObj(res.planned) && Number.isInteger(res.planned.repeat) && res.planned.repeat >= 1 && isObj(res.arms)
@@ -747,17 +749,19 @@ function compare(base, now, reg) {
   let undecided = 0;
   // E1 (round 2): what the baseline has and the result lacks is never skipped in silence
   const missing = [];
+  // W8 (round 3): own properties only, so an arm or case named like an Object property (constructor) is never found by accident
+  const has = Object.hasOwn;
   for (const [name, B] of Object.entries(base.arms)) {
-    const A = now.arms[name];
+    const A = has(now.arms, name) ? now.arms[name] : null;
     if (!A) { missing.push(`arm ${name}`); continue; }
-    for (const id of Object.keys(B.cases)) if (!(id in A.cases)) missing.push(`${name}/${id}`);
+    for (const id of Object.keys(B.cases)) if (!has(A.cases, id)) missing.push(`${name}/${id}`);
   }
   for (const m of missing) findings.push(`MISSING ${m}: in the baseline, not in this result`);
   for (const [name, A] of Object.entries(now.arms)) {
-    const B = base.arms[name];
-    for (const id of Object.keys(A.cases)) if (!B || !(id in B.cases)) findings.push(`NEW ${name}/${id}: not in the baseline (not judged)`);
+    const B = has(base.arms, name) ? base.arms[name] : null;
+    for (const id of Object.keys(A.cases)) if (!B || !has(B.cases, id)) findings.push(`NEW ${name}/${id}: not in the baseline (not judged)`);
     if (!B) continue;
-    const ids = Object.keys(A.cases).filter((id) => id in B.cases);
+    const ids = Object.keys(A.cases).filter((id) => has(B.cases, id));
     if (!ids.length) continue;
     shared += ids.length;
     const judged = [];
@@ -802,8 +806,8 @@ function compare(base, now, reg) {
       why.length ? `REGRESSION: ${why.join(', ')}` : held ? `inconclusive (${held} case(s))` : 'ok']);
   }
   if (!shared) return { ...inconclusive('no arm and case in common with the baseline'), findings };
-  const code = regressed ? 1 : undecided || missing.length ? 4 : 0;
-  const message = code === 1 ? `regression in ${regressed} arm(s)` : missing.length ? `inconclusive: the result lacks ${missing.length} arm(s) or case(s) of the baseline`
+  const code = regressed ? REGRESSION : undecided || missing.length ? 4 : 0;
+  const message = code === REGRESSION ? `regression in ${regressed} arm(s)` : missing.length ? `inconclusive: the result lacks ${missing.length} arm(s) or case(s) of the baseline`
     : code === 4 ? 'inconclusive: a case has a failure and too few valid runs to judge' : 'no regression';
   return { code, rows, findings, message };
 }
@@ -1360,7 +1364,7 @@ function main(argv) {
 }
 
 if (require.main === module) {
-  // AW8 (round 2): an unexpected exception exits 5, never 1 — the steward reads exit 1 from --compare as a regression
+  // AW8 (round 2): an unexpected exception exits 5; W7 (round 3): a regression is exit 10, which Node never produces itself
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) {
     console.error(`error: unexpected failure (exit 5): ${(e && e.message) || e}`);
     process.exitCode = 5;
@@ -1372,5 +1376,5 @@ module.exports = {
   spentUsd, nextStep, refresh, initResult, resumeCheck, normalize, UsageError, KINDS, BANDS, childEnv, runOnce, CLAUDE, wellFormed,
   bandPair, bandArm, bandDisable, usedModel, parseVerdict, outcomeOf, swapVerdict, verdictProofs, setFrontmatter,
   readFrontmatter, claudeArgs, reportData, buildPlan, BAND_MISS, OUTCOMES, ROUTING_PATH,
-  difficultyTable, scoreBand, routingCutoffs,
+  difficultyTable, scoreBand, routingCutoffs, REGRESSION,
 };

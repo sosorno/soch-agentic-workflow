@@ -553,9 +553,22 @@ function read019(rel) {
       if (!deepEqual(p.clear_when, want27.clear_when)) failures.push(`${rel}: policy.clear_when ${JSON.stringify(p.clear_when)} != D-027 ${JSON.stringify(want27.clear_when)}`);
       if (!deepEqual(p.ref, want27.ref)) failures.push(`${rel}: policy.ref ${JSON.stringify(p.ref)} != D-027 ${JSON.stringify(want27.ref)}`);
       if (!deepEqual(p.proceed, want27.proceed)) failures.push(`${rel}: policy.proceed ${JSON.stringify(p.proceed)} != D-027 ${JSON.stringify(want27.proceed)}`);
-      const gw = p.guardrail_words; // the code-side backstop (D-027, security reviews): words or stems (stem*), the core ones included
-      const coreStems = ['push*', 'publish*', 'deploy*', 'delet*', 'remov*', 'send*', 'mail*', 'credential*', 'secret*', 'password*', 'access', 'permission*', 'pay', 'payment*', 'purchas*', 'spend*', 'production*', 'migrat*'];
-      if (!Array.isArray(gw) || !gw.every((w) => typeof w === 'string' && /^[a-z](?:[a-z -]{0,30}[a-z-])?\*?$/.test(w)) || !coreStems.every((w) => gw.includes(w))) failures.push(`${rel}: policy.guardrail_words must list lowercase words or stems, ${coreStems.join(', ')} included (D-027)`);
+      // the code-side backstop (D-027, security reviews; two tiers, round 3): words or stems (stem*), the core ones included
+      const gw = p.guardrail_words || {};
+      const core = { always: ['deploy*', 'publish*', 'production', 'credential*', 'secret', 'password*', 'permission*', 'rotat*', 'pay', 'payment*', 'purchas*', 'money', 'email*', 'send a message', 'locked decision*', 'recorded decision*', 'decision record*', 'curl', '| sh', 'rm', 'reset --hard', 'git clean*', 'rewrite history'],
+        destructive: ['delet*', 'remov*', 'drop', 'truncat*', 'overwrit*', 'migrat*', 'merg*', 'push*', 'send*'], objects: ['data', 'database*', 'table', 'rows', 'records', 'branch*', 'main', 'user', 'customer*', 'server*'] };
+      for (const [tier, words] of Object.entries(core)) {
+        const l = gw[tier];
+        if (!Array.isArray(l) || !l.every((w) => typeof w === 'string' && /^[a-z0-9|](?:[a-z0-9 |-]{0,30}[a-z0-9-])?\*?$/.test(w)) || !words.every((w) => l.includes(w))) failures.push(`${rel}: policy.guardrail_words.${tier} must list lowercase words or stems, ${words.join(', ')} included (D-027)`);
+      }
+      const AFFECTS = { 'uncommitted local files': 'local', 'committed local files': 'local', 'shared files in this repository': 'shared', 'outside this repository': 'ask' };
+      if (!deepEqual(p.affects, AFFECTS)) failures.push(`${rel}: policy.affects must be ${JSON.stringify(AFFECTS)} (D-027, round 3)`);
+      if (p.max_summary !== 900) failures.push(`${rel}: policy.max_summary must be 900 (D-027, round 3)`);
+      try { // the calibration fixtures are in the guide's shape, within the cap (round 3)
+        const { optionText } = require('./decide.js');
+        const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'decisions', 'calibration', 'option-pick.fixtures.json'), 'utf8'));
+        for (const t of fx.tasks) if (optionText(t, set) === null || t.summary.length > 900) failures.push(`${rel}: calibration fixture ${t.id} is out of the summary shape or over 900 characters`);
+      } catch (e) { failures.push(`${rel}: cannot check the calibration fixtures: ${e.message}`); }
     }
     if (stem === 'task-routing') {
       const got = Object.entries(qs).map(([id, q]) => `${id}:${q.type}`).sort().join(',');
@@ -686,7 +699,12 @@ function read019(rel) {
         '`D1 → proceed (jev <pick>, margin <margin>) <request_id>`', 'to reverse, say so (<request_id>)', 'para revertir, dilo (<request_id>)', '`SOCH_AUTONOMY=off`', 'cannot append → `ask`',
         'policy.guardrail_words', 'permission settings', 'option-pick --pending', 'in any later session', 'that rate is a lower bound', 'sum_tolerance',
         // round 2: a Jev proceed settles a two-FAIL or two-bounce stop at most once (VW-6)
-        'settles a two-FAIL or two-bounce stop once per task or phase, and the next such stop goes to the user']) {
+        'settles a two-FAIL or two-bounce stop once per task or phase, and the next such stop goes to the user',
+        // round 3: the backstop reads Fork and the options; Affects is one fixed value; one rewrite; the switches as enforced
+        'reads `Fork` and the options, never `Undo` or `Owner`', 'a hazard put in other words passes it', 'Name every action in `Fork` or the options',
+        'exactly one of uncommitted local files, committed local files, shared files in this repository, outside this repository', '`outside this repository` always asks',
+        'within 900 characters', 'rewrite that summary once and run again, and only then ask', 'a profile below the working directory is never read',
+        'with links and junctions resolved', 'which no environment variable moves', 'Files under `.soch/` cannot turn autonomy on', 'a hard link']) {
         if (!db.includes(needle)) failures.push(`${GUIDE}: D-027 decisions block missing '${needle}'`);
       }
       const g = db.indexOf('Guardrail first, before any call');

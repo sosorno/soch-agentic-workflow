@@ -7,9 +7,11 @@
  *
  *   <dir>/<n>.json      {number, title, body} as `gh issue view <n> --json number,title,body` wrote it:
  *                       public, UNTRUSTED text (issues filed by anyone but the maintainer)
- *   <out>/prescore.json {"scores":[{"number":<int>,"total":<int 0-6>|null,"veto":<bool>}]}, sorted by number: an
- *                       entry only for an issue Jev really answered (total null = a genuine unsure); a fallback,
- *                       a timeout or a crash leaves no entry, so the next run tries that issue again
+ *   <out>/prescore.json {"scores":[{"number":<int>,"total":<int 0-6>|null,"veto":<bool>[,"error":true]}]}, sorted by
+ *                       number: an entry for an issue Jev really answered (total null = a genuine unsure), and an
+ *                       `error` entry (total null, veto false) for one whose own text was refused (HTTP 4xx) or got
+ *                       a malformed answer, so it gets jev:error and leaves the window; a network, 5xx, rate-limit,
+ *                       auth or model failure, a timeout or a crash leaves no entry, so the next run tries it again
  *
  * The issue text goes from those files to a temporary input file and to `decide.js curate-score
  * --public --in <file>` (normalized, capped, never logged), one call per issue with its own timeout,
@@ -35,7 +37,7 @@ const MAX_FILE = 1024 * 1024;
 const VETOES = ['already_provided', 'duplicates', 'weakens_contract'];
 const SCORES = ['simplicity', 'universality', 'value'];
 const PER_CALL_MS = 60000; // one issue: decide.js's own 15 s per attempt, two retries and their waits fit
-const OUTAGE = ['network', 'bad-endpoint', 'auth', 'unknown-model', 'no-key']; // the next issue would fail the same way
+const ISSUE_FAULT = ['http-4xx', 'bad-response']; // W5 (round 3): failures caused by the issue's own text
 
 function usage(why) {
   process.stderr.write(`steward-prescore: ${why}\n${USAGE}\n`);
@@ -85,7 +87,7 @@ function mapResult(r) {
 }
 
 function write(out, scores) {
-  const body = JSON.stringify({ scores: scores.sort((a, b) => a.number - b.number).map((s) => ({ number: s.number, total: s.total, veto: s.veto })) });
+  const body = JSON.stringify({ scores: scores.sort((a, b) => a.number - b.number).map((s) => ({ number: s.number, total: s.total, veto: s.veto, ...(s.error ? { error: true } : {}) })) });
   try {
     fs.mkdirSync(out, { recursive: true });
     const file = path.join(out, 'prescore.json');
@@ -112,14 +114,15 @@ function main() {
     if (summary !== null) tasks.push({ id: `I${n}`, summary });
   }
   if (!tasks.length) { write(o.out, []); console.log('prescore: 0 scored, 0 unsure, 0 left for the next run'); return; }
-  // AW7/VW-8 (round 2): one call per issue, each with its own timeout. Only a real answer — a decided result, or a
-  // genuine unsure from answers that were not firm — gives an entry (and so a label); a fallback, a timeout or a
-  // crash gives none, so the issue is tried again on the next run. An outage stops the batch early.
+  // AW7/VW-8 (round 2): one call per issue, each with its own timeout. A real answer — a decided result, or a genuine
+  // unsure from answers that were not firm — gives a score entry; W5 (round 3): a failure caused by the issue's own
+  // text gives an error entry (jev:error), so an issue that always fails cannot hold the oldest-20 window; any other
+  // fallback, a timeout or a crash gives none and the issue is tried again next run. No failure stops the batch.
   const scores = []; let left = 0;
   const inDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prescore-in-'));
   const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prescore-run-'));
   try {
-    for (const [i, t] of tasks.entries()) {
+    for (const t of tasks) {
       const n = Number(t.id.slice(1));
       const file = path.join(inDir, 'tasks.json');
       fs.writeFileSync(file, JSON.stringify({ tasks: [t] }));
@@ -133,15 +136,15 @@ function main() {
         x = res.length === 1 && res[0] && res[0].id === t.id ? res[0] : null;
       } catch { x = null; }
       if (x && (x.status === 'decided' || (x.status === 'low-confidence' && x.reason === 'loose-verdict'))) { scores.push({ number: n, ...mapResult(x) }); continue; }
-      if (r.error || r.status !== 0 || !x || OUTAGE.includes(x.reason)) { left += tasks.length - i; break; }
+      if (!r.error && r.status === 0 && x && x.status === 'fallback' && ISSUE_FAULT.includes(x.reason)) { scores.push({ number: n, total: null, veto: false, error: true }); continue; }
       left++;
     }
   } finally {
     for (const d of [inDir, runDir]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   }
   write(o.out, scores);
-  const k = scores.filter((s) => s.total !== null).length;
-  console.log(`prescore: ${k} scored, ${scores.length - k} unsure, ${left} left for the next run`);
+  const k = scores.filter((s) => s.total !== null).length; const e = scores.filter((s) => s.error).length;
+  console.log(`prescore: ${k} scored, ${scores.length - k - e} unsure, ${e} failed on their own text, ${left} left for the next run`);
 }
 
 try { main(); } catch {

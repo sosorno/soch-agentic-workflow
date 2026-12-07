@@ -25,8 +25,9 @@
  * Items of sets with `policy.ref` carry `ref`: the non-Jev answer to those questions (the ledger's
  * declared type, the session's own rubric or pick), logged next to Jev's and never sent.
  * D-027: a set with `policy.proceed` takes `options` (logged, never sent) and adds `pick`, `margin`,
- * `probabilities`, `action` and `ask` (proceedOf, autonomyOn). --outcome logs answers; it never sends.
- * Every .soch from the cwd up can turn autonomy off (autonomyOn); the log lives in logRoot; a proceed set asks (no-log) unless its line was appended.
+ * `probabilities`, `action` and `ask` (proceedOf, autonomy). --outcome logs answers to known decisions; it never sends.
+ * Every .soch from the cwd or its real path up can turn autonomy off (autonomy; `autonomy_off` names the source, --status
+ * reports it); the log lives in logRoot; a proceed set asks (no-log) unless its line was appended.
  * --pending lists decisions taken without asking that have no outcome yet, with their guard-checked summary (read-only).
  * Every log line carries `origin`: `calibration` (--shadow, or an input item with `expected`),
  * `consult` (a real consult, including one under policy.mode shadow) or `outcome`.
@@ -67,6 +68,8 @@ const SET_DIR = path.join(__dirname, '..', 'decisions');
 const LOG_REL = path.join('docs', 'decision-log.jsonl');
 const USER_OFF = 'soch-autonomy-off'; // AW2: the user-level off switch, a file in the Claude config directory
 const PROFILE_KEYS = ['language', 'agents', 'routing', 'autonomy']; // what bin/install.js accepts
+const WORD_RE = /^[a-z0-9|](?:[a-z0-9 |-]{0,30}[a-z0-9-])?\*?$/; // a guardrail_words entry
+const SCOPES = ['local', 'shared', 'ask']; // what an Affects value of policy.affects can mean
 
 const REMINDER = 'Jev decision layer off: TYPESAFE_API_KEY is not set, so the session scored tasks as before (D-019). / Capa de decisión Jev apagada: TYPESAFE_API_KEY no está definida, así que la sesión puntuó las tareas como siempre (D-019).';
 const OUTCOME_NOKEY = 'Jev decision layer off: TYPESAFE_API_KEY is not set, so these outcomes were NOT logged; set the key and run --outcome again. / Capa de decisión Jev apagada: TYPESAFE_API_KEY no está definida, así que estos resultados NO se registraron; define la clave y vuelve a correr --outcome.';
@@ -197,11 +200,11 @@ function safeUsage(u) {
   return out;
 }
 
-function guard(summary) {
+function guard(summary, max = 600) {
   if (summary.trim() === '') return 'empty';
   // This cap MUST stay before the GUARD regexes: the email, file-name and hostname rules are
-  // quadratic on adversarial input and are reachable safely only because of this bound.
-  if (summary.length > 600) return 'too-long';
+  // quadratic on adversarial input and are reachable safely only because of this bound (900 at most: B2).
+  if (summary.length > max) return 'too-long';
   const lenient = summary.replace(TECH_NAMES, ' '); // "Node.js script" is not a file name
   for (const [rule, re, allowTech] of GUARD) if (re.test(allowTech ? lenient : summary)) return rule;
   return null;
@@ -256,9 +259,16 @@ function checkSchema(set, name) {
   if (kind === 'each') checkEach(set, bad);
   else if (p.proceed !== undefined) bad('policy.proceed is allowed only on an each set');
   else if (kind !== 'band') checkVerdictSet(set, bad);
-  const gw = p.guardrail_words; // W1 (D-027): the backstop word list, required with policy.proceed
-  if (p.proceed !== undefined ? !(Array.isArray(gw) && gw.length && gw.every((w) => typeof w === 'string' && /^[a-z](?:[a-z -]{0,30}[a-z-])?\*?$/.test(w))
-    && new Set(gw).size === gw.length) : gw !== undefined) bad('policy.guardrail_words must be a non-empty list of distinct lowercase words or stems (stem*), with policy.proceed only');
+  // W1, B3 (D-027): the backstop's three lists, the Affects vocabulary and the summary cap, all with policy.proceed only
+  const gw = p.guardrail_words; const list = (l) => Array.isArray(l) && l.length && new Set(l).size === l.length && l.every((w) => typeof w === 'string' && WORD_RE.test(w));
+  if (p.proceed !== undefined ? !(keysOf(gw) === 'always,destructive,objects' && Object.values(gw).every(list)) : gw !== undefined) {
+    bad('policy.guardrail_words must be {always, destructive, objects}: non-empty lists of distinct lowercase words or stems (stem*), with policy.proceed only');
+  }
+  const af = p.affects; const scopes = isMap(af) ? Object.values(af) : [];
+  if (p.proceed !== undefined ? !(scopes.includes('local') && scopes.includes('ask') && scopes.every((v) => SCOPES.includes(v)) && Object.keys(af).every((k) => /^[a-z][a-z ]{2,40}$/.test(k))) : af !== undefined) {
+    bad('policy.affects must map lowercase scope phrases to local, shared or ask, with policy.proceed only');
+  }
+  if (p.max_summary !== undefined && !(p.proceed && Number.isInteger(p.max_summary) && p.max_summary >= 600 && p.max_summary <= 900)) bad('policy.max_summary must be an integer from 600 to 900, with policy.proceed only');
   if (set.review !== undefined) checkReview(set, bad);
 }
 
@@ -528,33 +538,47 @@ function readOutcomes(o, set) {
   });
 }
 
-/** The directories from the cwd up to the filesystem root, nearest first. */
-const ancestors = () => {
+/** The directories from `start` (the cwd) up to the filesystem root, nearest first. */
+const ancestors = (start = process.cwd()) => {
   const out = [];
-  for (let d = path.resolve(process.cwd()); ; d = path.dirname(d)) { out.push(d); if (path.dirname(d) === d) return out; }
+  for (let d = path.resolve(start); ; d = path.dirname(d)) { out.push(d); if (path.dirname(d) === d) return out; }
 };
 const exists = (p) => { try { return Boolean(fs.lstatSync(p, { throwIfNoEntry: false })); } catch { return true; } };
+/** B1 (round 3): the cwd with every junction and symbolic link resolved; null when it cannot be resolved. */
+let realCwd;
+const realOf = () => { if (realCwd === undefined) { try { realCwd = fs.realpathSync.native(process.cwd()); } catch { realCwd = null; } } return realCwd; };
 
-/** R1 (D-027 amendment, round 2): the log's directory — the nearest directory, from the cwd up to the
+/** R1 (D-027 amendment, round 2), B1: the log's directory — the nearest directory, from the cwd's real path up to the
  *  nearest one holding .git (folder or file; with none, the cwd only), that holds .soch or docs; else null. */
 let logDirCache;
 function logRoot() {
   if (logDirCache !== undefined) return logDirCache;
-  const all = ancestors(); const top = all.findIndex((d) => exists(path.join(d, '.git')));
+  const all = realOf() ? ancestors(realOf()) : []; const top = all.findIndex((d) => exists(path.join(d, '.git')));
   const scope = top < 0 ? all.slice(0, 1) : all.slice(0, top + 1);
   logDirCache = scope.find((d) => exists(path.join(d, '.soch')) || exists(path.join(d, 'docs'))) || null;
   return logDirCache;
 }
 
-/** ED4, W2, R1: off if SOCH_AUTONOMY is anything but on/true/1, or if ANY .soch found from the cwd up to the
- *  filesystem root is off or ambiguous: not a directory, or a profile.json with a key the installer rejects,
- *  `autonomy` twice in the text, or autonomy not true. Off at any level wins. */
-function autonomyOn() {
+/** W4 (round 3): where the user's switch file counts; the OS's own home directory ignores HOME/USERPROFILE. */
+function offDirs() {
+  const d = [process.env.CLAUDE_CONFIG_DIR, path.join(os.homedir(), '.claude')];
+  try { d.push(path.join(os.userInfo().homedir, '.claude')); } catch { /* no user record: the other two still count */ }
+  return d.filter(Boolean);
+}
+
+/** ED4, W2, R1, B1, W4: {on, source}. Off by SOCH_AUTONOMY not on/true/1 (env), the switch file (user-file), an
+ *  unresolvable real cwd (realpath), or ANY .soch from the cwd or its real path up that profileOn rejects (its
+ *  directory relative to the cwd, e.g. ../..). Off at any level wins. */
+function autonomy() {
   const env = String(process.env.SOCH_AUTONOMY || '').trim().toLowerCase();
-  if (env && !['on', 'true', '1'].includes(env)) return false;
-  // AW2: the user's own switch, outside every repository: <CLAUDE_CONFIG_DIR or ~/.claude>/soch-autonomy-off
-  if ([process.env.CLAUDE_CONFIG_DIR, path.join(os.homedir(), '.claude')].some((d) => d && exists(path.join(d, USER_OFF)))) return false;
-  return ancestors().every((d) => profileOn(path.join(d, '.soch')));
+  if (env && !['on', 'true', '1'].includes(env)) return { on: false, source: 'env' };
+  if (offDirs().some((d) => exists(path.join(d, USER_OFF)))) return { on: false, source: 'user-file' };
+  if (!realOf()) return { on: false, source: 'realpath' };
+  for (const [start, tag] of [[process.cwd(), ''], [realOf(), ' (real path)']]) {
+    const i = ancestors(start).findIndex((d) => !profileOn(path.join(d, '.soch')));
+    if (i >= 0) return { on: false, source: `${i ? Array(i).fill('..').join('/') : '.'}${tag}` };
+  }
+  return { on: true, source: null };
 }
 
 /** AW1: an `autonomy` key below the top level (any case, any spacing), at any depth. */
@@ -741,22 +765,35 @@ const flagsOfFirm = (firm, set) => Object.keys(set.questions)
 const eachBase = (item, set) => ({ id: item.id, status: 'fallback', reason: null, request_id: null, model: null, firm: null, flags: null, total: null,
   ...(set.policy.proceed ? { pick: null, margin: null, probabilities: null, action: 'ask', ask: ['fallback'] } : {}) });
 
-/** W1, AW3 (round 2): policy.guardrail_words, any case, each matched at the start of a word: `stem*` matches any
- *  word that starts with the stem (deploy* → deployment), a plain entry only the whole word or phrase (drop, not
- *  dropdown). A backstop for honest mistakes, applied to the option segments only. */
-const guardrailWord = (set, s) => new RegExp(`(?<![a-z0-9])(?:${set.policy.guardrail_words.map((w) => (w.endsWith('*')
-  ? w.slice(0, -1).replace(/ /g, '\\s+') : `${w.replace(/ /g, '\\s+')}(?![a-z0-9])`)).join('|')})`, 'i').test(s);
+/** W1, AW3, B3: a guardrail_words list, any case, at a word start: `stem*` any word with that start (also after
+ *  un/re/pre unless `bare`), a plain entry only the whole word or phrase; a space also matches a hyphen. */
+const wordsRe = (list, bare) => new RegExp(`(?<![a-z0-9])(?:${list.map((w) => {
+  const s = w.replace(/\*$/, '').replace(/\|/g, '\\|').replace(/ /g, '[\\s-]+');
+  return w.endsWith('*') ? `${bare ? '' : '(?:un|re|pre)?'}${s}` : `${s}(?![a-z0-9])`;
+}).join('|')})`, 'i');
 
-/** AW3 (round 2): the option-pick summary shape — `Fork: … Option A: … Option B: … [Option C/D: …] Undo: … Affects: …
- *  Owner: …`, each label once and in that order, the first at the start, every segment non-empty, one Option segment
- *  per listed option. Returns the option segments' text, or null when the shape does not hold. */
+/** B3 (round 3), the two-tier backstop over the Fork and the options (`parts` from optionText): an `always` entry
+ *  asks; a `destructive` verb asks when its segment or the Fork names one of the `objects` (the Fork's own verb also
+ *  when any option does), or when Affects is not local. Undo and Owner are never read. */
+function guardrailWord(set, parts) {
+  const g = set.policy.guardrail_words; const A = wordsRe(g.always); const V = wordsRe(g.destructive); const O = wordsRe(g.objects, true);
+  const segs = [parts.fork, ...parts.options]; const local = set.policy.affects[parts.affects] === 'local';
+  if (segs.some((t) => A.test(t))) return true;
+  const objFork = O.test(parts.fork);
+  return segs.some((t, i) => V.test(t) && (!local || objFork || O.test(t) || (i === 0 && segs.some((x) => O.test(x)))));
+}
+
+/** AW3, W1, B2: the option-pick summary shape — `Fork: … Option A: … [Option B-D: …] Undo: … Affects: … Owner: …`,
+ *  each label once, in order, the first at the start, none empty, one Option per listed option, Affects one key of
+ *  policy.affects (any case, a final period allowed). → {fork, options, affects}, or null. */
 const SHAPE_LABEL = /(?<![A-Za-z])(Fork|Option [A-Z]|Undo|Affects|Owner):/g;
 function optionText(item, set) {
   const want = ['Fork', ...set.policy.proceed.labels.slice(0, item.options).map((l) => `Option ${l}`), 'Undo', 'Affects', 'Owner'];
   const found = [...item.summary.matchAll(SHAPE_LABEL)];
   if (found.length !== want.length || found[0].index !== 0 || found.some((m, i) => m[1] !== want[i])) return null;
   const seg = found.map((m, i) => item.summary.slice(m.index + m[0].length, i + 1 < found.length ? found[i + 1].index : undefined).trim());
-  return seg.every((x) => /[A-Za-z0-9]/.test(x)) ? seg.slice(1, 1 + item.options).join(' ') : null;
+  const affects = seg[seg.length - 2].replace(/\.$/, '').toLowerCase();
+  return seg.every((x) => /[A-Za-z0-9]/.test(x)) && own(set.policy.affects, affects) ? { fork: seg[0], options: seg.slice(1, 1 + item.options), affects } : null;
 }
 
 /** ED5 (D-027), the proceed rule; `codes` = its failing conditions. A missing probability counts 0
@@ -776,7 +813,8 @@ function proceedOf(set, item, ev, picked, mismatch, requestId) {
     && sum(keys.filter((k) => !need.includes(k))) <= pr.sum_tolerance + EPS;
   const opts = optionText(item, set);
   const codes = [[!ev.allFirm, 'loose'], [pick !== null && !inWin, 'label'], [!probs, 'probs'], [!(lead + EPS >= pr.min_margin), 'margin'],
-    [ev.flags.length, 'flag'], [inWin && pick !== item.ref[pr.choice], 'disagree'], [opts === null, 'shape'], [opts !== null && guardrailWord(set, opts), 'guardrail-word'],
+    [ev.flags.length, 'flag'], [inWin && pick !== item.ref[pr.choice], 'disagree'], [opts === null, 'shape'],
+    [opts !== null && set.policy.affects[opts.affects] === 'ask', 'affects'], [opts !== null && guardrailWord(set, opts), 'guardrail-word'],
     [!requestId, 'request-id']].filter(([c]) => c).map(([, n]) => n);
   const probabilities = Object.fromEntries(Object.entries(labelled(a.probabilities, keys)).map(([k, v]) => [k, r2(v)]));
   return { out: { pick, margin: r2(lead), probabilities }, live: codes.length || pick === null ? 'ask' : 'proceed', codes };
@@ -862,7 +900,7 @@ async function runTask(item, ctx) {
     return { result, log };
   };
 
-  const rule = opts.public ? (item.summary === '' ? 'empty' : null) : guard(item.summary); // EP4
+  const rule = opts.public ? (item.summary === '' ? 'empty' : null) : guard(item.summary, set.policy.max_summary); // EP4
   if (rule) return done({ reason: 'redaction-guard', rule }, { summary: `[withheld: ${rule}]`, rule });
   if (ep.bad) return done({ reason: 'bad-endpoint' });
   if (ctx.networkDown) return done({ reason: 'network' });
@@ -937,7 +975,7 @@ function judge(body, c) {
     if (opts.shadow || (pr && item.fixture)) { status = 'shadow'; reason = 'shadow'; } // a calibration item never acts
     else if (mismatch) { status = 'low-confidence'; reason = 'model-mismatch'; ctx.notices.add('MISMATCH'); ctx.returned = returned; }
     else if (set.policy.mode !== 'live') { status = 'shadow'; reason = 'shadow'; }
-    else if (pr && !ctx.autonomy) { status = 'shadow'; reason = 'autonomy-off'; } // ED5 (D-027)
+    else if (pr && !ctx.autonomy.on) { status = 'shadow'; reason = 'autonomy-off'; } // ED5 (D-027)
     else if (!ev.allFirm) { status = 'low-confidence'; reason = 'loose-verdict'; }
     else { status = 'decided'; reason = null; }
     const liveStatus = mismatch || !ev.allFirm ? 'low-confidence' : 'decided';
@@ -951,9 +989,9 @@ function judge(body, c) {
     const result = { firm: would.firm, live_status: liveStatus, flags: would.flags, total: would.total };
     if (pr) { // ED5-ED7 (D-027)
       const g = proceedOf(set, item, ev, picked, mismatch, requestId);
-      const ask = [...(reason === 'shadow' ? ['shadow'] : []), ...(ctx.autonomy ? [] : ['autonomy-off']), ...g.codes];
+      const ask = [...(reason === 'shadow' ? ['shadow'] : []), ...(ctx.autonomy.on ? [] : ['autonomy-off']), ...g.codes];
       const action = status === 'decided' && g.live === 'proceed' && !ask.length ? 'proceed' : 'ask';
-      Object.assign(patch, g.out, { action, ask }); // W8: the would-be action goes to the log only
+      Object.assign(patch, g.out, { action, ask }, ctx.autonomy.on ? {} : { autonomy_off: ctx.autonomy.source }); // W8: the would-be action goes to the log only
       Object.assign(result, { pick: g.out.pick, margin: g.out.margin, action: g.live });
     }
     if (warning) patch.warning = warning;
@@ -1362,7 +1400,7 @@ function review(opts, raw) {
       logs.push(f);
     }
   } else {
-    try { if (logRoot()) { text = fs.readFileSync(path.join(logRoot(), LOG_REL), 'utf8'); logs.push(LOG_REL.split(path.sep).join('/')); } }
+    try { const f = logFile(); if (f) { text = fs.readFileSync(f, 'utf8'); logs.push(LOG_REL.split(path.sep).join('/')); } }
     catch { /* a missing default log means no lines */ }
   }
   const names = listSets();
@@ -1430,7 +1468,7 @@ function pending(set) {
   const ts = (v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z$/.test(v) ? v : null);
   const list = byset[set.set].filter((l) => l.status === 'decided' && ownGet(l.result, 'action') === 'proceed' && !outs.has(`${set.set}\n${l.request_id}`));
   return { pending: { set: set.set, model: MODEL, decisions: list.reverse().slice(0, 50).map((l) => ({ request_id: l.request_id, ts: ts(l.ts), pick: l.result.pick,
-    summary: typeof l.summary === 'string' && guard(l.summary) === null ? l.summary : null })) } }; // VW-3: guard-checked again
+    summary: typeof l.summary === 'string' && guard(l.summary, set.policy.max_summary) === null ? l.summary : null })) } }; // VW-3: guard-checked again
 }
 
 // --- main
@@ -1441,18 +1479,24 @@ function emit(obj) {
   process.exitCode = 0;
 }
 
-/** → lines appended at the project root, else 0. W6: docs/ or the log as a link or junction is refused. */
-function appendLog(lines) {
-  if (!KEY || !lines.length) return 0;
-  if (!logRoot()) return 0;
+/** W6, W9 (round 3): the log's path at the project root, or null — no root, no docs/ directory, or docs/ or the log
+ *  a symbolic link, a junction or (the log) a hard link: refused for appending and for reading alike. */
+function logFile() {
+  if (!logRoot()) return null;
   const docs = path.join(logRoot(), 'docs'); const file = path.join(logRoot(), LOG_REL);
   try {
     const d = fs.lstatSync(docs, { throwIfNoEntry: false }); const f = fs.lstatSync(file, { throwIfNoEntry: false });
-    if (!d || !d.isDirectory() || (f && !f.isFile())) {
-      if ((d && d.isSymbolicLink()) || (f && f.isSymbolicLink())) process.stderr.write(`decide.js: ${LOG_REL}: a link or junction, not appended\n`);
-      return 0;
-    }
-  } catch { return 0; }
+    if (d && d.isDirectory() && (!f || (f.isFile() && f.nlink <= 1))) return file;
+    if ((d && d.isSymbolicLink()) || (f && (f.isSymbolicLink() || f.nlink > 1))) process.stderr.write(`decide.js: ${LOG_REL}: a link or junction, not used\n`);
+  } catch { /* unreadable: refused */ }
+  return null;
+}
+
+/** → lines appended at the project root, else 0. */
+function appendLog(lines) {
+  if (!KEY || !lines.length) return 0;
+  const file = logFile();
+  if (!file) return 0;
   try { fs.appendFileSync(file, lines.map((l) => scrub(JSON.stringify(l))).join('\n') + '\n'); return lines.length; }
   catch (e) { process.stderr.write(scrub(`decide.js: could not append ${LOG_REL}: ${e.message}`) + '\n'); return 0; }
 }
@@ -1464,7 +1508,7 @@ async function main() {
     // AW5 (round 2): --public sends unredacted public text and logs nothing, so it runs only in the steward workflow
     if (opts.public && process.env.GITHUB_ACTIONS !== 'true') throw new UsageError('--public runs only in the steward workflow on GitHub Actions (D-027)');
     if (opts.status) {
-      return emit({ enabled: Boolean(KEY), model: MODEL, sets: listSets(), notice: KEY ? null : REMINDER });
+      return emit({ enabled: Boolean(KEY), model: MODEL, sets: listSets(), autonomy: autonomy(), notice: KEY ? null : REMINDER });
     }
     if (opts.review) reviewOut = review(opts);
     else if (opts.pending) {
@@ -1489,10 +1533,11 @@ async function main() {
   if (reviewOut) return emit(reviewOut); // E3.11: keyless or not, nothing is sent or written
   if (outcomes) { // ED8 (D-027): never sends
     const ts = new Date().toISOString();
-    const logged = appendLog(outcomes.map((x) => ({ ts, set: set.set, mode: 'live', origin: 'outcome', status: 'outcome', model_requested: MODEL, ...x })));
-    // VW-3 (round 2): ids with no counted consult line in the log, and a keyless notice that says nothing was logged
+    // VW-3 (round 2): ids with no counted consult line in the log, and a keyless notice that says nothing was logged;
+    // W5 (round 3): only an outcome for a known decision is appended
     const known = new Set(review({ logs: [] }, true).byset[set.set].map((l) => l.request_id));
     const unmatched = [...new Set(outcomes.map((x) => x.request_id).filter((id) => !known.has(id)))];
+    const logged = appendLog(outcomes.filter((x) => known.has(x.request_id)).map((x) => ({ ts, set: set.set, mode: 'live', origin: 'outcome', status: 'outcome', model_requested: MODEL, ...x })));
     return emit({ set: set.set, model: MODEL, notice: KEY ? null : OUTCOME_NOKEY, logged, unmatched });
   }
 
@@ -1508,7 +1553,7 @@ async function main() {
     return emit(out);
   }
 
-  const ctx = { set, opts, ep: endpoint(), notices: new Set(), returned: null, networkDown: false, autonomy: set.policy.proceed ? autonomyOn() : true };
+  const ctx = { set, opts, ep: endpoint(), notices: new Set(), returned: null, networkDown: false, autonomy: set.policy.proceed ? autonomy() : { on: true } };
   const repeat = opts.shadow ? opts.repeat || 1 : 1;
   const runs = items.map(() => []);
   const answersRuns = items.map(() => []);
@@ -1547,5 +1592,5 @@ if (require.main === module) {
     process.exitCode = 0;
   });
 } else {
-  module.exports = { guard, optionText, guardrailWord }; // decide.test.js runs the guard tables and the option-pick shape in-process
+  module.exports = { guard, optionText, guardrailWord, offDirs }; // decide.test.js runs the guard tables, the option-pick shape and the switch paths in-process
 }

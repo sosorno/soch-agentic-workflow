@@ -9,9 +9,9 @@
  *   <in>/candidates.json  [{number,title,body}]   trusted candidates (filed by the repository owner)
  *   <in>/health.json      {main_failed, head_is_steward, regressed, weekly, untrusted:[numbers]}
  *   <in>/tiers.txt        optional — output of evals/run.js --tiers
- *   <in>/prescore.json    optional — {scores:[{number, total: 0-6|null, veto: bool}]} from the prescore job
- *                         (D-027). Re-validated here: an entry counts only for a number in health.untrusted,
- *                         and becomes fixed label names (jev:<n>/6, jev:unsure, jev:veto) next to
+ *   <in>/prescore.json    optional — {scores:[{number, total: 0-6|null, veto: bool[, error: true]}]} from the prescore
+ *                         job (D-027). Re-validated here: an entry counts only for a number in health.untrusted,
+ *                         and becomes fixed label names (jev:<n>/6, jev:unsure, jev:veto, jev:error) next to
  *                         needs-maintainer. A pre-score only labels and orders the queue; it never comments,
  *                         closes or accepts.
  *   <out>/report.json     {decisions:[{issue,verdict,reason,scores:{simplicity,universality,value},vetoes:[],
@@ -138,14 +138,15 @@ const pre = new Map();
 let ignored = 0;
 for (const s of prescore && Array.isArray(prescore.scores) ? prescore.scores.slice(0, 100) : []) {
   const okEntry = s && typeof s === 'object' && Number.isInteger(s.number) && untrusted.includes(s.number) && !pre.has(s.number)
-    && (s.total === null || (Number.isInteger(s.total) && s.total >= 0 && s.total <= 6)) && typeof s.veto === 'boolean';
-  if (okEntry) pre.set(s.number, { total: s.total, veto: s.veto }); else ignored++;
+    && (s.total === null || (Number.isInteger(s.total) && s.total >= 0 && s.total <= 6)) && typeof s.veto === 'boolean'
+    && (s.error === undefined || (s.error === true && s.total === null && s.veto === false)); // W5 (round 3): the issue's own text failed
+  if (okEntry) pre.set(s.number, { total: s.total, veto: s.veto, error: s.error === true }); else ignored++;
 }
 if (pre.size || ignored) say(`pre-score: ${pre.size} entries used, ${ignored} ignored`);
 const upserted = new Set();
 for (const n of untrusted) {
   const p = pre.get(n);
-  const labels = ['needs-maintainer', ...(p ? [p.total === null ? 'jev:unsure' : `jev:${p.total}/6`, ...(p.veto ? ['jev:veto'] : [])] : [])];
+  const labels = ['needs-maintainer', ...(p ? [p.error ? 'jev:error' : p.total === null ? 'jev:unsure' : `jev:${p.total}/6`, ...(p.veto ? ['jev:veto'] : [])] : [])];
   for (const l of labels.slice(1).filter((x) => !upserted.has(x))) {
     upserted.add(l);
     gh(['label', 'create', l, '--color', 'c5def5', '--description', 'Jev pre-score (D-027): orders the queue, never a verdict', '--force'], `upsert label ${l}`);
@@ -252,7 +253,7 @@ for (const d of decisions) {
 writeSummary();
 
 // 6. weekly summary: numbers only, never third-party text. The issue queue is in Jev pre-score order (D-027):
-//    score descending, then unsure, then unscored; ties by number. Only our own label names are read.
+//    score descending, then unsure, then unscored or jev:error; ties by number. Only our own label names are read.
 function jevQueue(json) {
   let items = [];
   try { items = JSON.parse(json || '[]'); } catch { items = []; }
@@ -263,12 +264,12 @@ function jevQueue(json) {
     const scores = names.map((x) => /^jev:([0-6])\/6$/.exec(x)).filter(Boolean).map((m) => Number(m[1]));
     const score = scores.length ? Math.max(...scores) : null;
     const unsure = score === null && names.includes('jev:unsure');
-    rows.push({ n: it.number, score, unsure, veto: names.includes('jev:veto') });
+    rows.push({ n: it.number, score, unsure, veto: names.includes('jev:veto'), error: score === null && !unsure && names.includes('jev:error') });
   }
   const rank = (r) => (r.score !== null ? 10 - r.score : r.unsure ? 20 : 30);
   rows.sort((a, b) => rank(a) - rank(b) || a.n - b.n);
   return rows.map((r) => {
-    const tags = [r.score !== null ? `jev ${r.score}/6` : r.unsure ? 'jev unsure' : null, r.veto ? 'veto' : null].filter(Boolean);
+    const tags = [r.score !== null ? `jev ${r.score}/6` : r.unsure ? 'jev unsure' : r.error ? 'jev error' : null, r.veto ? 'veto' : null].filter(Boolean);
     return tags.length ? `#${r.n} (${tags.join(', ')})` : `#${r.n}`;
   }).join(', ');
 }
