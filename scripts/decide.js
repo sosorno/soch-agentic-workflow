@@ -26,8 +26,9 @@
  * declared type, the session's own rubric or pick), logged next to Jev's and never sent.
  * D-027: a set with `policy.proceed` takes `options` (logged, never sent) and adds `pick`, `margin`,
  * `probabilities`, `action` and `ask` (proceedOf, autonomy). --outcome logs answers to known decisions; it never sends.
- * Every .soch from the cwd or its real path up can turn autonomy off (autonomy; `autonomy_off` names the source, --status
- * reports it); the log lives in logRoot; a proceed set asks (no-log) unless its line was appended.
+ * Autonomy is off unless the project's own profile says "autonomy": true (1.0's default, D-027 fourth amendment), and
+ * every .soch from the cwd, its real path or a link target up can turn it off (autonomy; `autonomy_off` names the
+ * source, --status reports it); the log lives in logRoot; a proceed set asks (no-log) unless its line was appended.
  * --pending lists decisions taken without asking that have no outcome yet, with their guard-checked summary (read-only).
  * Every log line carries `origin`: `calibration` (--shadow, or an input item with `expected`),
  * `consult` (a real consult, including one under policy.mode shadow) or `outcome`.
@@ -559,50 +560,83 @@ function logRoot() {
   return logDirCache;
 }
 
-/** W4 (round 3): where the user's switch file counts; the OS's own home directory ignores HOME/USERPROFILE. */
+/** W4 (round 3): where the user's switch file counts; the OS's own home directory ignores HOME/USERPROFILE.
+ *  W5 (round 4): `homeUnknown` when the OS has no user record for it (--status says so; nothing turns on). */
+let homeUnknown = false;
 function offDirs() {
   const d = [process.env.CLAUDE_CONFIG_DIR, path.join(os.homedir(), '.claude')];
-  try { d.push(path.join(os.userInfo().homedir, '.claude')); } catch { /* no user record: the other two still count */ }
+  try { d.push(path.join(os.userInfo().homedir, '.claude')); } catch { homeUnknown = true; /* the other two still count */ }
   return d.filter(Boolean);
 }
 
-/** ED4, W2, R1, B1, W4: {on, source}. Off by SOCH_AUTONOMY not on/true/1 (env), the switch file (user-file), an
- *  unresolvable real cwd (realpath), or ANY .soch from the cwd or its real path up that profileOn rejects (its
- *  directory relative to the cwd, e.g. ../..). Off at any level wins. */
+/** B5 (round 4): where a .soch above the cwd can sit — the cwd's ancestors as given and, hop by hop, the ancestors of
+ *  the target of every link or junction met on the way (at most MAX_LINKS links, each read once); null when a link
+ *  cannot be read or there are more. */
+const MAX_LINKS = 32;
+function scanStarts() {
+  const starts = [process.cwd()]; const seen = new Set();
+  for (let i = 0; i < starts.length; i++) {
+    for (const d of ancestors(starts[i])) {
+      try {
+        if (!fs.lstatSync(d).isSymbolicLink()) continue;
+        const k = process.platform === 'win32' ? d.toLowerCase() : d;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        if (seen.size > MAX_LINKS) return null;
+        const t = fs.readlinkSync(d);
+        starts.push(path.resolve(path.isAbsolute(t) ? '' : fs.realpathSync.native(path.dirname(d)), t));
+      } catch { return null; }
+    }
+  }
+  return starts;
+}
+
+/** ED4, W2, R1, B1, W4, D-027 fourth amendment: {on, source}. Off by SOCH_AUTONOMY not on/true/1 (env), the switch
+ *  file (user-file), a real path or link chain that cannot be resolved (realpath), ANY .soch that profileOf rejects
+ *  from the cwd up, its real path up (` (real path)`) or any link target up (` (link target)`) — named by its
+ *  directory relative to that start, e.g. ../.. — and, with none of those, unless the project's own profile (in
+ *  logRoot) says "autonomy": true (default). Off at any level wins. */
 function autonomy() {
   const env = String(process.env.SOCH_AUTONOMY || '').trim().toLowerCase();
   if (env && !['on', 'true', '1'].includes(env)) return { on: false, source: 'env' };
   if (offDirs().some((d) => exists(path.join(d, USER_OFF)))) return { on: false, source: 'user-file' };
-  if (!realOf()) return { on: false, source: 'realpath' };
-  for (const [start, tag] of [[process.cwd(), ''], [realOf(), ' (real path)']]) {
+  const links = realOf() && scanStarts();
+  if (!links) return { on: false, source: 'realpath' };
+  const starts = [[links[0], ''], [realOf(), ' (real path)'], ...links.slice(1).map((s) => [s, ' (link target)'])];
+  for (const [start, tag] of starts) {
     const i = ancestors(start).findIndex((d) => !profileOn(path.join(d, '.soch')));
     if (i >= 0) return { on: false, source: `${i ? Array(i).fill('..').join('/') : '.'}${tag}` };
   }
-  return { on: true, source: null };
+  const mine = logRoot() && profileOf(path.join(logRoot(), '.soch'));
+  return mine && mine.autonomy === true ? { on: true, source: null } : { on: false, source: 'default' };
 }
+/** A project that never opted in asks with its own code (Jev's pick still shows); every off switch with autonomy-off. */
+const offCode = (a) => (a.source === 'default' ? 'autonomy-not-enabled' : 'autonomy-off');
+const OFF_REASONS = ['autonomy-off', 'autonomy-not-enabled'];
 
 /** AW1: an `autonomy` key below the top level (any case, any spacing), at any depth. */
 const nestedAutonomy = (v, depth = 0) => isMap(v) || Array.isArray(v) ? Object.entries(v).some(([k, x]) =>
   (depth > 0 && !Array.isArray(v) && k.trim().toLowerCase() === 'autonomy') || nestedAutonomy(x, depth + 1)) : false;
 
-/** One .soch directory: true when absent, or a directory whose profile leaves autonomy on. AW1: a file
- *  named profile* other than exactly profile.json, or `autonomy` below the top level, is off. */
-function profileOn(dir) {
+/** One .soch directory → its profile ({} when the directory or its profile.json is absent), or null when it says off
+ *  or is ambiguous. AW1: a file named profile* other than exactly profile.json, or `autonomy` below the top level, is off. */
+function profileOf(dir) {
   const f = path.join(dir, 'profile.json');
   try {
     const d = fs.lstatSync(dir, { throwIfNoEntry: false });
-    if (!d) return true;
-    if (!d.isDirectory()) return false;
-    if (fs.readdirSync(dir).some((n) => n.toLowerCase().startsWith('profile') && n !== 'profile.json')) return false;
+    if (!d) return {};
+    if (!d.isDirectory()) return null;
+    if (fs.readdirSync(dir).some((n) => n.toLowerCase().startsWith('profile') && n !== 'profile.json')) return null;
     const st = fs.statSync(f, { throwIfNoEntry: false });
-    if (!st) return true;
-    if (!st.isFile() || st.size > 65536) return false;
+    if (!st) return {};
+    if (!st.isFile() || st.size > 65536) return null;
     const o = JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
     const text = fs.readFileSync(f, 'utf8'); // the raw text, BOM included: JSON tokens only
     const dup = [...text.matchAll(/("(?:[^"\\]|\\.)*")\s*(:?)/g)].filter((m) => m[2] && JSON.parse(m[1]) === 'autonomy').length > 1;
-    return isMap(o) && Object.keys(o).every((k) => PROFILE_KEYS.includes(k)) && !dup && !nestedAutonomy(o) && (!own(o, 'autonomy') || o.autonomy === true);
-  } catch { return false; }
+    return isMap(o) && Object.keys(o).every((k) => PROFILE_KEYS.includes(k)) && !dup && !nestedAutonomy(o) && (!own(o, 'autonomy') || o.autonomy === true) ? o : null;
+  } catch { return null; }
 }
+const profileOn = (dir) => profileOf(dir) !== null;
 
 // --- policy P
 
@@ -765,32 +799,49 @@ const flagsOfFirm = (firm, set) => Object.keys(set.questions)
 const eachBase = (item, set) => ({ id: item.id, status: 'fallback', reason: null, request_id: null, model: null, firm: null, flags: null, total: null,
   ...(set.policy.proceed ? { pick: null, margin: null, probabilities: null, action: 'ask', ask: ['fallback'] } : {}) });
 
-/** W1, AW3, B3: a guardrail_words list, any case, at a word start: `stem*` any word with that start (also after
- *  un/re/pre unless `bare`), a plain entry only the whole word or phrase; a space also matches a hyphen. */
-const wordsRe = (list, bare) => new RegExp(`(?<![a-z0-9])(?:${list.map((w) => {
-  const s = w.replace(/\*$/, '').replace(/\|/g, '\\|').replace(/ /g, '[\\s-]+');
-  return w.endsWith('*') ? `${bare ? '' : '(?:un|re|pre)?'}${s}` : `${s}(?![a-z0-9])`;
-}).join('|')})`, 'i');
+/** B1 (round 4): every inflection of a word, built here so the lists name base forms only: -s, -es, -ing, a doubled
+ *  last consonant and, from four letters, -ed, -d, a final e dropped before -ing, y → ies/ied; plus these irregulars. */
+const IRREGULAR = { send: 'sent', spend: 'spent', pay: 'paid', buy: 'bought', shut: 'shut', write: 'wrote|written', rewrite: 'rewrote|rewritten',
+  make: 'made', go: 'went|gone', tell: 'told', sell: 'sold', give: 'gave|given', take: 'took|taken', throw: 'threw|thrown', put: 'put', hold: 'held' };
+const inflect = (w) => {
+  if (!/^[a-z]+$/.test(w)) return w;
+  const long = w.length > 3; const alt = [`${w}(?:s|es|ing|${w.slice(-1)}ed|${w.slice(-1)}ing${long ? '|ed|d' : ''})?`];
+  if (long && w.endsWith('e')) alt.push(`${w.slice(0, -1)}ing`);
+  if (long && /[^aeiou]y$/.test(w)) alt.push(`${w.slice(0, -1)}(?:ies|ied)`);
+  if (own(IRREGULAR, w)) alt.push(IRREGULAR[w]);
+  return `(?:${alt.join('|')})`;
+};
+const plural = (w) => (/^[a-z]+$/.test(w) ? `(?:${w}(?:s|es)?${/[^aeiou]y$/.test(w) ? `|${w.slice(0, -1)}ies` : ''})` : w);
 
-/** B3 (round 3), the two-tier backstop over the Fork and the options (`parts` from optionText): an `always` entry
- *  asks; a `destructive` verb asks when its segment or the Fork names one of the `objects` (the Fork's own verb also
- *  when any option does), or when Affects is not local. Undo and Owner are never read. */
+/** W1, AW3, B3, B1 (round 4): a guardrail_words list, any case, at a word start: `stem*` any word with that start (also
+ *  after un/re/pre unless `objects`), a plain entry the whole word or phrase. The first word of a verb entry (all but a
+ *  one-word stem) matches every inflection; an object's last word its plural. A space also matches a hyphen; `|` any
+ *  spacing after it. */
+const wordsRe = (list, objects) => new RegExp(list.map((w) => {
+  const stem = w.endsWith('*'); const ws = w.replace(/\*$/, '').split(' ').map((x) => x.replace(/\|/g, '\\|\\s*'));
+  if (objects) { if (!stem) ws[ws.length - 1] = plural(ws[ws.length - 1]); } else if (!stem || ws.length > 1) ws[0] = inflect(ws[0]);
+  const s = ws.join('[\\s-]+');
+  return `${/^[a-z0-9]/.test(w) ? '(?<![a-z0-9])' : ''}${stem ? `${objects ? '' : '(?:un|re|pre)?'}${s}` : `${s}(?![a-z0-9])`}`;
+}).map((x) => `(?:${x})`).join('|'), 'i');
+
+/** B3 (round 3), B2 (round 4), the two-tier backstop over the Fork and every option (`parts` from optionText): an
+ *  `always` entry asks; a `destructive` verb asks when any of those segments names one of the `objects`, or when
+ *  Affects is not local. Undo and Owner are never read. */
 function guardrailWord(set, parts) {
-  const g = set.policy.guardrail_words; const A = wordsRe(g.always); const V = wordsRe(g.destructive); const O = wordsRe(g.objects, true);
-  const segs = [parts.fork, ...parts.options]; const local = set.policy.affects[parts.affects] === 'local';
-  if (segs.some((t) => A.test(t))) return true;
-  const objFork = O.test(parts.fork);
-  return segs.some((t, i) => V.test(t) && (!local || objFork || O.test(t) || (i === 0 && segs.some((x) => O.test(x)))));
+  const g = set.policy.guardrail_words; const segs = [parts.fork, ...parts.options];
+  const hit = (list, objects) => { const re = wordsRe(list, objects); return segs.some((t) => re.test(t)); };
+  return hit(g.always) || (hit(g.destructive) && (set.policy.affects[parts.affects] !== 'local' || hit(g.objects, true)));
 }
 
 /** AW3, W1, B2: the option-pick summary shape — `Fork: … Option A: … [Option B-D: …] Undo: … Affects: … Owner: …`,
  *  each label once, in order, the first at the start, none empty, one Option per listed option, Affects one key of
- *  policy.affects (any case, a final period allowed). → {fork, options, affects}, or null. */
-const SHAPE_LABEL = /(?<![A-Za-z])(Fork|Option [A-Z]|Undo|Affects|Owner):/g;
+ *  policy.affects (any case, a final period allowed). B3 (round 4): labels are found in any letter case and spacing,
+ *  and each must be exactly the canonical one. → {fork, options, affects}, or null. */
+const SHAPE_LABEL = /(?<![a-z])(?:fork|option\s*[a-z]|undo|affects|owner)\s*:/gi;
 function optionText(item, set) {
   const want = ['Fork', ...set.policy.proceed.labels.slice(0, item.options).map((l) => `Option ${l}`), 'Undo', 'Affects', 'Owner'];
   const found = [...item.summary.matchAll(SHAPE_LABEL)];
-  if (found.length !== want.length || found[0].index !== 0 || found.some((m, i) => m[1] !== want[i])) return null;
+  if (found.length !== want.length || found[0].index !== 0 || found.some((m, i) => m[0] !== `${want[i]}:`)) return null;
   const seg = found.map((m, i) => item.summary.slice(m.index + m[0].length, i + 1 < found.length ? found[i + 1].index : undefined).trim());
   const affects = seg[seg.length - 2].replace(/\.$/, '').toLowerCase();
   return seg.every((x) => /[A-Za-z0-9]/.test(x)) && own(set.policy.affects, affects) ? { fork: seg[0], options: seg.slice(1, 1 + item.options), affects } : null;
@@ -920,7 +971,9 @@ async function runTask(item, ctx) {
   }
   const requestId = safeId(res.headers.get('x-typesafe-request-id'), REQUEST_ID_RE);
   const http = { attempts, http_status: res.status, request_id: requestId };
-  const failed = (reason, extra = {}) => done({ reason, request_id: requestId }, { ...http, ...extra });
+  // W1 (round 4): under --public (never logged) the result also carries the HTTP status, so the pre-score can tell
+  // a refusal of the issue's own text (400, 413, 422) from an account-level one
+  const failed = (reason, extra = {}) => done({ reason, request_id: requestId, ...(opts.public ? { http_status: res.status } : {}) }, { ...http, ...extra });
 
   if (res.status === 401) { ctx.notices.add('AUTH'); return failed('auth'); }
   if (res.status === 429) return failed('rate-limit');
@@ -975,12 +1028,12 @@ function judge(body, c) {
     if (opts.shadow || (pr && item.fixture)) { status = 'shadow'; reason = 'shadow'; } // a calibration item never acts
     else if (mismatch) { status = 'low-confidence'; reason = 'model-mismatch'; ctx.notices.add('MISMATCH'); ctx.returned = returned; }
     else if (set.policy.mode !== 'live') { status = 'shadow'; reason = 'shadow'; }
-    else if (pr && !ctx.autonomy.on) { status = 'shadow'; reason = 'autonomy-off'; } // ED5 (D-027)
+    else if (pr && !ctx.autonomy.on) { status = 'shadow'; reason = offCode(ctx.autonomy); } // ED5 (D-027)
     else if (!ev.allFirm) { status = 'low-confidence'; reason = 'loose-verdict'; }
     else { status = 'decided'; reason = null; }
     const liveStatus = mismatch || !ev.allFirm ? 'low-confidence' : 'decided';
     const would = mismatch ? { firm: null, flags: null, total: null } : ev; // the would-be values
-    const usable = status === 'decided' || reason === 'loose-verdict' || reason === 'autonomy-off';
+    const usable = status === 'decided' || reason === 'loose-verdict' || OFF_REASONS.includes(reason);
     const patch = {
       status, reason, request_id: requestId, model: returned,
       firm: usable ? ev.firm : null, flags: usable ? ev.flags : null, total: usable ? ev.total : null,
@@ -989,7 +1042,7 @@ function judge(body, c) {
     const result = { firm: would.firm, live_status: liveStatus, flags: would.flags, total: would.total };
     if (pr) { // ED5-ED7 (D-027)
       const g = proceedOf(set, item, ev, picked, mismatch, requestId);
-      const ask = [...(reason === 'shadow' ? ['shadow'] : []), ...(ctx.autonomy.on ? [] : ['autonomy-off']), ...g.codes];
+      const ask = [...(reason === 'shadow' ? ['shadow'] : []), ...(ctx.autonomy.on ? [] : [offCode(ctx.autonomy)]), ...g.codes];
       const action = status === 'decided' && g.live === 'proceed' && !ask.length ? 'proceed' : 'ask';
       Object.assign(patch, g.out, { action, ask }, ctx.autonomy.on ? {} : { autonomy_off: ctx.autonomy.source }); // W8: the would-be action goes to the log only
       Object.assign(result, { pick: g.out.pick, margin: g.out.margin, action: g.live });
@@ -1290,7 +1343,7 @@ function realLineOk(L, set) {
   const loose = kind === 'band' ? 'loose-band' : 'loose-verdict';
   const want = L.status === 'decided' ? (L.reason === null ? 'decided' : null)
     : L.status === 'low-confidence' ? (L.reason === loose ? 'low-confidence' : null)
-      : L.status === 'shadow' ? (L.reason === 'shadow' || (p.proceed && L.reason === 'autonomy-off') ? 'any' : null) : null;
+      : L.status === 'shadow' ? (L.reason === 'shadow' || (p.proceed && OFF_REASONS.includes(L.reason)) ? 'any' : null) : null;
   if (want === null) return false;
   if (want !== 'any' && !none(r.live_status) && r.live_status !== want) return false;
   return resultOk(r, set);
@@ -1367,6 +1420,10 @@ function reviewMetrics(set, lines, outs) {
     m.override_rate = counted.some(oc) ? div(counted.filter((l) => oc(l) && oc(l) !== ownGet(res(l), 'pick')).length, counted.length) : null;
     const taken = pro.filter((l) => l.status === 'decided');
     Object.assign(m, { proceeds: taken.length, with_outcome: taken.filter(oc).length, without_outcome: taken.filter((l) => !oc(l)).length });
+    // D-027 fourth amendment: with autonomy off, Jev's would-be proceeds against the user's own answers (1.1's evidence)
+    const rec = pro.filter((l) => l.status === 'shadow' && OFF_REASONS.includes(l.reason)); const recPairs = rec.filter(oc);
+    Object.assign(m, { recommended: rec.length, recommendation_pairs: recPairs.length,
+      recommendation_agreement: div(recPairs.filter((l) => oc(l) === ownGet(res(l), 'pick')).length, recPairs.length) });
   }
   if (kind === 'each' && Array.isArray(p.ref)) {
     const c = { all: [0, 0], score: [0, 0], noul: [0, 0] };
@@ -1458,6 +1515,7 @@ function review(opts, raw) {
       : mode === 'shadow' ? (allPass ? 'met' : 'not-met') : (allPass ? (evidence ? 'healthy' : 'insufficient-data') : 're-review-due');
     out[s] = { mode, basis: rv.basis, min: rv.min, count, outcome, metrics, conditions };
     if (metrics.without_outcome) out[s].note = 'override_rate is a lower bound: a decision taken without asking that has no outcome counts as kept';
+    if (set.policy.proceed) out[s].recommendation = 'recommendation_agreement = of the recommendation_pairs (decisions Jev would have taken without asking while autonomy was off, answered with --outcome), the share where the user chose Jev\'s pick; recommended counts them with or without an answer';
   }
   return { review: { model: MODEL, logs, lines, real, excluded, sets: out } };
 }
@@ -1508,7 +1566,8 @@ async function main() {
     // AW5 (round 2): --public sends unredacted public text and logs nothing, so it runs only in the steward workflow
     if (opts.public && process.env.GITHUB_ACTIONS !== 'true') throw new UsageError('--public runs only in the steward workflow on GitHub Actions (D-027)');
     if (opts.status) {
-      return emit({ enabled: Boolean(KEY), model: MODEL, sets: listSets(), autonomy: autonomy(), notice: KEY ? null : REMINDER });
+      const a = autonomy(); offDirs(); // W5 (round 4): say when the OS reports no home directory for the switch file
+      return emit({ enabled: Boolean(KEY), model: MODEL, sets: listSets(), autonomy: { ...a, ...(homeUnknown ? { home: 'unknown' } : {}) }, notice: KEY ? null : REMINDER });
     }
     if (opts.review) reviewOut = review(opts);
     else if (opts.pending) {

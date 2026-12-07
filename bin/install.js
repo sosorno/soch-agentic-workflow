@@ -52,7 +52,8 @@
  * routing.bands is only validated here: the routing steps read it at run time and pass it per
  * Agent call (D-026). agents.soch-executor, agents.soch-code-verifier and retired agent names
  * are errors.
- * autonomy (D-027) is read at run time by soch-decide/scripts/decide.js; the installer only validates it.
+ * autonomy (D-027) is read at run time by soch-decide/scripts/decide.js; the installer only validates it (true or
+ * false). Absent means off in 1.0: only "autonomy": true opts a project in, and false anywhere above it wins.
  * Invalid layer → exit 1 before writing anything. Note: a personal ~/.claude skill wins
  * over a project skill of the same name (agents: project wins) — the installer warns.
  *

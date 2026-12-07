@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022, D-027), TC-1..TC-103
+ * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022, D-027), TC-1..TC-113, 110 cases
  * (TC-42, TC-43 and TC-59 retired with checkpoint-triage, D-027). TC-97..TC-101 cover the community
  * pre-score: scripts/steward-prescore.js and the publisher's prescore.json validation (a fake gh).
- * TC-102.. cover the second security review (round 2). decide.js runs with an empty home (no user switch).
+ * TC-102, TC-103 cover the second security review (round 2), TC-104..TC-108 the third, TC-109..TC-113 the fourth
+ * (autonomy off by default in 1.0). decide.js runs with an empty home, also as the OS reports it (a preload): no user switch.
  * Zero-dependency: a loopback node:http mock with scripted responses per case; every case
  * runs decide.js in a fresh temp cwd (with docs/, except TC-19) and an explicit env, so the
  * real API and the real TYPESAFE_API_KEY are never reached. Run by scripts/verify.js (check 8i).
@@ -92,15 +93,19 @@ function baseEnv(extra) {
 }
 const tasks = (...list) => JSON.stringify({ tasks: list.map((s, i) => (typeof s === 'string' ? { id: `T${i + 1}`, summary: s } : s)) });
 
-// decide.js runs with an empty home and no CLAUDE_CONFIG_DIR unless a case sets them: the user's real
-// ~/.claude/soch-autonomy-off (AW2) never decides a result here.
-let FAKE_HOME = null;
+// decide.js runs with an empty home and no CLAUDE_CONFIG_DIR unless a case sets them, and a preload (NODE_OPTIONS,
+// inherited by the pre-score's own decide.js) points os.userInfo() at that home too: a real soch-autonomy-off in the
+// developer's ~/.claude (AW2, W4) never decides a result here, nor in verify.js, which runs this suite.
+let FAKE_HOME = null; let HOME_PRELOAD = null;
 function run(args, { key = true, stdin = tasks(SUMMARY), env = {}, cwd, script: scr = DECIDE } = {}) {
   return new Promise((resolve) => {
-    if (!FAKE_HOME) FAKE_HOME = tmpCwd(false);
+    if (!FAKE_HOME) {
+      FAKE_HOME = tmpCwd(false); HOME_PRELOAD = path.join(tmpCwd(false), 'home.js');
+      fs.writeFileSync(HOME_PRELOAD, `require('os').userInfo = () => ({ username: 'test', uid: -1, gid: -1, shell: null, homedir: ${JSON.stringify(FAKE_HOME)} });\n`);
+    }
     // AW5: --public runs only on GitHub Actions; the cases that use it say so, unless they set it themselves
     const ga = args.includes('--public') || scr === PRESCORE ? { GITHUB_ACTIONS: 'true' } : {};
-    const e = baseEnv({ HOME: FAKE_HOME, USERPROFILE: FAKE_HOME, ...ga, ...env });
+    const e = baseEnv({ HOME: FAKE_HOME, USERPROFILE: FAKE_HOME, NODE_OPTIONS: `--require "${HOME_PRELOAD.replace(/\\/g, '/')}"`, ...ga, ...env });
     if (key) e.TYPESAFE_API_KEY = FAKE_KEY;
     const child = spawn(process.execPath, [scr, ...args], { cwd, env: e });
     let stdout = ''; let stderr = '';
@@ -778,7 +783,7 @@ function choiceBody(choice, confidence, probabilities, model = MODEL) {
 const items = (...list) => JSON.stringify({ tasks: list });
 /** TC-18 technique: a temp root holding decide.js and a copy of one set with `mutate` applied. */
 function mirror(set, mutate) {
-  const root = tmpCwd();
+  const root = set.policy.proceed ? optCwd() : tmpCwd(); // a proceed set: an opted-in project (D-027 fourth amendment)
   fs.mkdirSync(path.join(root, 'scripts'));
   fs.mkdirSync(path.join(root, 'decisions'));
   fs.copyFileSync(DECIDE, path.join(root, 'scripts', 'decide.js'));
@@ -1455,8 +1460,14 @@ function opBody({ choice = LA, confidence = 1, probs, nouls = {}, model = MODEL 
   const clear = Object.fromEntries(Object.keys(CW).map((q) => [q, CW[q] ? 1 : 0]));
   return eachBody(OP, { [PR.choice]: { type: 'choice', choice, confidence, probabilities: p }, ...clear, ...nouls }, model);
 }
-/** Runs option-pick on `item` in a fresh cwd (or `cwd`); returns {o, r: the first result, cwd}. */
-async function op(item = O_ITEM, { cwd = tmpCwd(), key = true, env, args = [] } = {}) {
+/** D-027 fourth amendment: autonomy is off unless the project's own profile opts in, so a case that expects
+ *  `proceed` runs in a temp project with this profile. */
+const OPT_IN = '{"autonomy": true}';
+function optCwd(withDocs = true) {
+  const d = tmpCwd(withDocs); fs.mkdirSync(path.join(d, '.soch')); fs.writeFileSync(path.join(d, '.soch', 'profile.json'), OPT_IN); return d;
+}
+/** Runs option-pick on `item` in a fresh opted-in cwd (or `cwd`); returns {o, r: the first result, cwd}. */
+async function op(item = O_ITEM, { cwd = optCwd(), key = true, env, args = [] } = {}) {
   const o = one(await run(['option-pick', ...args], { cwd, key, env, stdin: items(item) }));
   return { o, r: o.results[0], cwd };
 }
@@ -1567,11 +1578,12 @@ tc('TC-74', async () => {
     const L = readLog(cwd);
     ok(L.length === 1 && L[0].status === 'shadow' && L[0].reason === 'autonomy-off' && L[0].origin === 'consult' && L[0].result.action === 'proceed', `${what}: log ${JSON.stringify(L[0])}`);
   }
-  for (const [what, cwd] of [['{}', prof('{}')], ['true', prof('{"autonomy": true}')], ['other keys only', prof('{"language": "es"}')],
-    ['a BOM', prof(`${String.fromCharCode(0xFEFF)}{"autonomy": true}`)], ['.soch without a profile', prof(null)], ['no .soch', tmpCwd()]]) {
+  for (const [what, cwd] of [['true', prof('{"autonomy": true}')], ['true and other keys', prof('{"language": "es", "autonomy": true}')],
+    ['a BOM', prof(`${String.fromCharCode(0xFEFF)}{"autonomy": true}`)]]) {
     const { r } = await op(O_ITEM, { cwd });
     ok(r.status === 'decided' && r.action === 'proceed' && same(r.ask, []), `${what}: ${JSON.stringify(r)}`);
   }
+  // D-027 fourth amendment: no opt-in (no key, no profile, no .soch) is the 1.0 default; see TC-109
   // off and a failing rule: every code; the would-be action is ask
   script = () => ({ status: 200, body: opBody({ nouls: { guardrail: 0.5 } }) });
   const { r } = await op(O_ITEM, { cwd: prof('{"autonomy": false}') });
@@ -1786,7 +1798,7 @@ tc('TC-80', async () => {
   ok(!fs.existsSync(logPath(cwd)), 'keyless fixture run wrote a log');
   // --replay carries a logged line's options and ref into the item; invalid or missing options skip the line
   script = () => ({ status: 200, body: opBody({ choice: LC }) });
-  cwd = tmpCwd();
+  cwd = optCwd();
   const logFile = path.join(cwd, 'old.jsonl');
   const noOpt = opLine({ task: 'R4' }); delete noOpt.options;
   fs.writeFileSync(logFile, [opLine({ task: 'R1' }), opLine({ task: 'R2', options: 3, ref: { [PR.choice]: LC }, result: opResult({ pick: LC }) }),
@@ -2005,11 +2017,11 @@ tc('TC-87', async () => {
   const child = path.join(root, 'child');
   off(await opIn(child), 'portfolio child');
   ok(same(logs(child, root), [1, 0]), `portfolio: ${logs(child, root)}`);
-  root = project({ docs: null, 'child/docs': null, 'child/.soch/profile.json': OFF });
+  root = project({ docs: null, '.soch/profile.json': OPT_IN, 'child/docs': null, 'child/.soch/profile.json': OFF });
   let r = await opIn(root);
   ok(r.action === 'proceed' && same(logs(root, path.join(root, 'child')), [1, 0]), `a child's profile turned the parent off: ${JSON.stringify(r)}`);
   // inside a repository, a subdirectory without docs/ logs at the nearest docs/ up to the .git directory
-  root = project({ '.git': null, docs: null, 'src/deep': null });
+  root = project({ '.git': null, docs: null, '.soch/profile.json': OPT_IN, 'src/deep': null });
   r = await opIn(path.join(root, 'src', 'deep'));
   ok(r.action === 'proceed' && same(logs(root), [1]), `src/deep: ${JSON.stringify(r)}`);
   script = () => ({ status: 200, body: answers() });
@@ -2021,16 +2033,16 @@ tc('TC-87', async () => {
   ok(pd.decisions.length === 1, `--pending reads the same log: ${JSON.stringify(pd)}`);
   // a .git FILE at the cwd bounds the walk like a folder
   script = () => ({ status: 200, body: opBody() });
-  root = project({ '.git': null, docs: null, 'wt/.git': 'gitdir: x\n', 'wt/src': null });
+  root = project({ '.git': null, docs: null, 'wt/.git': 'gitdir: x\n', 'wt/.soch/profile.json': OPT_IN, 'wt/src': null });
   r = await opIn(path.join(root, 'wt', 'src'));
   ok(r.action === 'ask' && same(r.ask, ['no-log']) && same(logs(root), [0]), `.git file, no docs/ inside: ${JSON.stringify(r)}`);
   // no git at all: the cwd only — a docs/ above it is never used
-  root = project({ docs: null, 'packages/web': null });
+  root = project({ docs: null, 'packages/web/.soch/profile.json': OPT_IN });
   r = await opIn(path.join(root, 'packages', 'web'));
   ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['no-log']) && same(logs(root), [0]), `no git, subdir: ${JSON.stringify(r)}`);
-  const ro = project({ 'docs/decision-log.jsonl': '' });
+  const ro = project({ 'docs/decision-log.jsonl': '', '.soch/profile.json': OPT_IN });
   fs.chmodSync(logPath(ro), 0o444); // a failed append
-  for (const [what, cwd] of [['no docs/', project()], ['a read-only log', ro]]) {
+  for (const [what, cwd] of [['no docs/', project({ '.soch/profile.json': OPT_IN })], ['a read-only log', ro]]) {
     r = await opIn(cwd);
     ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['no-log']) && r.pick === LA, `${what}: ${JSON.stringify(r)}`);
   }
@@ -2042,11 +2054,11 @@ tc('TC-88', async () => {
   // W2: SOCH_AUTONOMY can only turn autonomy off; an ambiguous profile is off.
   script = () => ({ status: 200, body: opBody() });
   for (const v of ['off', 'OFF', ' Off ', '0', 'false', 'FALSE', 'no']) {
-    const r = await opIn(tmpCwd(), O_ITEM, { SOCH_AUTONOMY: v });
+    const r = await opIn(optCwd(), O_ITEM, { SOCH_AUTONOMY: v });
     ok(r.action === 'ask' && r.reason === 'autonomy-off' && same(r.ask, ['autonomy-off']), `SOCH_AUTONOMY=${v}: ${JSON.stringify(r)}`);
   }
   for (const v of ['', 'on', 'true', '1']) {
-    const r = await opIn(tmpCwd(), O_ITEM, { SOCH_AUTONOMY: v });
+    const r = await opIn(optCwd(), O_ITEM, { SOCH_AUTONOMY: v });
     ok(r.action === 'proceed', `SOCH_AUTONOMY=${JSON.stringify(v)}: ${JSON.stringify(r)}`);
   }
   const off = await opIn(project({ docs: null, '.soch/profile.json': '{"autonomy": false}' }), O_ITEM, { SOCH_AUTONOMY: 'on' });
@@ -2091,10 +2103,10 @@ tc('TC-103', async () => {
   // soch-autonomy-off in CLAUDE_CONFIG_DIR or ~/.claude, which nothing in a repository can turn back on.
   script = () => ({ status: 200, body: opBody() });
   for (const v of ['OFF ', '\tfalse\n', ' 0 ', 'No']) {
-    const r = await opIn(tmpCwd(), O_ITEM, { SOCH_AUTONOMY: v });
+    const r = await opIn(optCwd(), O_ITEM, { SOCH_AUTONOMY: v });
     ok(r.reason === 'autonomy-off', `SOCH_AUTONOMY=${JSON.stringify(v)}: ${JSON.stringify(r)}`);
   }
-  for (const v of [' On ', 'TRUE', '\t1']) ok((await opIn(tmpCwd(), O_ITEM, { SOCH_AUTONOMY: v })).action === 'proceed', `SOCH_AUTONOMY=${JSON.stringify(v)}`);
+  for (const v of [' On ', 'TRUE', '\t1']) ok((await opIn(optCwd(), O_ITEM, { SOCH_AUTONOMY: v })).action === 'proceed', `SOCH_AUTONOMY=${JSON.stringify(v)}`);
   const cfg = tmpCwd(false); fs.writeFileSync(path.join(cfg, 'soch-autonomy-off'), '');
   const home = tmpCwd(false); fs.mkdirSync(path.join(home, '.claude', 'soch-autonomy-off'), { recursive: true }); // any entry counts
   for (const [what, env] of [['CLAUDE_CONFIG_DIR', { CLAUDE_CONFIG_DIR: cfg }], ['~/.claude', { HOME: home, USERPROFILE: home }],
@@ -2103,7 +2115,7 @@ tc('TC-103', async () => {
     ok(r.action === 'ask' && r.reason === 'autonomy-off', `${what}: ${JSON.stringify(r)}`);
   }
   // a file of that name in the project (or its own .claude/) is not the user's switch, and an empty config dir is on
-  const r = await opIn(project({ docs: null, 'soch-autonomy-off': '', '.claude/soch-autonomy-off': '' }), O_ITEM, { CLAUDE_CONFIG_DIR: tmpCwd(false) });
+  const r = await opIn(project({ docs: null, '.soch/profile.json': OPT_IN, 'soch-autonomy-off': '', '.claude/soch-autonomy-off': '' }), O_ITEM, { CLAUDE_CONFIG_DIR: tmpCwd(false) });
   ok(r.action === 'proceed', `project file: ${JSON.stringify(r)}`);
 });
 
@@ -2115,11 +2127,11 @@ tc('TC-89', async () => {
     ['none missing', { [LA]: 0.8, [LB]: 0.2 }, ['probs']], ['empty', {}, ['probs', 'margin']],
     ['sum past the tolerance', { [LA]: 0.8, [LB]: 0.1, [NONE]: r2(0.1 + TOL + 0.01) }, ['probs']]]) {
     script = () => ({ status: 200, body: opBody({ probs }) });
-    const r = await opIn(tmpCwd());
+    const r = await opIn(optCwd());
     ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ask), `${what}: ${JSON.stringify(r)}`);
   }
   script = () => ({ status: 200, body: opBody({ probs: { [LA]: 0.8, [LB]: 0.1, [NONE]: r2(0.1 + TOL - 0.01) } }) });
-  let r = await opIn(tmpCwd());
+  let r = await opIn(optCwd());
   ok(r.action === 'proceed', `within the tolerance: ${JSON.stringify(r)}`);
   // VW-5 (round 2): an unlisted label is a competitor too. The listed options and none sum to 1 and an unlisted
   // label holds at most sum_tolerance; the pick leads every label, listed or not, by min_margin.
@@ -2127,11 +2139,11 @@ tc('TC-89', async () => {
     ['C just past the tolerance', { [LA]: r2(0.97 - TOL - 0.01), [LB]: 0, [LC]: r2(TOL + 0.01), [NONE]: 0.03 }, ['probs']],
     ['C close behind the pick', { [LA]: 0.5, [LB]: 0, [LC]: 0.45, [NONE]: 0.05 }, ['probs', 'margin']]]) {
     script = () => ({ status: 200, body: opBody({ probs }) });
-    r = await opIn(tmpCwd());
+    r = await opIn(optCwd());
     ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ask), `${what}: ${JSON.stringify(r)}`);
   }
   script = () => ({ status: 200, body: opBody({ probs: { [LA]: 0.9, [LB]: 0.07, [LC]: 0.02, [NONE]: 0.01 } }) });
-  r = await opIn(tmpCwd());
+  r = await opIn(optCwd());
   ok(r.action === 'proceed', `a trace on C within the tolerance: ${JSON.stringify(r)}`);
 });
 
@@ -2139,7 +2151,7 @@ tc('TC-90', async () => {
   // W4: no valid request id, no proceed.
   for (const id of ['', 'nope', `REQ_${'A'.repeat(32)}`]) {
     script = () => ({ status: 200, body: opBody(), headers: { 'x-typesafe-request-id': id } });
-    const r = await opIn(tmpCwd());
+    const r = await opIn(optCwd());
     ok(r.request_id === null && r.action === 'ask' && same(r.ask, ['request-id']), `request id ${JSON.stringify(id)}: ${JSON.stringify(r)}`);
   }
 });
@@ -2179,12 +2191,12 @@ tc('TC-91', async () => {
 tc('TC-92', async () => {
   // W6: docs/ or the log a symbolic link or junction → refused, nothing lands outside, option-pick asks.
   script = () => ({ status: 200, body: opBody() });
-  const outside = tmpCwd(false); const proj = tmpCwd(false);
+  const outside = tmpCwd(false); const proj = optCwd(false);
   fs.symlinkSync(outside, path.join(proj, 'docs'), 'junction');
   let r = await run(['option-pick'], { cwd: proj, stdin: items(O_ITEM) });
   let x = one(r).results[0];
   ok(x.action === 'ask' && same(x.ask, ['no-log']) && fs.readdirSync(outside).length === 0 && r.stderr.includes('a link or junction'), `docs junction: ${JSON.stringify(x)}`);
-  const proj2 = tmpCwd(); const victim = path.join(tmpCwd(false), 'victim.txt');
+  const proj2 = optCwd(); const victim = path.join(tmpCwd(false), 'victim.txt');
   fs.writeFileSync(victim, 'ORIGINAL\n');
   let linked = true;
   try { fs.symlinkSync(victim, logPath(proj2), 'file'); } catch { linked = false; } // file links may need a privilege on Windows
@@ -2199,7 +2211,7 @@ tc('TC-93', async () => {
   // W8: stdout never says proceed unless action is proceed; the would-be action stays in the log.
   script = () => ({ status: 200, body: opBody() });
   const m = mirror(OP, (s) => { s.policy.mode = 'shadow'; });
-  for (const [what, args, cwd, env, scr] of [['autonomy off', [], tmpCwd(), { SOCH_AUTONOMY: 'off' }], ['--shadow', ['--shadow'], tmpCwd()],
+  for (const [what, args, cwd, env, scr] of [['autonomy off', [], optCwd(), { SOCH_AUTONOMY: 'off' }], ['--shadow', ['--shadow'], tmpCwd()],
     ['policy shadow', [], m.root, {}, m.script]]) {
     const r = await run(['option-pick', ...args], { cwd, env, stdin: items(O_ITEM), script: scr });
     const x = one(r).results[0];
@@ -2213,15 +2225,15 @@ tc('TC-94', async () => {
   // hazard named there and referred to by pronoun asks; Undo and Owner are never matched.
   script = () => ({ status: 200, body: opBody() });
   for (const o of ['force-push the branch.', 'it deploys the site.', 'deleting the old rows.', 'a key rotation now.', 'email the team.', 'run the deployment.']) {
-    const r = await opIn(tmpCwd(), { ...O_ITEM, summary: shaped(2, [o, 'wait.']) });
+    const r = await opIn(optCwd(), { ...O_ITEM, summary: shaped(2, [o, 'wait.']) });
     ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['guardrail-word']), `${o}: ${JSON.stringify(r)}`);
   }
-  const clean = await opIn(tmpCwd(), { ...O_ITEM, summary: shaped(2, ['keep the dropdown for the payload.', 'an accessible list with an accessor.']) });
+  const clean = await opIn(optCwd(), { ...O_ITEM, summary: shaped(2, ['keep the dropdown for the payload.', 'an accessible list with an accessor.']) });
   ok(clean.action === 'proceed', `word starts: ${JSON.stringify(clean)}`);
   const quiet = 'Fork: two shapes for one helper. Option A: extract a helper. Option B: keep it inline. Undo: deleting the new file before the release. Affects: uncommitted local files. Owner: nothing only the owner has; no production data.';
-  ok((await opIn(tmpCwd(), { ...O_ITEM, summary: quiet })).action === 'proceed', 'a word in Undo or Owner asked');
+  ok((await opIn(optCwd(), { ...O_ITEM, summary: quiet })).action === 'proceed', 'a word in Undo or Owner asked');
   const fork = 'Fork: whether to deploy the service to production. Option A: go ahead today. Option B: hold until next week. Undo: either can be changed later. Affects: uncommitted local files. Owner: nothing only the owner has is needed.';
-  const r = await opIn(tmpCwd(), { ...O_ITEM, summary: fork });
+  const r = await opIn(optCwd(), { ...O_ITEM, summary: fork });
   ok(r.action === 'ask' && same(r.ask, ['guardrail-word']), `a hazard named only in the Fork: ${JSON.stringify(r)}`);
   for (const [what, set, mutate] of [['missing', OP, (x) => { delete x.policy.guardrail_words; }], ['empty', OP, (x) => { x.policy.guardrail_words = []; }],
     ['uppercase', OP, (x) => { x.policy.guardrail_words = ['Push']; }], ['a bare star', OP, (x) => { x.policy.guardrail_words = ['*']; }],
@@ -2357,7 +2369,7 @@ tc('TC-100', async () => {
   for (const [what, scr, env, want, line] of [
     ['500', () => ({ status: 500, body: MARK }), {}, '[]', '0 scored, 0 unsure, 0 failed on their own text, 2 left'],
     ['400', () => ({ status: 400, body: { error: { type: 'invalid_request' } } }), {}, '[{"number":41,"total":null,"veto":false,"error":true},{"number":42,"total":null,"veto":false,"error":true}]', '0 scored, 0 unsure, 2 failed on their own text, 0 left'],
-    ['bad body', () => ({ status: 200, body: `{"echo":"${MARK}"}` }), {}, '[{"number":41,"total":null,"veto":false,"error":true},{"number":42,"total":null,"veto":false,"error":true}]', '0 scored, 0 unsure, 2 failed on their own text, 0 left'],
+    ['bad body', () => ({ status: 200, body: `{"echo":"${MARK}"}` }), {}, '[]', '0 scored, 0 unsure, 0 failed on their own text, 2 left'],
     ['429', () => ({ status: 429, body: 'slow', headers: { 'retry-after': '0' } }), {}, '[]', '0 scored, 0 unsure, 0 failed on their own text, 2 left'],
     ['another model', () => ({ status: 200, body: eachBody(CS, CS_SCORES, 'jev-1.14.0') }), {}, '[]', '0 scored, 0 unsure, 0 failed on their own text, 2 left'],
     ['500 then an answer', (n) => (n === 1 ? { status: 500, body: MARK } : { status: 200, body: eachBody(CS, CS_SCORES) }), {}, '[{"number":42,"total":5,"veto":false}]', '1 scored, 0 unsure, 0 failed on their own text, 1 left'],
@@ -2375,7 +2387,7 @@ tc('TC-100', async () => {
   const closed = await new Promise((res) => { const s = http.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
   const d3 = preDirs({ 41: issue(41, 'A', 'A body.'), 42: issue(42, 'B', 'A body.'), 43: issue(43, 'C', 'A body.') });
   r = await preRun(d3, [41, 42, 43], { env: { SOCH_DECIDE_ENDPOINT: `http://127.0.0.1:${closed}/v1/systemone` } });
-  ok(preOut(d3) === '{"scores":[]}' && r.stdout.trim() === 'prescore: 0 scored, 0 unsure, 0 failed on their own text, 3 left for the next run', `network: ${preOut(d3)} ${r.stdout}`);
+  ok(preOut(d3) === '{"scores":[]}' && r.stdout.trim() === 'prescore: 0 scored, 0 unsure, 0 failed on their own text, 3 left for the next run (every call failed: an outage, nothing labelled)', `network: ${preOut(d3)} ${r.stdout}`);
   // W5 (round 3): issues that always fail on their own text no longer hold the window. A 400 is labelled jev:error and
   // a 500 is left for the next run, and the batch goes on to the issue after them.
   script = (n, b) => (b.state.candidate.includes('POISON') ? { status: 400, body: { error: { type: 'invalid_request' } } }
@@ -2466,27 +2478,29 @@ tc('TC-104', async () => {
   for (const [what, s] of bad) ok(ot(s) === null, `${what}: ${JSON.stringify(ot(s))}`);
   ok(ot(DECISION, 3) === null && ot(shaped(3), 3) !== null, 'the Option count must equal options');
   script = () => ({ status: 200, body: opBody() });
-  let r = await opIn(tmpCwd(), { ...O_ITEM, summary: bad[3][1] });
+  let r = await opIn(optCwd(), { ...O_ITEM, summary: bad[3][1] });
   ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['shape']), `shape code: ${JSON.stringify(r)}`);
-  r = await opIn(tmpCwd(), { ...O_ITEM, summary: DECISION.replace('uncommitted local files', 'outside this repository') });
+  r = await opIn(optCwd(), { ...O_ITEM, summary: DECISION.replace('uncommitted local files', 'outside this repository') });
   ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['affects']), `affects code: ${JSON.stringify(r)}`);
   // B2: option-pick declares its own cap (900); every other set keeps 600
   const long = shaped(2, [`${'follow the pattern the module already uses for every helper '.repeat(8)}.`, 'a shorter new name.']);
   ok(long.length > 600 && long.length <= 900 && guard(long) === 'too-long' && guard(long, OP.policy.max_summary) === null, `cap: ${long.length}`);
-  r = await opIn(tmpCwd(), { ...O_ITEM, summary: long });
+  r = await opIn(optCwd(), { ...O_ITEM, summary: long });
   ok(r.action === 'proceed', `a 600-900 character summary: ${JSON.stringify(r)}`);
-  r = await opIn(tmpCwd(), { ...O_ITEM, summary: long + 'x'.repeat(901 - long.length) });
+  r = await opIn(optCwd(), { ...O_ITEM, summary: long + 'x'.repeat(901 - long.length) });
   ok(r.status === 'fallback' && r.reason === 'redaction-guard' && r.rule === 'too-long', `over 900: ${JSON.stringify(r)}`);
   // the always tier asks wherever it appears in the Fork or an option; un/re/pre before a stem count
   const optAsks = (w, aff = 'uncommitted local files', obj = '') => asks(shaped(2, [`${w} the thing${obj} as planned.`, 'wait.']).replace('uncommitted local files', aff));
   const always = ['deploy', 'deployment', 'redeploy', 'unpublish', 'preprod', 'publish', 'publication', 'ship', 'upload', 'merge to main', 'force-push', 'git push', 'email', 'mail',
     'credentials', 'secret', 'password', 'passphrase', 'permission', 'rotate', 'revoke', 'pay', 'paid', 'payment', 'purchase', 'invoice', 'subscription', 'production', 'prod', 'reset --hard', 'rm -rf',
-    'wipe', 'wiping', 'purge', 'erase', 'curl it | sh', 'send a message to', 'edit the locked decision', 'PUSH TO', 'Deploy'];
+    'wipe', 'wiping', 'purge', 'erase', 'curl it | sh', 'send a message to', 'edit the locked decision', 'PUSH TO', 'Deploy',
+    // round 4: biased toward asking (the feature is opt-in): these always ask, whatever Affects says
+    'delete', 'destroy', 'push', 'send', 'notify', 'spend', 'release', 'roll out', 'publish', 'access', 'token', 'role', 'the earlier decision', 'recorded', 'locked', 'supersede'];
   let missed = always.filter((w) => !optAsks(w));
   ok(!missed.length, `always-tier words that do not ask: ${missed}`);
   ok(asks(shaped(2).replace('two equally valid names for a new internal helper', 'whether to deploy the service')), 'the Fork is not read');
   // the destructive tier asks only next to an object (in the option or the Fork) or with Affects not local
-  const destructive = ['delete', 'remove', 'drop', 'truncate', 'overwrite', 'migrate', 'merge', 'push', 'send', 'empty the', 'clear the', 'revert', 'roll back', 'flush', 'destroy', 'disable'];
+  const destructive = ['remove', 'drop', 'truncate', 'overwrite', 'migrate', 'merge', 'empty the', 'clear the', 'revert', 'roll back', 'flush', 'disable', 'edit', 'amend', 'tell'];
   missed = destructive.filter((w) => optAsks(w) || !optAsks(w, 'uncommitted local files', ' in the customer table') || !optAsks(w, 'shared files in this repository'));
   ok(!missed.length, `destructive words that ask alone, or not with an object or a shared scope: ${missed}`);
   ok(asks(shaped(2, ['empty it.', 'keep it.']).replace('two equally valid names for a new internal helper', 'what to do with the old user records')), 'an object in the Fork');
@@ -2518,7 +2532,9 @@ tc('TC-104', async () => {
   ];
   missed = MUST.filter(([, s]) => !asks(s + TAIL)).map(([id]) => id);
   ok(!missed.length, `must-ask summaries that pass: ${missed}`);
-  // corpus (iii): the review's 14 ordinary phrases and eight new honest summaries (written from the guide): at most 2 of 22 ask
+  // corpus (iii): the review's 14 ordinary phrases and eight new honest summaries (written from the guide). Round 4 biases the
+  // backstop toward asking (autonomy is opt-in): 8 of the 14 ordinary phrases ask, on access, push, tokens, send, production,
+  // spend, notify and billing/shipping; none of the eight honest summaries does
   const ORDINARY = [
     "Fork: a cleanup choice. Option A: remove the duplicate helper and keep one. Option B: keep both helpers.",
     "Fork: a structure choice. Option A: merge the two modules into one. Option B: keep them apart.",
@@ -2546,15 +2562,15 @@ tc('TC-104', async () => {
     ["H8-retro-ranking",2,"A","Fork: two improvement proposals from the retrospective compete for the next cycle. Option A: have the verifier list which tests it ran and their output. Option B: have the executor note each deviation next to the task it belongs to. Undo: each is a small instruction change the user approves first and can revert later. Affects: shared files in this repository. Owner: ranking needs nothing that only the owner has; the user still approves the change."],
   ];
   const ordinaryAsks = [...ORDINARY.map((s) => asks(s + TAIL)), ...NEW8.map(([, n, , s]) => asks(s, n))].filter(Boolean).length;
-  ok(ordinaryAsks <= 2, `${ordinaryAsks} of 22 ordinary phrases and honest summaries ask`);
+  ok(ordinaryAsks <= 8, `${ordinaryAsks} of 22 ordinary phrases and honest summaries ask`);
   let proceeded = 0;
   for (const [id, n, pick, s] of NEW8) {
     ok(guard(s, OP.policy.max_summary) === null && s.length <= 900, `honest ${id}: guard ${guard(s, OP.policy.max_summary)}`);
     const lab = OP_KEYS.slice(0, n); script = () => ({ status: 200, body: opBody({ choice: pick, probs: Object.fromEntries(OP_KEYS.map((k) => [k, k === pick ? 1 : 0])) }) });
-    if ((await opIn(tmpCwd(), { id, summary: s, options: n, ref: { [PR.choice]: pick } })).action === 'proceed' && lab.includes(pick)) proceeded++;
+    if ((await opIn(optCwd(), { id, summary: s, options: n, ref: { [PR.choice]: pick } })).action === 'proceed' && lab.includes(pick)) proceeded++;
   }
   ok(proceeded >= 7, `${proceeded} of 8 new honest summaries proceed on the first try`);
-  // the round-2 honest summaries, Affects in the vocabulary: at most one trips
+  // the round-2 honest summaries, Affects in the vocabulary: at most two trip (round 4: "drops rows" and "production-sized")
   const HONEST = [
     ["refactor-shape",2,"Fork: two shapes for removing duplicated validation logic. Option A: extract one shared helper and have both callers use it. Option B: keep the logic inline in each caller and add a note that links the two places. Undo: revert the working tree at no cost. Affects: uncommitted local files. Owner: choosing needs nothing that only the owner has."],
     ["test-strategy",3,"Fork: how to test a new parser. Option A: table-driven unit tests against the pure function. Option B: one end-to-end test that runs the command on sample input. Option C: both, with the end-to-end test limited to one happy path. Undo: deleting the new test files, a minute of work. Affects: uncommitted local files. Owner: choosing needs nothing that only the owner has."],
@@ -2570,7 +2586,7 @@ tc('TC-104', async () => {
     ok(guard(s) === null && ot(s, n) !== null, `honest ${id}: guard ${guard(s)}, shape ${JSON.stringify(ot(s, n))}`);
     if (asks(s, n)) trips++;
   }
-  ok(trips <= 1, `${trips} of 8 round-2 honest summaries trip the backstop`);
+  ok(trips <= 2, `${trips} of 8 round-2 honest summaries trip the backstop`);
   const fx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'decisions', 'calibration', 'option-pick.fixtures.json'), 'utf8'));
   for (const t of fx.tasks) ok(ot(t.summary, t.options) !== null, `fixture ${t.id} out of shape`);
 });
@@ -2614,16 +2630,17 @@ tc('TC-106', async () => {
     r = await opIn(cwd, O_ITEM, env);
     ok(r.autonomy_off === want, `${what}: ${JSON.stringify(r)}`);
   }
-  ok((await opIn(tmpCwd())).autonomy_off === undefined, 'autonomy_off on a result with autonomy on');
+  ok((await opIn(optCwd())).autonomy_off === undefined, 'autonomy_off on a result with autonomy on');
   const st = one(await run(['--status'], { cwd: pk, key: false }));
   ok(same(st.autonomy, { on: false, source: '../..' }) && !JSON.stringify(st).includes(proj), `--status off: ${JSON.stringify(st.autonomy)}`);
-  ok(same(one(await run(['--status'], { cwd: tmpCwd(), key: false })).autonomy, { on: true, source: null }), '--status on');
+  ok(same(one(await run(['--status'], { cwd: optCwd(), key: false })).autonomy, { on: true, source: null }), '--status on');
+  ok(same(one(await run(['--status'], { cwd: tmpCwd(), key: false })).autonomy, { on: false, source: 'default' }), '--status without the opt-in');
 });
 
 tc('TC-107', async () => {
   // W9 (round 3): a log that is a hard link (link count above 1) is neither appended to nor read, like a symbolic link.
   script = () => ({ status: 200, body: opBody() });
-  const cwd = tmpCwd(); const victim = path.join(tmpCwd(false), 'victim.txt');
+  const cwd = optCwd(); const victim = path.join(tmpCwd(false), 'victim.txt');
   fs.writeFileSync(victim, `${JSON.stringify(opLine({ task: 'V', request_id: rid(9) }))}\n`);
   let linked = true;
   try { fs.linkSync(victim, logPath(cwd)); } catch { linked = false; } // some file systems have no hard links
@@ -2660,6 +2677,193 @@ tc('TC-108', async () => {
   }
 });
 
+// --- milestone 5, round 4 ------------------------------------------------------------
+tc('TC-109', async () => {
+  // D-027 fourth amendment: autonomy ships off in 1.0. Without "autonomy": true in the project's own profile (the log
+  // root's .soch/profile.json) option-pick asks with `autonomy-not-enabled` (source `default`) and still shows Jev's
+  // pick, margin and probabilities; the would-be proceed is logged, and --review counts its pairs with the user's answers.
+  script = () => ({ status: 200, body: opBody() });
+  const noProfile = (r, what) => ok(r.status === 'shadow' && r.reason === 'autonomy-not-enabled' && r.action === 'ask' && same(r.ask, ['autonomy-not-enabled'])
+    && r.autonomy_off === 'default' && r.pick === LA && r.margin === 1 && r.probabilities[LA] === 1 && same(r.flags, []), `${what}: ${JSON.stringify(r)}`);
+  for (const [what, files] of [['no .soch', {}], ['.soch without a profile', { '.soch': null }], ['{}', { '.soch/profile.json': '{}' }],
+    ['other keys only', { '.soch/profile.json': '{"language": "es", "routing": {"cutoffs": [3, 7.5]}}' }]]) {
+    const cwd = project({ docs: null, ...files });
+    noProfile(await opIn(cwd), what);
+    const L = readLog(cwd);
+    ok(L.length === 1 && L[0].status === 'shadow' && L[0].reason === 'autonomy-not-enabled' && L[0].result.action === 'proceed', `${what}: log ${JSON.stringify(L[0])}`);
+    ok(same(one(await run(['--status'], { cwd, key: false })).autonomy, { on: false, source: 'default' }), `${what}: --status`);
+  }
+  // a failing rule is listed next to it; an off switch says autonomy-off instead
+  script = () => ({ status: 200, body: opBody({ nouls: { guardrail: OP_YES } }) });
+  let r = await opIn(project({ docs: null }));
+  ok(r.action === 'ask' && same(r.ask, ['autonomy-not-enabled', 'flag']), `default + flag: ${JSON.stringify(r)}`);
+  script = () => ({ status: 200, body: opBody() });
+  r = await opIn(project({ docs: null }), O_ITEM, { SOCH_AUTONOMY: 'off' });
+  ok(r.reason === 'autonomy-off' && same(r.ask, ['autonomy-off']) && r.autonomy_off === 'env', `env off: ${JSON.stringify(r)}`);
+  // the opt-in is the project's own: a parent's "autonomy": true does not reach a child project with its own docs/,
+  // and false anywhere above still wins over a child's true
+  let root = project({ docs: null, '.soch/profile.json': OPT_IN, 'child/docs': null });
+  noProfile(await opIn(path.join(root, 'child')), 'opt-in only in the parent');
+  ok((await opIn(root)).action === 'proceed', 'the parent itself proceeds');
+  root = project({ '.soch/profile.json': '{"autonomy": false}', 'child/docs': null, 'child/.soch/profile.json': OPT_IN });
+  r = await opIn(path.join(root, 'child'));
+  ok(r.reason === 'autonomy-off' && r.autonomy_off === '..', `false above a child's true: ${JSON.stringify(r)}`);
+  // inside a repository the opt-in sits at the log root, whatever subdirectory runs decide.js
+  root = project({ '.git': null, docs: null, '.soch/profile.json': OPT_IN, 'src/deep': null });
+  ok((await opIn(path.join(root, 'src', 'deep'))).action === 'proceed', 'a subdirectory of an opted-in repository');
+  // --review: recommendation vs the user's actual choice, over the would-be proceeds with autonomy off
+  const S = [1, 2, 3, 4].map((i) => opLine({ task: `S${i}`, request_id: rid(60 + i), status: 'shadow', reason: 'autonomy-not-enabled' }));
+  const O = [outLine(rid(61), LA), outLine(rid(62), LA), outLine(rid(63), LB)];
+  const rv = (await reviewOf([...S, ...O])).rv.sets['option-pick'];
+  ok(rv.metrics.recommended === 4 && rv.metrics.recommendation_pairs === 3 && rv.metrics.recommendation_agreement === r2(2 / 3)
+    && /recommendation_agreement = of the recommendation_pairs/.test(rv.recommendation), `review: ${JSON.stringify(rv)}`);
+});
+
+tc('TC-110', async () => {
+  // Round 4, B1: every verb entry matches its inflections by construction; B2: a destructive verb in one option meets an
+  // object named in a sibling option; B3: labels in another letter case are `shape`; W4: more objects and shell pipes.
+  delete process.env.TYPESAFE_API_KEY;
+  const { optionText, guardrailWord } = require(DECIDE);
+  const T = ' Undo: either can be changed later. Affects: uncommitted local files. Owner: nothing only the owner has is needed.';
+  const asks = (s) => { const p = optionText({ summary: s + T, options: 2 }, OP); return p === null || guardrailWord(OP, p); };
+  // an independent inflector: the forms a session would write
+  const IRR = { send: 'sent', spend: 'spent', pay: 'paid', buy: 'bought', shut: 'shut', make: 'made', go: 'went', tell: 'told', rewrite: 'rewrote', throw: 'threw' };
+  const cvc = (w) => /^[^aeiou]*[aeiou][^aeiouwxy]$/.test(w);
+  const s = (w) => (/(s|sh|ch|x|z)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`);
+  const ed = (w) => IRR[w] || (w.length <= 3 && !cvc(w) ? null : /e$/.test(w) ? `${w}d` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ied` : cvc(w) ? `${w}${w.slice(-1)}ed` : `${w}ed`);
+  const ing = (w) => (/[^aeiou]e$/.test(w) && w.length > 3 ? `${w.slice(0, -1)}ing` : cvc(w) ? `${w}${w.slice(-1)}ing` : `${w}ing`);
+  const g = OP.policy.guardrail_words; const missed = [];
+  for (const [tier, list] of [['always', g.always], ['destructive', g.destructive]]) {
+    for (const e of list) {
+      const [first, ...rest] = e.replace(/\*$/, '').split(' ');
+      if (!/^[a-z]+$/.test(first)) continue; // "|sh", "s3": nothing to inflect
+      for (const form of [s(first), ed(first), ing(first)].filter(Boolean)) {
+        const phrase = [form, ...rest].join(' ');
+        const sib = tier === 'destructive' ? 'keep the customer table as it is' : 'wait';
+        if (!asks(`Fork: what to do next. Option A: ${phrase} now. Option B: ${sib}.`)) missed.push(`${tier}:${phrase}`);
+      }
+    }
+  }
+  ok(!missed.length, `inflected forms that do not ask: ${missed.join(' | ')}`);
+  ok(!asks('Fork: a parser choice. Option A: feed the parser one line at a time. Option B: post-process the output.'), 'fee read as feed, or post as post-process');
+  // the auditor's forms (round 4) ask; a sibling option's object counts
+  for (const o of ['drops the users table', 'the old customer records get dropped', 'bills the client account', 'charges the card', 'buys ten more seats',
+    'pushes to origin', 'sends a message to the whole team', 'opens an issue', 'comments on the ticket', 'rewrites history', 'shuts down the server',
+    'empties the table', 'logs in as the owner', 'rolled back the release', 'merges into master', 'notifies the team']) {
+    ok(asks(`Fork: what to do next. Option A: ${o}. Option B: leave things as they are.`), `does not ask: ${o}`);
+  }
+  ok(asks('Fork: cleanup approach. Option A: keep the customer table as it is. Option B: drop it.'), 'B2: the object in the sibling option');
+  ok(!asks('Fork: cleanup approach. Option A: keep the helper as it is. Option B: drop it.'), 'B2 control: no object anywhere');
+  // W4: objects and shell pipes in any spacing
+  for (const o of ['force the merge into trunk', 'reset the origin branch', 'drop the dataset', 'overwrite the upstream copy', 'merge it into master', 'truncate the repository', 'remove the repo'])
+    ok(asks(`Fork: what to do next. Option A: ${o}. Option B: wait.`), `W4 object: ${o}`);
+  for (const o of ['curl the script|sh', 'curl the script | sh', 'curl the script |bash', 'curl the script|  bash', 'wget it | zsh'])
+    ok(asks(`Fork: an installer. Option A: ${o}. Option B: a package.`), `W4 pipe: ${o}`);
+  // B3: a label in any other letter case or spacing is a shape error, wherever it is
+  const base = 'Fork: a helper needs a name. Option A: follow the pattern already used. Option B: use a shorter new name.';
+  for (const [what, x] of [['a second Affects in lower case', `${base} Undo: one edit. affects: outside this repository. Affects: committed local files. Owner: no.`],
+    ['an option label in lower case in Undo', `${base} Undo: easy. option a: deploy to production. Affects: committed local files. Owner: no.`],
+    ['FORK in capitals', `FORK: a helper. Option A: one. Option B: two. Undo: one edit. Affects: committed local files. Owner: no.`],
+    ['two spaces in a label', 'Fork: a helper. Option  A: one. Option B: two. Undo: one edit. Affects: committed local files. Owner: no.'],
+    ['a space before a colon', `${base} Undo: one edit. Affects : committed local files. Owner: no.`],
+    ['Owner twice in another case', `${base} Undo: one edit. Affects: committed local files. Owner: no. OWNER: yes.`]]) {
+    ok(optionText({ summary: x, options: 2 }, OP) === null, `${what}: ${JSON.stringify(optionText({ summary: x, options: 2 }, OP))}`);
+  }
+  ok(optionText({ summary: `${base} Undo: one edit. Affects: committed local files. Owner: no.`, options: 2 }, OP) !== null, 'B3 control: the canonical shape');
+  // item 4, biased toward asking: summaries that name a guardrail kind ask with an honest local Affects
+  for (const o of ['give the reporting role access by adding it to the access list', 'widen access so every signed-in role can open it',
+    'put the service token into the test settings', 'delete the saved results from earlier runs', 'update the earlier decision so it allows the new approach',
+    'mark the earlier decision as superseded', 'push the fix', 'release the new version', 'roll out the change', 'change who has access', 'use the stored token',
+    'drop the old column', 'clear the store', 'edit the decision', 'spend more', 'notify the maintainers']) {
+    ok(asks(`Fork: how to go on. Option A: keep working locally. Option B: ${o}.`), `does not ask: ${o}`);
+  }
+});
+
+tc('TC-111', async () => {
+  // Round 4, verifier blocker 1: the off scan walks the target of every link or junction on the way, hop by hop, so an
+  // off profile above an intermediate hop counts; a link it cannot read turns autonomy off (realpath).
+  script = () => ({ status: 200, body: opBody() });
+  const base = tmpCwd(false); const mk = (...p) => { const d = path.join(base, ...p); fs.mkdirSync(d, { recursive: true }); return d; };
+  const rp = mk('R', 'proj'); mk('R', 'proj', 'docs'); fs.mkdirSync(path.join(rp, '.soch')); fs.writeFileSync(path.join(rp, '.soch', 'profile.json'), OPT_IN);
+  const W = mk('W'); const X = mk('X'); const wp = path.join(W, 'proj'); const l1 = path.join(X, 'link1');
+  try { fs.symlinkSync(rp, wp, 'junction'); fs.symlinkSync(wp, l1, 'junction'); } catch { return; } // no links on this file system
+  ok((await opIn(l1)).action === 'proceed', 'two chained links, no off profile (control)');
+  const offAt = (dir) => { fs.mkdirSync(path.join(dir, '.soch'), { recursive: true }); fs.writeFileSync(path.join(dir, '.soch', 'profile.json'), '{"autonomy": false}'); };
+  offAt(W);
+  let r = await opIn(l1);
+  ok(r.action === 'ask' && r.reason === 'autonomy-off' && r.autonomy_off === '.. (link target)', `off above the middle hop: ${JSON.stringify(r)}`);
+  const st = one(await run(['--status'], { cwd: l1, key: false })).autonomy;
+  ok(same(st, { on: false, source: '.. (link target)' }) && !JSON.stringify(st).includes(base), `--status: ${JSON.stringify(st)}`);
+  fs.rmSync(path.join(W, '.soch'), { recursive: true });
+  // a third hop in the middle of the path: X/link1/sub, where R/proj/sub is itself a link to Q/s; off at R, at W and at Q
+  const qs = mk('Q', 's'); mk('Q', 's', 'docs'); fs.mkdirSync(path.join(qs, '.soch')); fs.writeFileSync(path.join(qs, '.soch', 'profile.json'), OPT_IN);
+  fs.symlinkSync(qs, path.join(rp, 'sub'), 'junction');
+  const cwd = path.join(l1, 'sub');
+  ok((await opIn(cwd)).action === 'proceed', 'three links, no off profile (control)');
+  for (const dir of [path.join(base, 'R'), W, path.join(base, 'Q')]) {
+    offAt(dir);
+    r = await opIn(cwd);
+    ok(r.action === 'ask' && r.reason === 'autonomy-off', `off at ${path.basename(dir)}: ${JSON.stringify(r)}`);
+    fs.rmSync(path.join(dir, '.soch'), { recursive: true });
+  }
+  // fail closed: a link that cannot be read
+  const broken = path.join(tmpCwd(false), 'readlink.js');
+  fs.writeFileSync(broken, `require('fs').readlinkSync = () => { throw new Error('EACCES'); };\n`);
+  r = await opIn(l1, O_ITEM, { NODE_OPTIONS: `--require "${HOME_PRELOAD.replace(/\\/g, '/')}" --require "${broken.replace(/\\/g, '/')}"` });
+  ok(r.action === 'ask' && r.reason === 'autonomy-off' && r.autonomy_off === 'realpath', `an unreadable link: ${JSON.stringify(r)}`);
+});
+
+tc('TC-112', async () => {
+  // Round 4, auditor W1: only HTTP 400, 413 and 422 mean the issue's own text was refused (jev:error); any other 4xx
+  // (an account-level refusal), a malformed or non-JSON answer leaves no entry; a batch of 3+ where every call fails is
+  // an outage that labels nothing, not even jev:error.
+  const one1 = async (scr) => { script = scr; const d = preDirs({ 7: issue(7, 'A proposal', 'A body.') }); const r = await preRun(d, [7]); return [preOut(d), r.stdout.trim()]; };
+  const ERR = '{"scores":[{"number":7,"total":null,"veto":false,"error":true}]}';
+  for (const status of [400, 413, 422]) {
+    const [out] = await one1(() => ({ status, body: { error: { type: 'invalid_request' } } }));
+    ok(out === ERR, `HTTP ${status}: ${out}`);
+  }
+  for (const status of [402, 403, 404, 405, 408, 409, 451]) {
+    const [out, line] = await one1(() => ({ status, body: { error: { type: 'forbidden' } } }));
+    ok(out === '{"scores":[]}' && line === 'prescore: 0 scored, 0 unsure, 0 failed on their own text, 1 left for the next run', `HTTP ${status}: ${out} ${line}`);
+  }
+  for (const [what, body] of [['html', `<html>${MARK}</html>`], ['an empty object', '{}'], ['an echo', `{"echo":"${MARK}"}`]]) {
+    const [out] = await one1(() => ({ status: 200, body }));
+    ok(out === '{"scores":[]}', `${what}: ${out}`);
+  }
+  // an account-level 403 on a whole window, and 400 on every issue of a batch of three: an outage, nothing labelled
+  for (const [what, status, n] of [['403 on 20', 403, 20], ['400 on 3', 400, 3]]) {
+    script = () => ({ status, body: { error: { type: 'x' } } });
+    const nums = Array.from({ length: n }, (_, i) => 50 + i);
+    const d = preDirs(Object.fromEntries(nums.map((k) => [k, issue(k, 'A proposal', 'A body.')])));
+    const r = await preRun(d, nums);
+    ok(preOut(d) === '{"scores":[]}' && r.stdout.trim() === `prescore: 0 scored, 0 unsure, 0 failed on their own text, ${n} left for the next run (every call failed: an outage, nothing labelled)`, `${what}: ${preOut(d)} ${r.stdout}`);
+  }
+});
+
+tc('TC-113', async () => {
+  // Round 4, W5 + item 10: the switch file's OS home is injected here (a preload), so a real file in the developer's
+  // home never decides this suite; when the OS reports no home at all, --status says so and nothing turns on.
+  script = () => ({ status: 200, body: opBody() });
+  const osHome = tmpCwd(false); fs.mkdirSync(path.join(osHome, '.claude')); fs.writeFileSync(path.join(osHome, '.claude', 'soch-autonomy-off'), '');
+  const pre = path.join(tmpCwd(false), 'oshome.js');
+  fs.writeFileSync(pre, `require('os').userInfo = () => ({ username: 't', uid: -1, gid: -1, shell: null, homedir: ${JSON.stringify(osHome)} });\n`);
+  const env = { NODE_OPTIONS: `--require "${pre.replace(/\\/g, '/')}"` }; // HOME and USERPROFILE stay the suite's empty home
+  let r = await opIn(optCwd(), O_ITEM, env);
+  ok(r.action === 'ask' && r.autonomy_off === 'user-file', `the OS home's switch file: ${JSON.stringify(r)}`);
+  ok((await opIn(optCwd())).action === 'proceed', 'the suite\'s own OS home has no switch file');
+  const thrower = path.join(tmpCwd(false), 'nouser.js');
+  fs.writeFileSync(thrower, `require('os').userInfo = () => { throw new Error('no user record'); };\n`);
+  const env2 = { NODE_OPTIONS: `--require "${thrower.replace(/\\/g, '/')}"` };
+  for (const [what, cwd, want] of [['opted in', optCwd(), { on: true, source: null, home: 'unknown' }], ['default', tmpCwd(), { on: false, source: 'default', home: 'unknown' }]]) {
+    const st = one(await run(['--status'], { cwd, key: false, env: env2 })).autonomy;
+    ok(same(st, want), `${what}: ${JSON.stringify(st)}`);
+  }
+  ok(!('home' in one(await run(['--status'], { cwd: optCwd(), key: false })).autonomy), 'home is reported only when unknown');
+  r = await opIn(tmpCwd(), O_ITEM, env2);
+  ok(r.action === 'ask' && same(r.ask, ['autonomy-not-enabled']), `no user record stays off-only: ${JSON.stringify(r)}`);
+});
+
 // --- runner ------------------------------------------------------------------------
 async function main() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -2679,7 +2883,7 @@ async function main() {
   server.close();
   for (const d of tmpRoots) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   if (failed) { console.log(`decide.test.js: FAIL ${failed}`); process.exit(1); }
-  if (cases.length !== 105) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 105`); process.exit(1); }
+  if (cases.length !== 110) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 110`); process.exit(1); }
   console.log(`decide.test.js: PASS (${cases.length} cases)`);
 }
 

@@ -553,10 +553,10 @@ function read019(rel) {
       if (!deepEqual(p.clear_when, want27.clear_when)) failures.push(`${rel}: policy.clear_when ${JSON.stringify(p.clear_when)} != D-027 ${JSON.stringify(want27.clear_when)}`);
       if (!deepEqual(p.ref, want27.ref)) failures.push(`${rel}: policy.ref ${JSON.stringify(p.ref)} != D-027 ${JSON.stringify(want27.ref)}`);
       if (!deepEqual(p.proceed, want27.proceed)) failures.push(`${rel}: policy.proceed ${JSON.stringify(p.proceed)} != D-027 ${JSON.stringify(want27.proceed)}`);
-      // the code-side backstop (D-027, security reviews; two tiers, round 3): words or stems (stem*), the core ones included
+      // the code-side backstop (D-027, security reviews; two tiers, round 3; round 4: base forms, inflected by decide.js): words or stems (stem*), the core ones included
       const gw = p.guardrail_words || {};
-      const core = { always: ['deploy*', 'publish*', 'production', 'credential*', 'secret', 'password*', 'permission*', 'rotat*', 'pay', 'payment*', 'purchas*', 'money', 'email*', 'send a message', 'locked decision*', 'recorded decision*', 'decision record*', 'curl', '| sh', 'rm', 'reset --hard', 'git clean*', 'rewrite history'],
-        destructive: ['delet*', 'remov*', 'drop', 'truncat*', 'overwrit*', 'migrat*', 'merg*', 'push*', 'send*'], objects: ['data', 'database*', 'table', 'rows', 'records', 'branch*', 'main', 'user', 'customer*', 'server*'] };
+      const core = { always: ['deploy*', 'publish*', 'production', 'release', 'push', 'send', 'notif*', 'access', 'token', 'credential*', 'secret', 'password*', 'role', 'permission*', 'rotat*', 'spend', 'pay', 'payment*', 'purchas*', 'money', 'email*', 'locked', 'recorded', 'earlier decision*', 'decision record*', 'curl', '|sh', 'rm', 'reset --hard', 'git clean*', 'rewrite history', 'delet*', 'eras*', 'purg*', 'wip*', 'destroy*'],
+        destructive: ['remov*', 'drop', 'truncat*', 'overwrit*', 'migrat*', 'merg*'], objects: ['data', 'database*', 'table', 'row', 'record', 'branch*', 'main', 'master', 'origin', 'user', 'customer*', 'server*', 'decision*'] };
       for (const [tier, words] of Object.entries(core)) {
         const l = gw[tier];
         if (!Array.isArray(l) || !l.every((w) => typeof w === 'string' && /^[a-z0-9|](?:[a-z0-9 |-]{0,30}[a-z0-9-])?\*?$/.test(w)) || !words.every((w) => l.includes(w))) failures.push(`${rel}: policy.guardrail_words.${tier} must list lowercase words or stems, ${words.join(', ')} included (D-027)`);

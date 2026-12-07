@@ -9,9 +9,13 @@
  *                       public, UNTRUSTED text (issues filed by anyone but the maintainer)
  *   <out>/prescore.json {"scores":[{"number":<int>,"total":<int 0-6>|null,"veto":<bool>[,"error":true]}]}, sorted by
  *                       number: an entry for an issue Jev really answered (total null = a genuine unsure), and an
- *                       `error` entry (total null, veto false) for one whose own text was refused (HTTP 4xx) or got
- *                       a malformed answer, so it gets jev:error and leaves the window; a network, 5xx, rate-limit,
- *                       auth or model failure, a timeout or a crash leaves no entry, so the next run tries it again
+ *                       `error` entry (total null, veto false) for one whose own text was refused (HTTP 400, 413 or
+ *                       422 only), so it gets jev:error and leaves the window; any other failure — another 4xx (an
+ *                       account-level refusal such as 402, 403 or 404), a malformed or non-JSON answer, a network,
+ *                       5xx, rate-limit, auth or model failure, a timeout or a crash — leaves no entry, so the next
+ *                       run tries it again (an issue that always times out is retried on every run and holds one of
+ *                       the 20 slots). When every call of a batch of 3 or more fails, it is an outage: no entry at
+ *                       all, not even an error one, and every issue is tried again on the next run.
  *
  * The issue text goes from those files to a temporary input file and to `decide.js curate-score
  * --public --in <file>` (normalized, capped, never logged), one call per issue with its own timeout,
@@ -37,7 +41,8 @@ const MAX_FILE = 1024 * 1024;
 const VETOES = ['already_provided', 'duplicates', 'weakens_contract'];
 const SCORES = ['simplicity', 'universality', 'value'];
 const PER_CALL_MS = 60000; // one issue: decide.js's own 15 s per attempt, two retries and their waits fit
-const ISSUE_FAULT = ['http-4xx', 'bad-response']; // W5 (round 3): failures caused by the issue's own text
+const ISSUE_FAULT = [400, 413, 422]; // W1 (round 4): the HTTP statuses that mean the issue's own text was refused
+const OUTAGE_MIN = 3; // a batch of at least this many calls that all fail is an outage: nothing is labelled
 
 function usage(why) {
   process.stderr.write(`steward-prescore: ${why}\n${USAGE}\n`);
@@ -115,9 +120,10 @@ function main() {
   }
   if (!tasks.length) { write(o.out, []); console.log('prescore: 0 scored, 0 unsure, 0 left for the next run'); return; }
   // AW7/VW-8 (round 2): one call per issue, each with its own timeout. A real answer — a decided result, or a genuine
-  // unsure from answers that were not firm — gives a score entry; W5 (round 3): a failure caused by the issue's own
-  // text gives an error entry (jev:error), so an issue that always fails cannot hold the oldest-20 window; any other
-  // fallback, a timeout or a crash gives none and the issue is tried again next run. No failure stops the batch.
+  // unsure from answers that were not firm — gives a score entry; W5 (round 3), W1 (round 4): a refusal of the issue's
+  // own text (HTTP 400, 413, 422) gives an error entry (jev:error), so an issue that always fails that way cannot hold
+  // the oldest-20 window; any other fallback, a timeout or a crash gives none and the issue is tried again next run.
+  // No failure stops the batch; a batch of OUTAGE_MIN or more where every call fails labels nothing.
   const scores = []; let left = 0;
   const inDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prescore-in-'));
   const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prescore-run-'));
@@ -136,15 +142,17 @@ function main() {
         x = res.length === 1 && res[0] && res[0].id === t.id ? res[0] : null;
       } catch { x = null; }
       if (x && (x.status === 'decided' || (x.status === 'low-confidence' && x.reason === 'loose-verdict'))) { scores.push({ number: n, ...mapResult(x) }); continue; }
-      if (!r.error && r.status === 0 && x && x.status === 'fallback' && ISSUE_FAULT.includes(x.reason)) { scores.push({ number: n, total: null, veto: false, error: true }); continue; }
+      if (!r.error && r.status === 0 && x && x.status === 'fallback' && x.reason === 'http-4xx' && ISSUE_FAULT.includes(x.http_status)) { scores.push({ number: n, total: null, veto: false, error: true }); continue; }
       left++;
     }
   } finally {
     for (const d of [inDir, runDir]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   }
+  const outage = tasks.length >= OUTAGE_MIN && scores.every((s) => s.error);
+  if (outage) { left = tasks.length; scores.length = 0; }
   write(o.out, scores);
   const k = scores.filter((s) => s.total !== null).length; const e = scores.filter((s) => s.error).length;
-  console.log(`prescore: ${k} scored, ${scores.length - k - e} unsure, ${e} failed on their own text, ${left} left for the next run`);
+  console.log(`prescore: ${k} scored, ${scores.length - k - e} unsure, ${e} failed on their own text, ${left} left for the next run${outage ? ' (every call failed: an outage, nothing labelled)' : ''}`);
 }
 
 try { main(); } catch {
