@@ -1195,6 +1195,7 @@ function eachReport(items, runs, answersRuns, set) {
 const div = (a, b) => (b ? r2(a / b) : null);
 
 // Fallback reasons runTask logs; the first three never reach the API (no status, no request id).
+const HEALTHY_OUTCOMES = 3; const HEALTHY_SHARE = 0.2; // VW-2/VW-4: healthy needs >= 3 outcomes and >= 20% of proceeds
 const FALLBACK_REASONS = ['redaction-guard', 'bad-endpoint', 'network', 'auth', 'rate-limit', 'overloaded', 'unknown-model', 'http-4xx', 'server', 'bad-response'];
 const NO_REQUEST = ['redaction-guard', 'bad-endpoint', 'network'];
 const LIVE = ['decided', 'low-confidence'];
@@ -1412,8 +1413,10 @@ function review(opts, raw) {
       return { metric, op, value, actual, pass: enough && actual !== null ? holds : null };
     });
     const allPass = conditions.every((c) => c.pass === true);
+    // VW-2/VW-4 (round 2): a proceed set reads healthy only when the outcomes are evidence, not one among many silences
+    const evidence = !set.policy.proceed || (metrics.with_outcome >= HEALTHY_OUTCOMES && metrics.with_outcome >= HEALTHY_SHARE * metrics.proceeds - EPS);
     const outcome = !enough || conditions.some((c) => c.actual === null) ? 'insufficient-data' // W-9: no number, no verdict
-      : mode === 'shadow' ? (allPass ? 'met' : 'not-met') : (allPass ? 'healthy' : 're-review-due');
+      : mode === 'shadow' ? (allPass ? 'met' : 'not-met') : (allPass ? (evidence ? 'healthy' : 'insufficient-data') : 're-review-due');
     out[s] = { mode, basis: rv.basis, min: rv.min, count, outcome, metrics, conditions };
     if (metrics.without_outcome) out[s].note = 'override_rate is a lower bound: a decision taken without asking that has no outcome counts as kept';
   }

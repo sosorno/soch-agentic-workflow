@@ -1365,7 +1365,7 @@ tc('TC-67', async () => {
   ok(rv.sets['task-routing'].metrics.lines === 1, `task-routing ${JSON.stringify(rv.sets['task-routing'].metrics)}`);
   // Control: 30 distinct request ids are 30 data points.
   const L30 = Array.from({ length: 30 }, (_, i) => opLine({ task: `D${i}` }));
-  const ctl = (await reviewOf([...L30, outLine(L30[0].request_id, LA)])).rv;
+  const ctl = (await reviewOf([...L30, ...L30.slice(0, 6).map((l) => outLine(l.request_id, LA))])).rv; // VW-2: 6 outcomes = 20% of 30
   ok(ctl.real === 30 && ctl.excluded.duplicate === 0 && ctl.sets['option-pick'].outcome === 'healthy', `control ${JSON.stringify(ctl.excluded)} ${ctl.sets['option-pick'].outcome}`);
 });
 
@@ -1712,7 +1712,7 @@ tc('TC-78', async () => {
   const P = Array.from({ length: nP }, (_, i) => opLine({ task: `P${i}` }));
   const S = Array.from({ length: nS }, (_, i) => opLine({ task: `S${i}`, status: 'shadow', reason: 'autonomy-off' }));
   const K = Array.from({ length: nK }, (_, i) => opLine({ task: `K${i}`, ref: { [PR.choice]: i < 2 ? LB : LA }, result: opResult({ flags: ['guardrail'], action: 'ask' }) }));
-  const outs = [outLine(P[0].request_id, LB), outLine(P[1].request_id, LA), outLine(S[0].request_id, LA), outLine(S[1].request_id, LA),
+  const outs = [outLine(P[0].request_id, LB), outLine(P[1].request_id, LA), outLine(P[2].request_id, LA), outLine(S[0].request_id, LA), outLine(S[1].request_id, LA),
     outLine(K[0].request_id, LB), outLine(K[1].request_id, LA)];
   const lines = [...outs.slice(0, 2), ...P, ...S, ...K, ...outs.slice(2)]; // an outcome may precede its line
   let { rv } = await reviewOf(lines);
@@ -1723,7 +1723,7 @@ tc('TC-78', async () => {
     && s.metrics.agreement === r2((M - 2) / M) && s.metrics.fallback_share === 0, `metrics ${JSON.stringify(s.metrics)}`);
   ok(s.conditions.length === OP.review.conditions.length && s.conditions.every((c) => c.pass === true), `conditions ${JSON.stringify(s.conditions)}`);
   // one more override (a redirect) → re-review-due
-  s = (await reviewOf([...lines, outLine(P[2].request_id, 'redirect')])).rv.sets['option-pick'];
+  s = (await reviewOf([...lines, outLine(P[3].request_id, 'redirect')])).rv.sets['option-pick'];
   ok(s.outcome === 're-review-due' && s.metrics.override_rate === r2(2 / C) && s.metrics.pairs === outs.length + 1
     && s.conditions.find((c) => c.metric === 'override_rate').pass === false, `one more override: ${JSON.stringify(s)}`);
   // min - 1 answered → insufficient-data
@@ -2152,7 +2152,16 @@ tc('TC-91', async () => {
     && /lower bound/.test(s.note), `silence alone: ${JSON.stringify(s)}`);
   ({ rv } = await reviewOf([...L, outLine(L[0].request_id, LA)]));
   s = rv.sets['option-pick'];
-  ok(s.outcome === 'healthy' && s.metrics.with_outcome === 1 && s.metrics.without_outcome === M - 1 && /lower bound/.test(s.note), `one confirmed: ${JSON.stringify(s)}`);
+  // VW-2/VW-4 (round 2): one confirmation among many silent proceeds is not evidence — healthy needs >= 3 outcomes
+  // covering >= 20% of the proceeds; a failing condition still reads re-review-due.
+  ok(s.outcome === 'insufficient-data' && s.metrics.override_rate === 0 && s.metrics.with_outcome === 1 && s.metrics.without_outcome === M - 1 && /lower bound/.test(s.note), `one confirmed: ${JSON.stringify(s)}`);
+  const need = Math.max(3, Math.ceil(0.2 * M));
+  for (const [n, want] of [[need - 1, 'insufficient-data'], [need, 'healthy']]) {
+    s = (await reviewOf([...L, ...L.slice(0, n).map((l) => outLine(l.request_id, LA))])).rv.sets['option-pick'];
+    ok(s.outcome === want && s.metrics.with_outcome === n, `${n} confirmed of ${M}: ${JSON.stringify(s)}`);
+  }
+  s = (await reviewOf([...L, ...L.slice(0, 3).map((l) => outLine(l.request_id, 'redirect'))])).rv.sets['option-pick'];
+  ok(s.outcome === 're-review-due', `reversals past the limit read re-review-due with few outcomes: ${JSON.stringify(s)}`);
   ({ rv } = await reviewOf([...L, ...L.map((l) => outLine(l.request_id, LA))]));
   ok(rv.sets['option-pick'].note === undefined && rv.sets['option-pick'].metrics.without_outcome === 0, 'no note when every proceed has an outcome');
   const K = Array.from({ length: M }, (_, i) => opLine({ task: `K${i}`, result: opResult({ flags: ['guardrail'], action: 'ask' }) }));
