@@ -75,7 +75,7 @@ jobs:
         run: |
           if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo "No evaluation credential here: agents or skills changed, so this cannot merge automatically."; exit 1; fi
           if [ ! -f evals/baseline.json ]; then echo "evals/baseline.json is missing: nothing to compare with."; exit 1; fi
-          # the preset is suite.json "gate"; --compare exits 10 on a regression, 4 when inconclusive and 5 on an unexpected error,
+          # the preset is suite.json "gate"; --compare exits 20 on a regression, 4 when inconclusive and 5 on an unexpected error,
           # and every non-zero exit fails this job: it must prove the change safe (D-028)
           node evals/run.js --run --gate --out "$RUNNER_TEMP/evals.json"
           node evals/run.js --compare "$RUNNER_TEMP/evals.json"

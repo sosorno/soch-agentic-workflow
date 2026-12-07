@@ -41,7 +41,7 @@ const BAND_MISS = 'band model not used';
 const BARE_FAIL = 'VERDICT: FAIL (1 blockers)';
 const REGRESSION_KEYS = ['rate_drop', 'suite_drop', 'cost_pct', 'time_pct'];
 // W7 (round 3): --compare's regression exit code, one Node never uses on its own (it exits 1 on a syntax error or a missing file)
-const REGRESSION = 10;
+const REGRESSION = 20; // W3 (round 4): outside the 1-14 Node uses for its own failures
 const GATE_KEYS = ['models', 'bands', 'repeat', 'rerun_failed', 'budget_usd', 'max_total_usd'];
 const GIT_ID = ['-c', 'user.name=soch-evals', '-c', 'user.email=evals@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false'];
 
@@ -134,10 +134,10 @@ const HELP = `soch evals — fixed evaluation suite (see evals/README.md)
 Exit codes
   --run       0 complete · 1 the claude CLI is missing · 2 usage or invalid suite ·
               3 stopped at --max-total-usd (resumable with --resume)
-  --compare   0 no regression · 10 regression · 4 inconclusive · 2 usage or unreadable file · 5 unexpected error
+  --compare   0 no regression · 20 regression · 4 inconclusive · 2 usage or unreadable file · 5 unexpected error
   --validate  0 ok · 1 a broken case or suite
   --plan, --tiers, --report   0 ok · 2 usage
-  any mode    5 an unexpected error (never 10, so it is never read as a regression)`;
+  any mode    5 an unexpected error (never 20, so it is never read as a regression)`;
 
 // ---------------------------------------------------------------------------- small helpers
 
@@ -725,7 +725,7 @@ function normalize(res) {
 // ---------------------------------------------------------------------------- noise rule (pure)
 
 // AW8 (round 2): a result file a hand or a bug could have broken — null arms, null runs, no planned — is
-// inconclusive, never an exception (an exception used to exit 1; a regression is exit 10 only)
+// inconclusive, never an exception (an exception used to exit 1; a regression is exit 20 only)
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 function wellFormed(res) {
   return isObj(res) && isObj(res.planned) && Number.isInteger(res.planned.repeat) && res.planned.repeat >= 1 && isObj(res.arms)
@@ -1364,7 +1364,7 @@ function main(argv) {
 }
 
 if (require.main === module) {
-  // AW8 (round 2): an unexpected exception exits 5; W7 (round 3): a regression is exit 10, which Node never produces itself
+  // AW8 (round 2): an unexpected exception exits 5; W7 (round 3): a regression is exit 20, outside Node's own range (1-14)
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) {
     console.error(`error: unexpected failure (exit 5): ${(e && e.message) || e}`);
     process.exitCode = 5;

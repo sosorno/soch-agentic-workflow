@@ -158,12 +158,12 @@ jobs:
           mkdir -p sweep
           # an early stop leaves an incomplete file, which only makes the comparison inconclusive
           node evals/run.js --run --gate --out "$RUNNER_TEMP/routed.json" || echo "the gate run ended early (exit $?)"
-          # D-028: only a regression (exit 10, a code Node never produces on its own) sets regressed, which reverts;
+          # D-028: only a regression (exit 20, a code outside Node's own range 1-14) sets regressed, which reverts;
           # inconclusive (4), usage (2), an unexpected error (5) and Node's own failures (1) never do. Written now, so
           # the tier run below cannot lose it.
           code=0; node evals/run.js --compare "$RUNNER_TEMP/routed.json" || code=$?
-          if [ "$code" != "0" ] && [ "$code" != "10" ]; then echo "evaluation inconclusive or failed (compare exit $code)" >> "$GITHUB_STEP_SUMMARY"; fi
-          if [ "$code" = "10" ]; then echo true > sweep/regressed; else echo false > sweep/regressed; fi
+          if [ "$code" != "0" ] && [ "$code" != "20" ]; then echo "evaluation inconclusive or failed (compare exit $code)" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ "$code" = "20" ]; then echo true > sweep/regressed; else echo false > sweep/regressed; fi
       - name: Evaluation suite per model tier
         timeout-minutes: 120
         continue-on-error: true
