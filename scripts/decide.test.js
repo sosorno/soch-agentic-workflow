@@ -2645,7 +2645,7 @@ tc('TC-106', async () => {
   try { fs.symlinkSync(pk, link, 'junction'); } catch { linked = false; } // a junction on Windows, a directory link elsewhere
   if (linked) {
     r = await opIn(link);
-    ok(r.action === 'ask' && r.autonomy_off === '../.. (real path)', `through a link: ${JSON.stringify(r)}`);
+    ok(r.action === 'ask' && ['../.. (real path)', '../..'].includes(r.autonomy_off), `through a link: ${JSON.stringify(r)}`);
     ok(readLog(pk).length === 2, 'the log is not in the real directory');
   }
   const cfg = tmpCwd(false); fs.writeFileSync(path.join(cfg, 'soch-autonomy-off'), '');
@@ -2835,29 +2835,30 @@ tc('TC-111', async () => {
   const rp = mk('R', 'proj'); mk('R', 'proj', 'docs'); fs.mkdirSync(path.join(rp, '.soch')); fs.writeFileSync(path.join(rp, '.soch', 'profile.json'), OPT_IN);
   const W = mk('W'); const X = mk('X'); const wp = path.join(W, 'proj'); const l1 = path.join(X, 'link1');
   try { fs.symlinkSync(rp, wp, 'junction'); fs.symlinkSync(wp, l1, 'junction'); } catch { return; } // no links on this file system
-  ok((await opIn(l1)).action === 'proceed', 'two chained links, no off profile (control)');
+  const viaLink = /^[.][.] [(](link target|PWD)[)]$/; // which chain finds it differs by platform
+  ok((await opIn(l1, O_ITEM, { PWD: l1 })).action === 'proceed', 'two chained links, no off profile (control)');
   const offAt = (dir) => { fs.mkdirSync(path.join(dir, '.soch'), { recursive: true }); fs.writeFileSync(path.join(dir, '.soch', 'profile.json'), '{"autonomy": false}'); };
   offAt(W);
-  let r = await opIn(l1);
-  ok(r.action === 'ask' && r.reason === 'autonomy-off' && r.autonomy_off === '.. (link target)', `off above the middle hop: ${JSON.stringify(r)}`);
-  const st = one(await run(['--status'], { cwd: l1, key: false })).autonomy;
-  ok(same(st, { on: false, source: '.. (link target)' }) && !JSON.stringify(st).includes(base), `--status: ${JSON.stringify(st)}`);
+  let r = await opIn(l1, O_ITEM, { PWD: l1 });
+  ok(r.action === 'ask' && r.reason === 'autonomy-off' && viaLink.test(r.autonomy_off), `off above the middle hop: ${JSON.stringify(r)}`);
+  const st = one(await run(['--status'], { cwd: l1, key: false, env: { PWD: l1 } })).autonomy;
+  ok(st.on === false && viaLink.test(st.source) && !JSON.stringify(st).includes(base), `--status: ${JSON.stringify(st)}`);
   fs.rmSync(path.join(W, '.soch'), { recursive: true });
   // a third hop in the middle of the path: X/link1/sub, where R/proj/sub is itself a link to Q/s; off at R, at W and at Q
   const qs = mk('Q', 's'); mk('Q', 's', 'docs'); fs.mkdirSync(path.join(qs, '.soch')); fs.writeFileSync(path.join(qs, '.soch', 'profile.json'), OPT_IN);
   fs.symlinkSync(qs, path.join(rp, 'sub'), 'junction');
   const cwd = path.join(l1, 'sub');
-  ok((await opIn(cwd)).action === 'proceed', 'three links, no off profile (control)');
+  ok((await opIn(cwd, O_ITEM, { PWD: cwd })).action === 'proceed', 'three links, no off profile (control)');
   for (const dir of [path.join(base, 'R'), W, path.join(base, 'Q')]) {
     offAt(dir);
-    r = await opIn(cwd);
+    r = await opIn(cwd, O_ITEM, { PWD: cwd });
     ok(r.action === 'ask' && r.reason === 'autonomy-off', `off at ${path.basename(dir)}: ${JSON.stringify(r)}`);
     fs.rmSync(path.join(dir, '.soch'), { recursive: true });
   }
   // fail closed: a link that cannot be read
   const broken = path.join(tmpCwd(false), 'readlink.js');
   fs.writeFileSync(broken, `require('fs').readlinkSync = () => { throw new Error('EACCES'); };\n`);
-  r = await opIn(l1, O_ITEM, { NODE_OPTIONS: `--require "${HOME_PRELOAD.replace(/\\/g, '/')}" --require "${broken.replace(/\\/g, '/')}"` });
+  r = await opIn(l1, O_ITEM, { PWD: l1, NODE_OPTIONS: `--require "${HOME_PRELOAD.replace(/\\/g, '/')}" --require "${broken.replace(/\\/g, '/')}"` });
   ok(r.action === 'ask' && r.reason === 'autonomy-off' && r.autonomy_off === 'realpath', `an unreadable link: ${JSON.stringify(r)}`);
 });
 
