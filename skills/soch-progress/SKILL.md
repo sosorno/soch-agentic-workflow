@@ -78,6 +78,8 @@ node -e 'const f=require(`fs`),p=require(`path`),o=require(`os`),w=process.platf
 
 Empty output or a script error → Jev is off, silently. Otherwise run `node "<printed path>" --status`; `"enabled": false` → off, silently; `"enabled": true` → on: read the Jev guide, the printed path with its trailing `scripts/decide.js` replaced by `decisions/jev.md` (no such file → off, silently), and follow the Jev guide's `## Rules for every call` and the section the step names. Print the first non-null `notice` from a call ONCE at the end of your report, right above the context gauge line when there is one — never more than one notice line per run.
 
+With Jev on, list the decisions taken without asking that are still pending (the Jev guide's `## Decisions (D-027)`, step 4, `--pending`), each id with its summary; if the user reverses one, log it as that step says.
+
 ## Context gauge
 
 End the closing summary with the context bar: run soch-context's `gauge.js` (global: `node "$HOME/.claude/skills/soch-context/gauge.js" --hint "<your exact model id>"`; project: `.claude/skills/...`) and print its line verbatim. On `warning`/`critical`, add the one-line recommendation from `skills/soch-context` in the user's language. Script errors or `(gauge unavailable …)` → skip this footer silently.

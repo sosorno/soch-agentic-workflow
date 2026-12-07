@@ -600,7 +600,7 @@ function read019(rel) {
     'skills/soch-fleet/SKILL.md': [H_CLARITY, H_ROUTING, H_ESCALATION, H_DECISIONS],
     'skills/soch-debug/SKILL.md': [H_DECISIONS],
     'agents/soch-orchestrator.md': [H_ROUTING, H_ESCALATION, H_DECISIONS],
-    'skills/soch-progress/SKILL.md': [H_HANDOFF],
+    'skills/soch-progress/SKILL.md': [H_HANDOFF, H_DECISIONS], // round 2: it lists the pending decisions (VW-3)
     'skills/soch-close/SKILL.md': [H_HANDOFF, H_DECISIONS],
     'skills/soch-curate/SKILL.md': [H_RUBRIC],
     'skills/soch-forge/SKILL.md': [H_DECISIONS],

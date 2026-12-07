@@ -27,7 +27,7 @@
  * D-027: a set with `policy.proceed` takes `options` (logged, never sent) and adds `pick`, `margin`,
  * `probabilities`, `action` and `ask` (proceedOf, autonomyOn). --outcome logs answers; it never sends.
  * Every .soch from the cwd up can turn autonomy off (autonomyOn); the log lives in logRoot; a proceed set asks (no-log) unless its line was appended.
- * --pending lists decisions taken without asking that have no outcome yet (read-only).
+ * --pending lists decisions taken without asking that have no outcome yet, with their guard-checked summary (read-only).
  * Every log line carries `origin`: `calibration` (--shadow, or an input item with `expected`),
  * `consult` (a real consult, including one under policy.mode shadow) or `outcome`.
  * --review is read-only: it never sends, never needs the key and never writes. It classifies the
@@ -69,6 +69,7 @@ const USER_OFF = 'soch-autonomy-off'; // AW2: the user-level off switch, a file 
 const PROFILE_KEYS = ['language', 'agents', 'routing', 'autonomy']; // what bin/install.js accepts
 
 const REMINDER = 'Jev decision layer off: TYPESAFE_API_KEY is not set, so the session scored tasks as before (D-019). / Capa de decisión Jev apagada: TYPESAFE_API_KEY no está definida, así que la sesión puntuó las tareas como siempre (D-019).';
+const OUTCOME_NOKEY = 'Jev decision layer off: TYPESAFE_API_KEY is not set, so these outcomes were NOT logged; set the key and run --outcome again. / Capa de decisión Jev apagada: TYPESAFE_API_KEY no está definida, así que estos resultados NO se registraron; define la clave y vuelve a correr --outcome.';
 const AUTH = 'Jev decision layer: TYPESAFE_API_KEY was rejected (HTTP 401), so the session decided as before (D-019). / Capa de decisión Jev: TYPESAFE_API_KEY fue rechazada (HTTP 401), así que la sesión decidió como siempre (D-019).';
 const retiredNotice = () => `Jev decision layer: the pinned model ${MODEL} was refused as unknown (retired?), so the session decided as before; upgrade per D-019. / Capa de decisión Jev: el modelo fijado ${MODEL} fue rechazado como desconocido (¿retirado?), así que la sesión decidió como siempre; actualizar según D-019.`;
 // `returned` is null unless it passed MODEL_RE and the key-overlap check, so an API-controlled string is never echoed unchecked.
@@ -1428,7 +1429,8 @@ function pending(set) {
   const { byset, outs } = review({ logs: [] }, true);
   const ts = (v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z$/.test(v) ? v : null);
   const list = byset[set.set].filter((l) => l.status === 'decided' && ownGet(l.result, 'action') === 'proceed' && !outs.has(`${set.set}\n${l.request_id}`));
-  return { pending: { set: set.set, model: MODEL, decisions: list.reverse().slice(0, 50).map((l) => ({ request_id: l.request_id, ts: ts(l.ts), pick: l.result.pick })) } };
+  return { pending: { set: set.set, model: MODEL, decisions: list.reverse().slice(0, 50).map((l) => ({ request_id: l.request_id, ts: ts(l.ts), pick: l.result.pick,
+    summary: typeof l.summary === 'string' && guard(l.summary) === null ? l.summary : null })) } }; // VW-3: guard-checked again
 }
 
 // --- main
@@ -1486,7 +1488,10 @@ async function main() {
   if (outcomes) { // ED8 (D-027): never sends
     const ts = new Date().toISOString();
     const logged = appendLog(outcomes.map((x) => ({ ts, set: set.set, mode: 'live', origin: 'outcome', status: 'outcome', model_requested: MODEL, ...x })));
-    return emit({ set: set.set, model: MODEL, notice: KEY ? null : REMINDER, logged });
+    // VW-3 (round 2): ids with no counted consult line in the log, and a keyless notice that says nothing was logged
+    const known = new Set(review({ logs: [] }, true).byset[set.set].map((l) => l.request_id));
+    const unmatched = [...new Set(outcomes.map((x) => x.request_id).filter((id) => !known.has(id)))];
+    return emit({ set: set.set, model: MODEL, notice: KEY ? null : OUTCOME_NOKEY, logged, unmatched });
   }
 
   const out = { set: set.set, model: MODEL, notice: null, results: [] };

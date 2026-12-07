@@ -1658,23 +1658,27 @@ tc('TC-76', async () => {
 
 tc('TC-77', async () => {
   // ET8: --outcome appends outcome lines and never sends a request.
+  // VW-3 (round 2): ids with no consult line in the log come back as `unmatched` (still logged)
   let cwd = tmpCwd();
+  const known = opLine({ task: 'K', request_id: rid(1) });
+  fs.writeFileSync(logPath(cwd), `${JSON.stringify(known)}\n`);
   const f = path.join(cwd, 'out.json');
   fs.writeFileSync(f, JSON.stringify({ outcomes: [{ request_id: rid(1), actual: LA }, { request_id: rid(2), actual: 'redirect' }] }));
   let o = one(await run(['option-pick', '--outcome', '--in', f], { cwd, stdin: null }));
-  ok(same(o, { set: 'option-pick', model: MODEL, notice: null, logged: 2 }), `output ${JSON.stringify(o)}`);
-  const L = readLog(cwd);
+  ok(same(o, { set: 'option-pick', model: MODEL, notice: null, logged: 2, unmatched: [rid(2)] }), `output ${JSON.stringify(o)}`);
+  const L = readLog(cwd).slice(1);
   ok(L.length === 2 && JSON.stringify(Object.keys(L[0])) === '["ts","set","mode","origin","status","model_requested","request_id","actual"]', `line keys ${L[0] && Object.keys(L[0])}`);
   ok(L.every((l) => l.set === 'option-pick' && l.mode === 'live' && l.origin === 'outcome' && l.status === 'outcome' && l.model_requested === MODEL)
     && L[0].request_id === rid(1) && L[0].actual === LA && L[1].request_id === rid(2) && L[1].actual === 'redirect', `lines ${JSON.stringify(L)}`);
   // stdin, and no docs/: nothing written
   cwd = tmpCwd(false);
   o = one(await run(['option-pick', '--outcome'], { cwd, stdin: JSON.stringify({ outcomes: [{ request_id: rid(3), actual: LB }] }) }));
-  ok(o.logged === 0 && o.notice === null && fs.readdirSync(cwd).length === 0, `no docs/: ${JSON.stringify(o)}`);
-  // without a key: the reminder, nothing written
+  ok(o.logged === 0 && o.notice === null && same(o.unmatched, [rid(3)]) && fs.readdirSync(cwd).length === 0, `no docs/: ${JSON.stringify(o)}`);
+  // without a key: a notice that says the outcomes were NOT logged, nothing written
   cwd = tmpCwd();
   o = one(await run(['option-pick', '--outcome'], { cwd, key: false, stdin: JSON.stringify({ outcomes: [{ request_id: rid(3), actual: LB }] }) }));
-  ok(same(o, { set: 'option-pick', model: MODEL, notice: REMINDER, logged: 0 }) && !fs.existsSync(logPath(cwd)), `keyless: ${JSON.stringify(o)}`);
+  ok(same(o, { set: 'option-pick', model: MODEL, notice: o.notice, logged: 0, unmatched: [rid(3)] }) && /outcomes were NOT logged/.test(o.notice) && o.notice !== REMINDER
+    && !fs.existsSync(logPath(cwd)), `keyless: ${JSON.stringify(o)}`);
   const good = { request_id: rid(4), actual: LA };
   const OUT = ['option-pick', '--outcome'];
   const bad = [
@@ -2233,7 +2237,7 @@ tc('TC-95', async () => {
 
 tc('TC-96', async () => {
   // B-1(c): --pending lists the decisions taken without asking that have no outcome yet; read-only, keyless.
-  const P = [1, 2, 3].map((i) => opLine({ task: `P${i}`, ts: `2026-10-0${i}T10:00:00Z` }));
+  const P = [1, 2, 3].map((i) => opLine({ task: `P${i}`, ts: `2026-10-0${i}T10:00:00Z`, ...(i === 1 ? { summary: 'Fork: see src/app/main.ts for details.' } : {}) }));
   const A = opLine({ task: 'A', result: opResult({ flags: ['guardrail'], action: 'ask' }) });
   const S = opLine({ task: 'S', status: 'shadow', reason: 'autonomy-off' });
   const forged = { ...opLine({ task: 'F' }), ts: 'free text here' };
@@ -2242,7 +2246,9 @@ tc('TC-96', async () => {
   const r = await run(['option-pick', '--pending'], { key: false, cwd: path.join(root, 'sub'), stdin: null });
   const o = one(r).pending;
   ok(o.set === 'option-pick' && same(o.decisions.map((d) => d.request_id), [forged.request_id, P[2].request_id, P[0].request_id]), `ids ${JSON.stringify(o)}`);
-  ok(same(o.decisions[1], { request_id: P[2].request_id, ts: P[2].ts, pick: LA }) && o.decisions[0].ts === null, `entries ${JSON.stringify(o.decisions)}`);
+  // VW-3 (round 2): each entry carries its logged summary, guard-checked again (a blocked one is null)
+  ok(same(o.decisions[1], { request_id: P[2].request_id, ts: P[2].ts, pick: LA, summary: P[2].summary }) && o.decisions[0].ts === null, `entries ${JSON.stringify(o.decisions)}`);
+  ok(o.decisions[2].summary === null, `a blocked summary was printed: ${JSON.stringify(o.decisions[2])}`);
   ok(fs.readFileSync(logPath(root), 'utf8') === text && hits.length === 0, 'read-only, no request');
   for (const args of [['clarity-gate', '--pending'], ['option-pick', '--pending', '--in', 'x.json'], ['option-pick', '--pending', '--shadow']]) {
     const u = await run(args, { cwd: tmpCwd(), stdin: null });
