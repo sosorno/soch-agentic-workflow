@@ -32,7 +32,8 @@
  *     layer; docs/decision-log.jsonl lines are well-formed (origin consult|calibration|outcome);
  *     decide.test.js passes.
  *  9. D-023 local layer: forge writes to .soch/, harvest carries the mandatory redaction step and
- *     ships redact.js, the routing steps read the project profile, install.test.js and redact.test.js pass.
+ *     ships redact.js, the routing steps read the project profile, install.test.js and redact.test.js pass,
+ *     and so does evals/run.test.js (the evaluation runner's offline tests, D-028).
  * 10. D-024 steward: constitution, steward agent, gates, budgets, curation log and CODEOWNERS exist
  *     and agree — every path the gate script protects is owned in CODEOWNERS.
  * Exit 0 = pass, 1 = fail (with findings).
@@ -769,7 +770,7 @@ function read019(rel) {
   need('skills/soch-fleet/SKILL.md', ['`routing.bands`']);
   need('skills/soch-debug/SKILL.md', ['`routing.bands`']);
   need('bin/install.js', ['.soch', '--local']);
-  for (const suite of ['scripts/install.test.js', 'scripts/redact.test.js']) {
+  for (const suite of ['scripts/install.test.js', 'scripts/redact.test.js', 'evals/run.test.js']) {
     const t = spawnSync(process.execPath, [suite], { cwd: ROOT, encoding: 'utf8', timeout: 600000 });
     if (t.status !== 0) failures.push(`${suite}: ${String(t.stdout || '').trim().split(/\r?\n/).pop() || `exit ${t.status}`}`);
   }

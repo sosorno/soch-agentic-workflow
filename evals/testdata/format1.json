@@ -1,0 +1,44 @@
+{
+  "date": "2026-01-01T00:00:00.000Z",
+  "soch_version": "0.0.0-test",
+  "claude_version": "0.0.0 (test)",
+  "pinned_subagents": false,
+  "models": {
+    "opus": {
+      "success_rate": 0.6667,
+      "total_cost_usd": 4,
+      "total_seconds": 750,
+      "cases": {
+        "kickoff-tally": {
+          "kind": "kickoff",
+          "pass": true,
+          "failed_checks": [],
+          "seconds": 50,
+          "cost_usd": 0.5,
+          "turns": 2,
+          "error": null
+        },
+        "cycle-kelvin": {
+          "kind": "cycle",
+          "pass": false,
+          "failed_checks": [
+            "file_exists x"
+          ],
+          "seconds": 400,
+          "cost_usd": 1.5,
+          "turns": 2,
+          "error": null
+        },
+        "debug-median": {
+          "kind": "debug",
+          "pass": true,
+          "failed_checks": [],
+          "seconds": 300,
+          "cost_usd": 2,
+          "turns": 2,
+          "error": null
+        }
+      }
+    }
+  }
+}

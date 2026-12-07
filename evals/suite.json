@@ -1,6 +1,7 @@
 {
   "version": 1,
-  "regression": { "cost_pct": 25, "time_pct": 25 },
+  "regression": { "rate_drop": 0.34, "suite_drop": 0.10, "cost_pct": 25, "time_pct": 25 },
+  "gate": { "models": ["opus"], "bands": [], "repeat": 3, "rerun_failed": true, "budget_usd": 5, "max_total_usd": 30 },
   "cases": [
     {
       "id": "kickoff-tally",

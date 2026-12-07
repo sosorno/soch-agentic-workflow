@@ -54,7 +54,7 @@ jobs:
   evals:
     needs: gates
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     # The credential lives in this environment. Give it a required reviewer, and the suite runs on a
     # pull request's text only after the maintainer has looked at it.
     environment: ${{ needs.gates.outputs.behaviour == 'yes' && 'evals' || '' }}
@@ -75,5 +75,7 @@ jobs:
         run: |
           if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo "No evaluation credential here: agents or skills changed, so this cannot merge automatically."; exit 1; fi
           if [ ! -f evals/baseline.json ]; then echo "evals/baseline.json is missing: nothing to compare with."; exit 1; fi
-          node evals/run.js --run --models sonnet,opus --budget 5 --out "$RUNNER_TEMP/evals.json"
+          # the preset is suite.json "gate"; --compare exits 1 on a regression and 4 when inconclusive,
+          # and both fail this job: it must prove the change safe (D-028)
+          node evals/run.js --run --gate --out "$RUNNER_TEMP/evals.json"
           node evals/run.js --compare "$RUNNER_TEMP/evals.json"
