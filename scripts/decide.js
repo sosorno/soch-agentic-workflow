@@ -26,7 +26,7 @@
  * declared type, the session's own rubric or pick), logged next to Jev's and never sent.
  * D-027: a set with `policy.proceed` takes `options` (logged, never sent) and adds `pick`, `margin`,
  * `probabilities`, `action` and `ask` (proceedOf, autonomyOn). --outcome logs answers; it never sends.
- * One project root (projectRoot) holds the profile and the log; a proceed set asks (no-log) unless its line was appended.
+ * Every .soch from the cwd up can turn autonomy off (autonomyOn); the log lives in logRoot; a proceed set asks (no-log) unless its line was appended.
  * --pending lists decisions taken without asking that have no outcome yet (read-only).
  * Every log line carries `origin`: `calibration` (--shadow, or an input item with `expected`),
  * `consult` (a real consult, including one under policy.mode shadow) or `outcome`.
@@ -525,24 +525,36 @@ function readOutcomes(o, set) {
   });
 }
 
-/** B1: the git top level (nearest .git), else the nearest dir with .soch/ or docs/, else the cwd. */
-let rootDir = null;
-function projectRoot() {
-  const up = (names) => {
-    for (let d = path.resolve(process.cwd()); ; d = path.dirname(d)) {
-      if (names.some((n) => fs.existsSync(path.join(d, n)))) return d;
-      if (path.dirname(d) === d) return null;
-    }
-  };
-  return rootDir || (rootDir = up(['.git']) || up(['.soch', 'docs']) || process.cwd());
+/** The directories from the cwd up to the filesystem root, nearest first. */
+const ancestors = () => {
+  const out = [];
+  for (let d = path.resolve(process.cwd()); ; d = path.dirname(d)) { out.push(d); if (path.dirname(d) === d) return out; }
+};
+const exists = (p) => { try { return Boolean(fs.lstatSync(p, { throwIfNoEntry: false })); } catch { return true; } };
+
+/** R1 (D-027 amendment, round 2): the log's directory — the nearest directory, from the cwd up to the
+ *  nearest one holding .git (folder or file; with none, the cwd only), that holds .soch or docs; else null. */
+let logDirCache;
+function logRoot() {
+  if (logDirCache !== undefined) return logDirCache;
+  const all = ancestors(); const top = all.findIndex((d) => exists(path.join(d, '.git')));
+  const scope = top < 0 ? all.slice(0, 1) : all.slice(0, top + 1);
+  logDirCache = scope.find((d) => exists(path.join(d, '.soch')) || exists(path.join(d, 'docs'))) || null;
+  return logDirCache;
 }
 
-/** ED4, W2: off if SOCH_AUTONOMY is anything but on/true/1, or the profile is ambiguous: .soch not a
- *  directory, a key the installer rejects, `autonomy` twice in the text, or autonomy not true. */
+/** ED4, W2, R1: off if SOCH_AUTONOMY is anything but on/true/1, or if ANY .soch found from the cwd up to the
+ *  filesystem root is off or ambiguous: not a directory, or a profile.json with a key the installer rejects,
+ *  `autonomy` twice in the text, or autonomy not true. Off at any level wins. */
 function autonomyOn() {
   const env = String(process.env.SOCH_AUTONOMY || '').trim().toLowerCase();
   if (env && !['on', 'true', '1'].includes(env)) return false;
-  const dir = path.join(projectRoot(), '.soch'); const f = path.join(dir, 'profile.json');
+  return ancestors().every((d) => profileOn(path.join(d, '.soch')));
+}
+
+/** One .soch directory: true when absent, or a directory whose profile leaves autonomy on. */
+function profileOn(dir) {
+  const f = path.join(dir, 'profile.json');
   try {
     const d = fs.lstatSync(dir, { throwIfNoEntry: false });
     if (!d) return true;
@@ -1320,7 +1332,7 @@ function review(opts, raw) {
       logs.push(f);
     }
   } else {
-    try { text = fs.readFileSync(path.join(projectRoot(), LOG_REL), 'utf8'); logs.push(LOG_REL.split(path.sep).join('/')); }
+    try { if (logRoot()) { text = fs.readFileSync(path.join(logRoot(), LOG_REL), 'utf8'); logs.push(LOG_REL.split(path.sep).join('/')); } }
     catch { /* a missing default log means no lines */ }
   }
   const names = listSets();
@@ -1399,7 +1411,8 @@ function emit(obj) {
 /** → lines appended at the project root, else 0. W6: docs/ or the log as a link or junction is refused. */
 function appendLog(lines) {
   if (!KEY || !lines.length) return 0;
-  const docs = path.join(projectRoot(), 'docs'); const file = path.join(projectRoot(), LOG_REL);
+  if (!logRoot()) return 0;
+  const docs = path.join(logRoot(), 'docs'); const file = path.join(logRoot(), LOG_REL);
   try {
     const d = fs.lstatSync(docs, { throwIfNoEntry: false }); const f = fs.lstatSync(file, { throwIfNoEntry: false });
     if (!d || !d.isDirectory() || (f && !f.isFile())) {

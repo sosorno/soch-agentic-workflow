@@ -1957,21 +1957,62 @@ function project(files = {}) {
 const opIn = async (cwd, item = O_ITEM, env) => one(await run(['option-pick'], { cwd, env, stdin: items(item) })).results[0];
 
 tc('TC-87', async () => {
-  // B1: ONE root (git top level, else the nearest .soch/ or docs/, else the cwd) for the profile and the log;
-  // a proceed set never proceeds without its log line.
+  // B1 + R1 (round 2): every .soch from the cwd up can turn autonomy off, at any level; the log goes to the
+  // nearest directory holding .soch/ or docs/, from the cwd up to the nearest .git (folder or file; none →
+  // the cwd only). A proceed set never proceeds without its log line.
   script = () => ({ status: 200, body: opBody() });
-  let root = project({ docs: null, '.soch/profile.json': '{"autonomy": false}', 'packages/web': null });
-  let r = await opIn(path.join(root, 'packages', 'web'));
-  ok(r.action === 'ask' && r.reason === 'autonomy-off' && readLog(root).length === 1 && !fs.existsSync(path.join(root, 'packages', 'web', 'docs')), `subdir, profile off: ${JSON.stringify(r)}`);
-  root = project({ '.git': null, docs: null, 'packages/web/docs': null });
-  r = await opIn(path.join(root, 'packages', 'web'));
-  ok(r.action === 'proceed' && readLog(root).length === 1 && readLog(path.join(root, 'packages', 'web')).length === 0, `git root wins over a nested docs/: ${JSON.stringify(r)}`);
+  const OFF = '{"autonomy": false}';
+  const off = (r, what) => ok(r.action === 'ask' && r.reason === 'autonomy-off' && r.ask.includes('autonomy-off'), `${what}: ${JSON.stringify(r)}`);
+  const logs = (...dirs) => dirs.map((d) => readLog(d).length);
+  // A (audit t1): monorepo — .git and docs/ at the top, the project in packages/app with its own .soch (off) and docs/
+  let root = project({ '.git': null, docs: null, 'packages/app/docs': null, 'packages/app/.soch/profile.json': OFF });
+  let app = path.join(root, 'packages', 'app');
+  off(await opIn(app), 'A monorepo');
+  ok(same(logs(app, root), [1, 0]), `A: the log belongs to packages/app: ${logs(app, root)}`);
+  // the verifier's apps/web: the git top has no docs/
+  root = project({ '.git': null, 'apps/web/docs': null, 'apps/web/.soch/profile.json': OFF });
+  app = path.join(root, 'apps', 'web');
+  off(await opIn(app), 'apps/web');
+  ok(same(logs(app), [1]) && !fs.existsSync(path.join(root, 'docs')), 'apps/web: log in apps/web/docs');
+  // B (audit t1): a submodule or worktree (.git FILE, docs/) inside an outer project whose profile is off
+  root = project({ '.git': null, docs: null, '.soch/profile.json': OFF, 'vendor/lib/.git': 'gitdir: ../../.git/modules/lib\n', 'vendor/lib/docs': null });
+  const sub = path.join(root, 'vendor', 'lib');
+  off(await opIn(sub), 'B nested .git file');
+  ok(same(logs(sub, root), [1, 0]), `B: the log stops at the nested .git: ${logs(sub, root)}`);
+  // D (audit t1): .git two levels above a project that is not a repository; the parent has docs/
+  root = project({ '.git': null, docs: null, 'work/proj/.soch/profile.json': OFF, 'work/proj/docs': null });
+  const proj = path.join(root, 'work', 'proj');
+  off(await opIn(proj), 'D git above the project');
+  ok(same(logs(proj, root), [1, 0]), `D: ${logs(proj, root)}`);
+  // a portfolio parent with autonomy off and a child project with no profile, no git: off wins from above;
+  // the child's own docs/ holds its log. The parent's cwd is not affected by a child's profile.
+  root = project({ docs: null, '.soch/profile.json': OFF, 'child/docs': null });
+  const child = path.join(root, 'child');
+  off(await opIn(child), 'portfolio child');
+  ok(same(logs(child, root), [1, 0]), `portfolio: ${logs(child, root)}`);
+  root = project({ docs: null, 'child/docs': null, 'child/.soch/profile.json': OFF });
+  let r = await opIn(root);
+  ok(r.action === 'proceed' && same(logs(root, path.join(root, 'child')), [1, 0]), `a child's profile turned the parent off: ${JSON.stringify(r)}`);
+  // inside a repository, a subdirectory without docs/ logs at the nearest docs/ up to the .git directory
+  root = project({ '.git': null, docs: null, 'src/deep': null });
+  r = await opIn(path.join(root, 'src', 'deep'));
+  ok(r.action === 'proceed' && same(logs(root), [1]), `src/deep: ${JSON.stringify(r)}`);
   script = () => ({ status: 200, body: answers() });
-  const t = one(await run(['task-routing'], { cwd: path.join(root, 'packages', 'web') })).results[0];
-  ok(t.status === 'decided' && readLog(root).length === 2, 'task-routing logs at the same root');
-  const rv = one(await run(['--review'], { key: false, cwd: path.join(root, 'packages', 'web'), stdin: null })).review;
-  ok(rv.lines === 2 && rv.real === 2, `--review reads the root log: ${JSON.stringify(rv.excluded)}`);
+  const t = one(await run(['task-routing'], { cwd: path.join(root, 'src') })).results[0];
+  ok(t.status === 'decided' && same(logs(root), [2]), 'task-routing logs at the same directory');
+  const rv = one(await run(['--review'], { key: false, cwd: path.join(root, 'src', 'deep'), stdin: null })).review;
+  ok(rv.lines === 2 && rv.real === 2, `--review reads the same log: ${JSON.stringify(rv.excluded)}`);
+  const pd = one(await run(['option-pick', '--pending'], { key: false, cwd: path.join(root, 'src'), stdin: null })).pending;
+  ok(pd.decisions.length === 1, `--pending reads the same log: ${JSON.stringify(pd)}`);
+  // a .git FILE at the cwd bounds the walk like a folder
   script = () => ({ status: 200, body: opBody() });
+  root = project({ '.git': null, docs: null, 'wt/.git': 'gitdir: x\n', 'wt/src': null });
+  r = await opIn(path.join(root, 'wt', 'src'));
+  ok(r.action === 'ask' && same(r.ask, ['no-log']) && same(logs(root), [0]), `.git file, no docs/ inside: ${JSON.stringify(r)}`);
+  // no git at all: the cwd only — a docs/ above it is never used
+  root = project({ docs: null, 'packages/web': null });
+  r = await opIn(path.join(root, 'packages', 'web'));
+  ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['no-log']) && same(logs(root), [0]), `no git, subdir: ${JSON.stringify(r)}`);
   const ro = project({ 'docs/decision-log.jsonl': '' });
   fs.chmodSync(logPath(ro), 0o444); // a failed append
   for (const [what, cwd] of [['no docs/', project()], ['a read-only log', ro]]) {
@@ -2118,7 +2159,7 @@ tc('TC-96', async () => {
   const S = opLine({ task: 'S', status: 'shadow', reason: 'autonomy-off' });
   const forged = { ...opLine({ task: 'F' }), ts: 'free text here' };
   const text = [...P, A, S, forged, outLine(P[1].request_id, 'redirect')].map((l) => JSON.stringify(l)).join('\n') + '\n';
-  const root = project({ 'docs/decision-log.jsonl': text, sub: null });
+  const root = project({ '.git': null, 'docs/decision-log.jsonl': text, sub: null });
   const r = await run(['option-pick', '--pending'], { key: false, cwd: path.join(root, 'sub'), stdin: null });
   const o = one(r).pending;
   ok(o.set === 'option-pick' && same(o.decisions.map((d) => d.request_id), [forged.request_id, P[2].request_id, P[0].request_id]), `ids ${JSON.stringify(o)}`);
