@@ -18,7 +18,7 @@ The numbers live in `scripts/budgets.json`. They are ceilings, set to the size o
 
 - **Roster:** a maximum number of agents and of skills. To add one, remove or merge another in the same change.
 - **Size per file:** a line and byte limit for every agent and every `SKILL.md`.
-- **Total size:** a byte limit for everything the installer ships.
+- **Shipped size, two ceilings (D-029):** `text`, every shipped Markdown file — what a model must read (agents, skills, templates, the Jev guide) — and `code`, every other shipped file (the installer, `decide.js`, the question sets, the skills' scripts). Simplicity guards the text a model must read; code has its own ceiling, so a fix in code never has to be paid for with words, and the reverse.
 - **No added complexity** unless the change fixes a bug, and then the pull request says which bug and why the fix needs the extra size.
 
 A budget is raised only by the maintainer, through the exception queue.
@@ -30,7 +30,7 @@ A budget is raised only by the maintainer, through the exception queue.
 3. An accepted candidate becomes one small, single-purpose pull request. The model has no shell and no GitHub token: it leaves a report and a patch, and a deterministic script (`scripts/steward-publish.js`) validates them and opens the pull request.
 4. Every pull request must pass every gate:
    - CI green (`verify`): `scripts/verify.js` with the decision-layer, installer and redaction test suites, the budgets (`scripts/budget.js`), and the evaluation suite's offline validation
-   - `scripts/steward-gates.js`: only existing files on the allowlist, modified in place — nothing added, deleted, renamed, linked or executable; frontmatter unchanged except the description; a patch bump only; the diff under the size limit; no growth of the shipped core unless the change fixes a bug
+   - `scripts/steward-gates.js`: only existing files on the allowlist, modified in place — nothing added, deleted, renamed, linked or executable; frontmatter unchanged except the description; a patch bump only; the diff under the size limit; no growth of either class of the shipped core (text, code) unless the change fixes a bug, and never past its ceiling
    - the evaluation suite with no regression against `evals/baseline.json`, when agents or skills changed: pass rates over repeated runs, judged by the noise rule in `evals/README.md` (D-028)
 5. Then one of two things happens, and the gate script decides which, not the model:
    - **The log merges alone.** New rows in `CURATION_LOG.md` (verdicts, in one fixed shape) and the known-models list. GitHub merges them when the checks are green. Nothing else does.
@@ -75,7 +75,7 @@ Los números viven en `scripts/budgets.json`. Son techos, fijados en el tamaño 
 
 - **Plantilla:** un número máximo de agentes y de skills. Para agregar uno hay que quitar o fusionar otro en el mismo cambio.
 - **Tamaño por archivo:** un límite de líneas y de bytes para cada agente y cada `SKILL.md`.
-- **Tamaño total:** un límite de bytes para todo lo que entrega el instalador.
+- **Tamaño entregado, dos techos (D-029):** `text`, cada archivo Markdown entregado — lo que un modelo debe leer (agentes, skills, plantillas, la guía de Jev) — y `code`, cada otro archivo entregado (el instalador, `decide.js`, los conjuntos de preguntas, los scripts de las skills). La simplicidad protege el texto que un modelo debe leer; el código tiene su propio techo, así que una corrección en código nunca se paga con palabras, ni al revés.
 - **Sin complejidad nueva** salvo que el cambio corrija un bug, y en ese caso el pull request dice cuál bug y por qué la corrección necesita el tamaño extra.
 
 Un presupuesto solo lo sube el mantenedor, por la cola de excepciones.
@@ -87,7 +87,7 @@ Un presupuesto solo lo sube el mantenedor, por la cola de excepciones.
 3. Un candidato aceptado se convierte en un pull request pequeño y de un solo propósito. El modelo no tiene shell ni token de GitHub: deja un reporte y un parche, y un script determinista (`scripts/steward-publish.js`) los valida y abre el pull request.
 4. Todo pull request debe pasar todas las compuertas:
    - CI en verde (`verify`): `scripts/verify.js` con las suites de prueba de la capa de decisión, del instalador y de la redacción, los presupuestos (`scripts/budget.js`) y la validación sin conexión de la suite de evaluación
-   - `scripts/steward-gates.js`: solo archivos existentes de la lista blanca, modificados en su lugar — nada agregado, borrado, renombrado, enlazado ni ejecutable; frontmatter sin cambios salvo la descripción; solo un bump patch; el diff bajo el tamaño máximo; el núcleo entregado no crece salvo que el cambio corrija un bug
+   - `scripts/steward-gates.js`: solo archivos existentes de la lista blanca, modificados en su lugar — nada agregado, borrado, renombrado, enlazado ni ejecutable; frontmatter sin cambios salvo la descripción; solo un bump patch; el diff bajo el tamaño máximo; ninguna clase del núcleo entregado (texto, código) crece salvo que el cambio corrija un bug, y nunca por encima de su techo
    - la suite de evaluación sin regresión frente a `evals/baseline.json`, cuando cambian agentes o skills: tasas de éxito sobre corridas repetidas, juzgadas con la regla de ruido de `evals/README.md` (D-028)
 5. Después pasa una de dos cosas, y lo decide el script de compuertas, no el modelo:
    - **El registro se fusiona solo.** Las filas nuevas de `CURATION_LOG.md` (veredictos, en una sola forma fija) y la lista de modelos conocidos. GitHub las fusiona cuando los chequeos están en verde. Nada más.

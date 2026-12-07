@@ -12,7 +12,7 @@ Every change is judged against the [constitution](docs/constitution.md). In shor
 2. **Then applicability.** Any project, any stack, installed in minutes. Nothing may assume a language, framework, client or team.
 3. **Then speed.** Fewer tokens, fewer steps, the cheapest model that keeps the quality.
 
-Hard budgets (number of agents and skills, size per file, total shipped size) live in `scripts/budgets.json` and are checked in CI. The core says no by default: every addition is surface area that every future user pays for.
+Hard budgets (number of agents and skills, size per file, and two ceilings for the shipped size: the text a model reads and the code, D-029) live in `scripts/budgets.json` and are checked in CI. The core says no by default: every addition is surface area that every future user pays for.
 
 ### How to propose something
 
@@ -56,7 +56,7 @@ Every pull request must pass every gate in `scripts/steward-gates.js`. Only new 
 - **Patch bump** — the version moves by one patch step, and the manifests change only in the version.
 - **Diff size** — within the size and file-count limits.
 - **Budgets** — `scripts/budget.js` passes.
-- **No growth without a reason** — the shipped core does not grow, unless the commit message carries a `Bug: <what it fixes>` line.
+- **No growth without a reason** — neither class of the shipped core (text, code) grows, unless the commit message carries a `Bug: <what it fixes>` line; neither ever passes its ceiling.
 - **The repo's own checks** — `scripts/verify.js` (which also runs the decision-layer and installer test suites) and `evals/run.js --validate`.
 
 In CI (`.github/workflows/gates.yml`) the gate script and the budgets are copies taken from `main`, so a pull request cannot loosen its own gates. When agents or skills change, the evaluation suite then runs and is compared with `evals/baseline.json`. Each case runs once and a case that fails is re-run to three runs; a change is blocked when the noise rule in `evals/README.md` finds a regression or the run is inconclusive (D-028), never by one unlucky run.
@@ -111,7 +111,7 @@ Cada cambio se evalúa contra la [constitución](docs/constitution.md). En resum
 2. **Luego, aplicabilidad.** Cualquier proyecto, cualquier stack, instalación en minutos. Nada puede asumir un lenguaje, un framework, un cliente o un equipo.
 3. **Luego, velocidad.** Menos tokens, menos pasos, el modelo más barato que mantenga la calidad.
 
-Los presupuestos duros (cantidad de agentes y skills, tamaño por archivo, tamaño total entregado) viven en `scripts/budgets.json` y se verifican en CI. El núcleo dice que no por defecto: cada agregado es superficie que paga cada usuario futuro.
+Los presupuestos duros (cantidad de agentes y skills, tamaño por archivo, y dos techos para el tamaño entregado: el texto que lee un modelo y el código, D-029) viven en `scripts/budgets.json` y se verifican en CI. El núcleo dice que no por defecto: cada agregado es superficie que paga cada usuario futuro.
 
 ### Cómo proponer algo
 
@@ -155,7 +155,7 @@ Todo pull request debe pasar todas las compuertas de `scripts/steward-gates.js`.
 - **Bump patch** — la versión sube un paso patch, y los manifiestos cambian solo en la versión.
 - **Tamaño del diff** — dentro de los límites de tamaño y de cantidad de archivos.
 - **Presupuestos** — `scripts/budget.js` pasa.
-- **Sin crecer sin razón** — el núcleo entregado no crece, salvo que el mensaje de commit lleve una línea `Bug: <qué corrige>`.
+- **Sin crecer sin razón** — ninguna clase del núcleo entregado (texto, código) crece, salvo que el mensaje de commit lleve una línea `Bug: <qué corrige>`; ninguna pasa nunca su techo.
 - **Los chequeos propios del repo** — `scripts/verify.js` (que también corre las suites de prueba de la capa de decisión y del instalador) y `evals/run.js --validate`.
 
 En CI (`.github/workflows/gates.yml`) el script de compuertas y los presupuestos son copias tomadas de `main`, así un pull request no puede aflojar sus propias compuertas. Cuando cambian agentes o skills, corre después la suite de evaluación y se compara con `evals/baseline.json`. Cada caso corre una vez y un caso que falla se repite hasta tres corridas; un cambio se bloquea cuando la regla de ruido de `evals/README.md` encuentra una regresión o la corrida no es concluyente (D-028), nunca por una corrida desafortunada.

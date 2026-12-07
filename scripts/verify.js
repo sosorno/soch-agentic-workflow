@@ -861,7 +861,7 @@ function read019(rel) {
   if (budgets !== null) {
     try {
       const b = JSON.parse(budgets);
-      for (const k of ['max_agents', 'max_skills', 'agent_max_lines', 'agent_max_bytes', 'skill_max_lines', 'skill_max_bytes', 'shipped_max_bytes']) if (!Number.isFinite(b.core && b.core[k])) failures.push(`scripts/budgets.json: core.${k} must be a number`);
+      for (const k of ['max_agents', 'max_skills', 'agent_max_lines', 'agent_max_bytes', 'skill_max_lines', 'skill_max_bytes', 'shipped_text_max_bytes', 'shipped_code_max_bytes']) if (!Number.isFinite(b.core && b.core[k])) failures.push(`scripts/budgets.json: core.${k} must be a number`);
       for (const k of ['max_diff_lines', 'max_files']) if (!Number.isFinite(b.steward && b.steward[k])) failures.push(`scripts/budgets.json: steward.${k} must be a number`);
     } catch (e) { failures.push(`scripts/budgets.json: ${e.message}`); }
   }

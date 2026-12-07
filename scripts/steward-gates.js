@@ -19,7 +19,8 @@
  * maintainer, because no word list can judge instructions.
  * Any other path, any added, deleted, renamed, linked, executable or binary file, and any frontmatter change
  * other than the description, is an exception.
- * Then: patch-only version bump · diff size · budgets · no growth of the shipped core without a "Bug:" line ·
+ * Then: patch-only version bump · diff size · budgets (each class of the shipped core, text and code, under its
+ * ceiling, D-029) · no growth of either class without a "Bug:" line ·
  * and, only when nothing above is an exception (so no executable file differs from the base),
  * scripts/verify.js and evals/run.js --validate.
  * In CI this file, budget.js and budgets.json are copies taken from main, never from the pull request.
@@ -37,7 +38,7 @@ const asJson = args.includes('--json');
 if (!args.includes('--base') || !BASE) { console.error('usage: node scripts/steward-gates.js --base <commit> [--json]'); process.exit(1); }
 
 const budgets = JSON.parse(fs.readFileSync(path.join(__dirname, 'budgets.json'), 'utf8'));
-const { measure, check } = require(path.join(__dirname, 'budget.js'));
+const { measure, check, classOf, SHIPPED, CLASSES } = require(path.join(__dirname, 'budget.js'));
 const GIT = ['-c', 'core.quotePath=false', '-c', 'core.attributesFile=', '-c', 'diff.renames=false'];
 const git = (...a) => execFileSync('git', [...GIT, ...a], { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 });
 const tryGit = (...a) => { try { return git(...a); } catch { return null; } };
@@ -157,16 +158,19 @@ if (changedLines > budgets.steward.max_diff_lines) failures.push(`diff ${changed
 else if (changes.length > budgets.steward.max_files) failures.push(`diff touches ${changes.length} files > ${budgets.steward.max_files}`);
 else passed.push(`diff size (${changedLines} lines, ${changes.length} files)`);
 
-// budgets, and no growth without a bug
+// budgets (each class under its ceiling), and no growth of either class without a bug (D-029)
 const now = measure(ROOT);
 const over = check(now, budgets.core);
 if (over.length) over.forEach((o) => ex(`over budget — ${o}`)); else passed.push('budgets');
 const norm = (b) => Buffer.byteLength(b.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
-let baseBytes = 0;
-for (const f of git('ls-tree', '-r', '-z', '--name-only', mergeBase, '--', 'agents', 'skills', 'bin', 'decisions', 'scripts/decide.js').toString().split('\0').filter(Boolean)) baseBytes += norm(show(mergeBase, f));
-const growth = now.shippedBytes - baseBytes;
-if (growth > 0 && !/^Bug: \S/m.test(git('log', '--format=%B', `${mergeBase}..HEAD`).toString())) failures.push(`shipped core grew by ${growth} bytes with no "Bug: <what it fixes>" line in the commit message`);
-else passed.push(`core size ${growth <= 0 ? growth : `+${growth} (bug fix)`} bytes`);
+const baseBytes = { text: 0, code: 0 };
+for (const f of git('ls-tree', '-r', '-z', '--name-only', mergeBase, '--', ...SHIPPED).toString().split('\0').filter(Boolean)) baseBytes[classOf(f)] += norm(show(mergeBase, f));
+const bugLine = /^Bug: \S/m.test(git('log', '--format=%B', `${mergeBase}..HEAD`).toString());
+for (const c of CLASSES) {
+  const growth = now.shipped[c] - baseBytes[c];
+  if (growth > 0 && !bugLine) failures.push(`shipped ${c} grew by ${growth} bytes with no "Bug: <what it fixes>" line in the commit message`);
+  else passed.push(`shipped ${c} size ${growth <= 0 ? growth : `+${growth} (bug fix)`} bytes`);
+}
 
 // the repo's own checks — only when nothing executable differs from the base
 if (!exceptions.length) {

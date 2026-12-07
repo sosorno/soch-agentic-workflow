@@ -85,8 +85,8 @@ for (const f of ['steward-gates.js', 'budget.js', 'budgets.json']) fs.copyFileSy
 const gates = () => { const r = run(process.execPath, [path.join(gateDir, 'steward-gates.js'), '--base', baseSha, '--json']); let j = {}; try { j = JSON.parse(r.stdout); } catch { /* keep {} */ } return { code: r.status, ...j }; };
 const budgetLine = () => {
   try {
-    const { measure } = require(path.join(gateDir, 'budget.js')); const b = readJson(path.join(gateDir, 'budgets.json')).core; const m = measure(ROOT);
-    return `${Object.keys(m.agents).length}/${b.max_agents} agents, ${Object.keys(m.skills).length}/${b.max_skills} skills, shipped core ${m.shippedBytes}/${b.shipped_max_bytes} bytes`;
+    const { measure, shippedLine } = require(path.join(gateDir, 'budget.js')); const b = readJson(path.join(gateDir, 'budgets.json')).core; const m = measure(ROOT);
+    return `${Object.keys(m.agents).length}/${b.max_agents} agents, ${Object.keys(m.skills).length}/${b.max_skills} skills, ${shippedLine(m, b)} bytes`;
   } catch { return 'n/a'; }
 };
 // auto-merge without protection would merge at once: check the ruleset first
