@@ -10,12 +10,13 @@
  *   <out>/prescore.json {"scores":[{"number":<int>,"total":<int 0-6>|null,"veto":<bool>[,"error":true]}]}, sorted by
  *                       number: an entry for an issue Jev really answered (total null = a genuine unsure), and an
  *                       `error` entry (total null, veto false) for one whose own text was refused (HTTP 400, 413 or
- *                       422 only), so it gets jev:error and leaves the window; any other failure — another 4xx (an
+ *                       422 only), so it gets jev:error and leaves the window, even when every other call of the batch
+ *                       failed too (an account-wide 422 would label a small batch); any other failure — another 4xx (an
  *                       account-level refusal such as 402, 403 or 404), a malformed or non-JSON answer, a network,
  *                       5xx, rate-limit, auth or model failure, a timeout or a crash — leaves no entry, so the next
  *                       run tries it again (an issue that always times out is retried on every run and holds one of
- *                       the 20 slots). When every call of a batch of 3 or more fails, it is an outage: no entry at
- *                       all, not even an error one, and every issue is tried again on the next run.
+ *                       the 20 slots). When every call of a batch of 3 or more fails and none for the issue's own
+ *                       text, it is an outage: no entry at all, and every issue is tried again on the next run.
  *
  * The issue text goes from those files to a temporary input file and to `decide.js curate-score
  * --public --in <file>` (normalized, capped, never logged), one call per issue with its own timeout,
@@ -42,7 +43,7 @@ const VETOES = ['already_provided', 'duplicates', 'weakens_contract'];
 const SCORES = ['simplicity', 'universality', 'value'];
 const PER_CALL_MS = 60000; // one issue: decide.js's own 15 s per attempt, two retries and their waits fit
 const ISSUE_FAULT = [400, 413, 422]; // W1 (round 4): the HTTP statuses that mean the issue's own text was refused
-const OUTAGE_MIN = 3; // a batch of at least this many calls that all fail is an outage: nothing is labelled
+const OUTAGE_MIN = 3; // a batch of at least this many calls that all fail, none for the issue's own text, is an outage
 
 function usage(why) {
   process.stderr.write(`steward-prescore: ${why}\n${USAGE}\n`);
@@ -123,7 +124,9 @@ function main() {
   // unsure from answers that were not firm — gives a score entry; W5 (round 3), W1 (round 4): a refusal of the issue's
   // own text (HTTP 400, 413, 422) gives an error entry (jev:error), so an issue that always fails that way cannot hold
   // the oldest-20 window; any other fallback, a timeout or a crash gives none and the issue is tried again next run.
-  // No failure stops the batch; a batch of OUTAGE_MIN or more where every call fails labels nothing.
+  // No failure stops the batch. W2 (round 5): a batch of OUTAGE_MIN or more where every call fails and none of them for
+  // the issue's own text is an outage (the log line says so); when every call fails and some are issue faults, those
+  // get jev:error and the rest are left, as in any other batch (an account-wide 422 would label a small batch).
   const scores = []; let left = 0;
   const inDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prescore-in-'));
   const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prescore-run-'));
@@ -148,8 +151,7 @@ function main() {
   } finally {
     for (const d of [inDir, runDir]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   }
-  const outage = tasks.length >= OUTAGE_MIN && scores.every((s) => s.error);
-  if (outage) { left = tasks.length; scores.length = 0; }
+  const outage = tasks.length >= OUTAGE_MIN && !scores.length;
   write(o.out, scores);
   const k = scores.filter((s) => s.total !== null).length; const e = scores.filter((s) => s.error).length;
   console.log(`prescore: ${k} scored, ${scores.length - k - e} unsure, ${e} failed on their own text, ${left} left for the next run${outage ? ' (every call failed: an outage, nothing labelled)' : ''}`);

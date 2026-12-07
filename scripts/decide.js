@@ -27,7 +27,7 @@
  * D-027: a set with `policy.proceed` takes `options` (logged, never sent) and adds `pick`, `margin`,
  * `probabilities`, `action` and `ask` (proceedOf, autonomy). --outcome logs answers to known decisions; it never sends.
  * Autonomy is off unless the project's own profile says "autonomy": true (1.0's default, D-027 fourth amendment), and
- * every .soch from the cwd, its real path or a link target up can turn it off (autonomy; `autonomy_off` names the
+ * every .soch from the cwd, PWD, its real path or a link target up can turn it off (autonomy; `autonomy_off` names the
  * source, --status reports it); the log lives in logRoot; a proceed set asks (no-log) unless its line was appended.
  * --pending lists decisions taken without asking that have no outcome yet, with their guard-checked summary (read-only).
  * Every log line carries `origin`: `calibration` (--shadow, or an input item with `expected`),
@@ -573,8 +573,18 @@ function offDirs() {
  *  the target of every link or junction met on the way (at most MAX_LINKS links, each read once); null when a link
  *  cannot be read or there are more. */
 const MAX_LINKS = 32;
+/** W1 (round 5): on Linux and macOS process.cwd() has its links resolved already; the shell's PWD keeps the path the user
+ *  went through. It is a start too (off only) when it is absolute and resolves to the cwd's real path; else ignored. */
+let pwdCache;
+function pwdStart() {
+  if (pwdCache !== undefined) return pwdCache;
+  const p = process.env.PWD; pwdCache = [];
+  if (!p || !path.isAbsolute(p) || path.resolve(p) === path.resolve(process.cwd())) return pwdCache;
+  try { if (realOf() && fs.realpathSync.native(p) === realOf()) pwdCache = [path.resolve(p)]; } catch { /* does not resolve: ignored */ }
+  return pwdCache;
+}
 function scanStarts() {
-  const starts = [process.cwd()]; const seen = new Set();
+  const starts = [process.cwd(), ...pwdStart()]; const seen = new Set();
   for (let i = 0; i < starts.length; i++) {
     for (const d of ancestors(starts[i])) {
       try {
@@ -593,7 +603,7 @@ function scanStarts() {
 
 /** ED4, W2, R1, B1, W4, D-027 fourth amendment: {on, source}. Off by SOCH_AUTONOMY not on/true/1 (env), the switch
  *  file (user-file), a real path or link chain that cannot be resolved (realpath), ANY .soch that profileOf rejects
- *  from the cwd up, its real path up (` (real path)`) or any link target up (` (link target)`) — named by its
+ *  from the cwd up, PWD up (` (PWD)`, pwdStart), its real path up (` (real path)`) or any link target up (` (link target)`) — named by its
  *  directory relative to that start, e.g. ../.. — and, with none of those, unless the project's own profile (in
  *  logRoot) says "autonomy": true (default). Off at any level wins. */
 function autonomy() {
@@ -602,7 +612,8 @@ function autonomy() {
   if (offDirs().some((d) => exists(path.join(d, USER_OFF)))) return { on: false, source: 'user-file' };
   const links = realOf() && scanStarts();
   if (!links) return { on: false, source: 'realpath' };
-  const starts = [[links[0], ''], [realOf(), ' (real path)'], ...links.slice(1).map((s) => [s, ' (link target)'])];
+  const pw = pwdStart().length;
+  const starts = [[links[0], ''], ...links.slice(1, 1 + pw).map((s) => [s, ' (PWD)']), [realOf(), ' (real path)'], ...links.slice(1 + pw).map((s) => [s, ' (link target)'])];
   for (const [start, tag] of starts) {
     const i = ancestors(start).findIndex((d) => !profileOn(path.join(d, '.soch')));
     if (i >= 0) return { on: false, source: `${i ? Array(i).fill('..').join('/') : '.'}${tag}` };
@@ -619,7 +630,8 @@ const nestedAutonomy = (v, depth = 0) => isMap(v) || Array.isArray(v) ? Object.e
   (depth > 0 && !Array.isArray(v) && k.trim().toLowerCase() === 'autonomy') || nestedAutonomy(x, depth + 1)) : false;
 
 /** One .soch directory → its profile ({} when the directory or its profile.json is absent), or null when it says off
- *  or is ambiguous. AW1: a file named profile* other than exactly profile.json, or `autonomy` below the top level, is off. */
+ *  or is ambiguous. AW1: a file named profile* other than exactly profile.json, or `autonomy` below the top level, is off.
+ *  W3 (round 5): as for the log, a profile.json that is a symbolic link, a junction or a hard link (link count > 1) is off. */
 function profileOf(dir) {
   const f = path.join(dir, 'profile.json');
   try {
@@ -627,9 +639,9 @@ function profileOf(dir) {
     if (!d) return {};
     if (!d.isDirectory()) return null;
     if (fs.readdirSync(dir).some((n) => n.toLowerCase().startsWith('profile') && n !== 'profile.json')) return null;
-    const st = fs.statSync(f, { throwIfNoEntry: false });
+    const st = fs.lstatSync(f, { throwIfNoEntry: false });
     if (!st) return {};
-    if (!st.isFile() || st.size > 65536) return null;
+    if (!st.isFile() || st.nlink > 1 || st.size > 65536) return null;
     const o = JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
     const text = fs.readFileSync(f, 'utf8'); // the raw text, BOM included: JSON tokens only
     const dup = [...text.matchAll(/("(?:[^"\\]|\\.)*")\s*(:?)/g)].filter((m) => m[2] && JSON.parse(m[1]) === 'autonomy').length > 1;
@@ -799,28 +811,40 @@ const flagsOfFirm = (firm, set) => Object.keys(set.questions)
 const eachBase = (item, set) => ({ id: item.id, status: 'fallback', reason: null, request_id: null, model: null, firm: null, flags: null, total: null,
   ...(set.policy.proceed ? { pick: null, margin: null, probabilities: null, action: 'ask', ask: ['fallback'] } : {}) });
 
-/** B1 (round 4): every inflection of a word, built here so the lists name base forms only: -s, -es, -ing, a doubled
- *  last consonant and, from four letters, -ed, -d, a final e dropped before -ing, y → ies/ied; plus these irregulars. */
-const IRREGULAR = { send: 'sent', spend: 'spent', pay: 'paid', buy: 'bought', shut: 'shut', write: 'wrote|written', rewrite: 'rewrote|rewritten',
-  make: 'made', go: 'went|gone', tell: 'told', sell: 'sold', give: 'gave|given', take: 'took|taken', throw: 'threw|thrown', put: 'put', hold: 'held' };
-const inflect = (w) => {
-  if (!/^[a-z]+$/.test(w)) return w;
-  const long = w.length > 3; const alt = [`${w}(?:s|es|ing|${w.slice(-1)}ed|${w.slice(-1)}ing${long ? '|ed|d' : ''})?`];
-  if (long && w.endsWith('e')) alt.push(`${w.slice(0, -1)}ing`);
-  if (long && /[^aeiou]y$/.test(w)) alt.push(`${w.slice(0, -1)}(?:ies|ied)`);
-  if (own(IRREGULAR, w)) alt.push(IRREGULAR[w]);
+/** B1 (rounds 4, 5): the forms of a word, built here so the lists name base forms only. A verb: -s, -es, -ing, a doubled
+ *  last consonant and, from four letters, -ed, -d, a final e dropped before -ing, y → ies/ied, and its IRREGULAR forms (a
+ *  stem: those of every verb it starts). A noun: -s, -es, y → ies and its PLURAL. Other forms are not matched. */
+const IRREGULAR = { send: 'sent', spend: 'spent', pay: 'paid', buy: 'bought', shut: 'shut', cost: 'cost', put: 'put', make: 'made',
+  go: 'went|gone', tell: 'told', sell: 'sold', hold: 'held', write: 'wrote|written', rewrite: 'rewrote|rewritten', overwrite: 'overwrote|overwritten',
+  override: 'overrode|overridden', give: 'gave|given', take: 'took|taken', throw: 'threw|thrown', withdraw: 'withdrew|withdrawn', freeze: 'froze|frozen' };
+const PLURAL = { money: 'monies' };
+/** The last words of phrases that take no plural. */
+const FUNCTION_WORDS = ['a', 'an', 'the', 'to', 'on', 'in', 'it', 'as', 'by', 'up', 'out', 'all', 'down', 'back', 'away', 'more'];
+const formsOf = (w, verb, noun, stem) => {
+  if (!/^[a-z]+$/.test(w)) return w.replace(/\|/g, '\\|\\s*');
+  const long = w.length > 3; const alt = [w];
+  if (verb) {
+    alt.push(`${w}(?:s|es|ing|${w.slice(-1)}ed|${w.slice(-1)}ing${long ? '|ed|d' : ''})`);
+    if (long && w.endsWith('e')) alt.push(`${w.slice(0, -1)}ing`);
+    if (long && /[^aeiou]y$/.test(w)) alt.push(`${w.slice(0, -1)}(?:ies|ied)`);
+    alt.push(...Object.keys(IRREGULAR).filter((v) => (stem ? v.startsWith(w) : v === w)).map((v) => IRREGULAR[v]));
+  }
+  if (noun) {
+    alt.push(`${w}(?:s|es)`);
+    if (/[^aeiou]y$/.test(w)) alt.push(`${w.slice(0, -1)}ies`);
+    if (own(PLURAL, w)) alt.push(PLURAL[w]);
+  }
   return `(?:${alt.join('|')})`;
 };
-const plural = (w) => (/^[a-z]+$/.test(w) ? `(?:${w}(?:s|es)?${/[^aeiou]y$/.test(w) ? `|${w.slice(0, -1)}ies` : ''})` : w);
 
-/** W1, AW3, B3, B1 (round 4): a guardrail_words list, any case, at a word start: `stem*` any word with that start (also
- *  after un/re/pre unless `objects`), a plain entry the whole word or phrase. The first word of a verb entry (all but a
- *  one-word stem) matches every inflection; an object's last word its plural. A space also matches a hyphen; `|` any
- *  spacing after it. */
+/** W1, AW3, B3, B1 (rounds 4, 5): a guardrail_words list, any case, at a word start: `stem*` any word with that start
+ *  (also after un/re/pre unless `objects`), a plain entry the whole word or phrase. The first word of a verb entry takes
+ *  the verb forms (formsOf); the last word of an object or of a phrase, and a one-word verb entry, the noun forms (not a
+ *  FUNCTION_WORDS one). A space also matches a hyphen; `|` any spacing after it. */
 const wordsRe = (list, objects) => new RegExp(list.map((w) => {
-  const stem = w.endsWith('*'); const ws = w.replace(/\*$/, '').split(' ').map((x) => x.replace(/\|/g, '\\|\\s*'));
-  if (objects) { if (!stem) ws[ws.length - 1] = plural(ws[ws.length - 1]); } else if (!stem || ws.length > 1) ws[0] = inflect(ws[0]);
-  const s = ws.join('[\\s-]+');
+  const stem = w.endsWith('*'); const ws = w.replace(/\*$/, '').split(' '); const last = ws.length - 1;
+  const s = ws.map((x, i) => formsOf(x, !objects && i === 0, i === last && (objects || !FUNCTION_WORDS.includes(x)), stem && i === last))
+    .join('[\\s-]+');
   return `${/^[a-z0-9]/.test(w) ? '(?<![a-z0-9])' : ''}${stem ? `${objects ? '' : '(?:un|re|pre)?'}${s}` : `${s}(?![a-z0-9])`}`;
 }).map((x) => `(?:${x})`).join('|'), 'i');
 

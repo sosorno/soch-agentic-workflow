@@ -2726,25 +2726,49 @@ tc('TC-110', async () => {
   const { optionText, guardrailWord } = require(DECIDE);
   const T = ' Undo: either can be changed later. Affects: uncommitted local files. Owner: nothing only the owner has is needed.';
   const asks = (s) => { const p = optionText({ summary: s + T, options: 2 }, OP); return p === null || guardrailWord(OP, p); };
-  // an independent inflector: the forms a session would write
-  const IRR = { send: 'sent', spend: 'spent', pay: 'paid', buy: 'bought', shut: 'shut', make: 'made', go: 'went', tell: 'told', rewrite: 'rewrote', throw: 'threw' };
+  // an independent inflector: the forms a session would write. Round 5, B1: EVERY entry, in its base form; its first word
+  // as a verb (-s, -ed or the irregular past and participle, -ing); its last word, or a one-word entry, singular and plural.
+  // IRR is wider than the code's table on purpose: a listed verb missing there fails here.
+  const IRR = { send: 'sent', spend: 'spent', pay: 'paid', buy: 'bought', shut: 'shut', cost: 'cost', put: 'put', make: 'made', go: 'went gone',
+    tell: 'told', sell: 'sold', hold: 'held', write: 'wrote written', rewrite: 'rewrote rewritten', overwrite: 'overwrote overwritten',
+    override: 'overrode overridden', give: 'gave given', take: 'took taken', throw: 'threw thrown', withdraw: 'withdrew withdrawn', freeze: 'froze frozen',
+    get: 'got gotten', run: 'ran', bring: 'brought', break: 'broke broken', build: 'built', keep: 'kept', leave: 'left', lose: 'lost', find: 'found',
+    begin: 'began begun', choose: 'chose chosen', drive: 'drove driven', hide: 'hid hidden', lend: 'lent', speak: 'spoke spoken', steal: 'stole stolen',
+    tear: 'tore torn', feed: 'fed', deal: 'dealt', split: 'split', spread: 'spread', strike: 'struck', sweep: 'swept', sink: 'sank sunk', undo: 'undid undone',
+    forgive: 'forgave forgiven', mislead: 'misled', upset: 'upset', bind: 'bound', shake: 'shook shaken', forget: 'forgot forgotten', wind: 'wound' };
+  const PL = { money: 'monies', person: 'people', child: 'children', index: 'indices', criterion: 'criteria', analysis: 'analyses' };
+  const FN = ['a', 'an', 'the', 'to', 'on', 'in', 'it', 'as', 'by', 'up', 'out', 'all', 'down', 'back', 'away', 'more'];
   const cvc = (w) => /^[^aeiou]*[aeiou][^aeiouwxy]$/.test(w);
   const s = (w) => (/(s|sh|ch|x|z)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`);
-  const ed = (w) => IRR[w] || (w.length <= 3 && !cvc(w) ? null : /e$/.test(w) ? `${w}d` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ied` : cvc(w) ? `${w}${w.slice(-1)}ed` : `${w}ed`);
+  const pl = (w) => [s(w), ...(PL[w] ? [PL[w]] : [])];
+  const irr = (w, stem) => Object.keys(IRR).filter((v) => (stem ? v.startsWith(w) : v === w)).flatMap((v) => IRR[v].split(' '));
+  const ed = (w, stem) => (irr(w, stem).length ? irr(w, stem) : [w.length <= 3 && !cvc(w) ? null : /e$/.test(w) ? `${w}d` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ied` : cvc(w) ? `${w}${w.slice(-1)}ed` : `${w}ed`]);
   const ing = (w) => (/[^aeiou]e$/.test(w) && w.length > 3 ? `${w.slice(0, -1)}ing` : cvc(w) ? `${w}${w.slice(-1)}ing` : `${w}ing`);
-  const g = OP.policy.guardrail_words; const missed = [];
+  const alpha = (w) => /^[a-z]+$/.test(w);
+  const g = OP.policy.guardrail_words; const missed = []; let checked = 0;
+  const check = (tier, phrase, sib) => { checked++; if (!asks(`Fork: what to do next. Option A: ${phrase} now. Option B: ${sib}.`)) missed.push(`${tier}:${phrase}`); };
   for (const [tier, list] of [['always', g.always], ['destructive', g.destructive]]) {
+    const sib = tier === 'destructive' ? 'keep the customer table as it is' : 'wait';
     for (const e of list) {
-      const [first, ...rest] = e.replace(/\*$/, '').split(' ');
-      if (!/^[a-z]+$/.test(first)) continue; // "|sh", "s3": nothing to inflect
-      for (const form of [s(first), ed(first), ing(first)].filter(Boolean)) {
-        const phrase = [form, ...rest].join(' ');
-        const sib = tier === 'destructive' ? 'keep the customer table as it is' : 'wait';
-        if (!asks(`Fork: what to do next. Option A: ${phrase} now. Option B: ${sib}.`)) missed.push(`${tier}:${phrase}`);
-      }
+      const stem = e.endsWith('*'); const ws = e.replace(/\*$/, '').split(' '); const [first, ...rest] = ws; const last = ws[ws.length - 1];
+      check(tier, ws.join(' '), sib);
+      if (alpha(first)) for (const form of [s(first), ...ed(first, stem && !rest.length), ing(first)].filter(Boolean)) check(tier, [form, ...rest].join(' '), sib);
+      if (alpha(last) && (rest.length ? !FN.includes(last) : true)) for (const form of pl(last)) check(tier, [...ws.slice(0, -1), form].join(' '), sib);
     }
   }
-  ok(!missed.length, `inflected forms that do not ask: ${missed.join(' | ')}`);
+  for (const e of g.objects) {
+    const w = e.replace(/\*$/, '');
+    for (const form of [w, ...(alpha(w) ? pl(w) : [])]) { checked++; if (!asks(`Fork: what to do next. Option A: drop the ${form} now. Option B: wait.`)) missed.push(`objects:${form}`); }
+  }
+  ok(!missed.length, `forms that do not ask: ${missed.join(' | ')}`);
+  ok(checked > 1000, `only ${checked} forms checked`);
+  // the auditor's round-5 forms, in context
+  for (const o of ['hand the figures to third parties', 'move the monies now', 'update the decisions in place', 'change the decisions in place',
+    'sign the contracts today', 'stop the services first', 'the one that overwrote the table', 'the one that overrode the record',
+    'the one that rewrote the history', 'run it on the servers', 'share the links', 'format the disks', 'thrown away rows'])
+    ok(asks(`Fork: what to do next. Option A: ${o}. Option B: wait.`), `round 5 B1: ${o}`);
+  // function words take no plural: "post as" and "install as" are not "post a" and "install a"
+  ok(!asks('Fork: a parser choice. Option A: post as plain text. Option B: install as a helper.'), 'a function word read as a plural');
   ok(!asks('Fork: a parser choice. Option A: feed the parser one line at a time. Option B: post-process the output.'), 'fee read as feed, or post as post-process');
   // the auditor's forms (round 4) ask; a sibling option's object counts
   for (const o of ['drops the users table', 'the old customer records get dropped', 'bills the client account', 'charges the card', 'buys ten more seats',
@@ -2815,8 +2839,8 @@ tc('TC-111', async () => {
 
 tc('TC-112', async () => {
   // Round 4, auditor W1: only HTTP 400, 413 and 422 mean the issue's own text was refused (jev:error); any other 4xx
-  // (an account-level refusal), a malformed or non-JSON answer leaves no entry; a batch of 3+ where every call fails is
-  // an outage that labels nothing, not even jev:error.
+  // (an account-level refusal), a malformed or non-JSON answer leaves no entry; a batch of 3+ where every call fails,
+  // none of them for the issue's own text, is an outage that labels nothing (round 5, W2).
   const one1 = async (scr) => { script = scr; const d = preDirs({ 7: issue(7, 'A proposal', 'A body.') }); const r = await preRun(d, [7]); return [preOut(d), r.stdout.trim()]; };
   const ERR = '{"scores":[{"number":7,"total":null,"veto":false,"error":true}]}';
   for (const status of [400, 413, 422]) {
@@ -2831,14 +2855,25 @@ tc('TC-112', async () => {
     const [out] = await one1(() => ({ status: 200, body }));
     ok(out === '{"scores":[]}', `${what}: ${out}`);
   }
-  // an account-level 403 on a whole window, and 400 on every issue of a batch of three: an outage, nothing labelled
-  for (const [what, status, n] of [['403 on 20', 403, 20], ['400 on 3', 400, 3]]) {
-    script = () => ({ status, body: { error: { type: 'x' } } });
+  // an account-level 403 on a whole window, and 500 on a batch of three: an outage, nothing labelled
+  const batch = async (n, status) => {
+    script = typeof status === 'function' ? status : () => ({ status, body: { error: { type: 'x' } } });
     const nums = Array.from({ length: n }, (_, i) => 50 + i);
-    const d = preDirs(Object.fromEntries(nums.map((k) => [k, issue(k, 'A proposal', 'A body.')])));
+    const d = preDirs(Object.fromEntries(nums.map((k) => [k, issue(k, i2t(k), 'A body.')])));
     const r = await preRun(d, nums);
-    ok(preOut(d) === '{"scores":[]}' && r.stdout.trim() === `prescore: 0 scored, 0 unsure, 0 failed on their own text, ${n} left for the next run (every call failed: an outage, nothing labelled)`, `${what}: ${preOut(d)} ${r.stdout}`);
+    return [JSON.parse(preOut(d)).scores, r.stdout.trim()];
+  };
+  const i2t = (k) => (k % 2 ? 'An odd proposal' : 'An even proposal');
+  for (const [what, status, n] of [['403 on 20', 403, 20], ['500 on 3', 500, 3]]) {
+    const [s, line] = await batch(n, status);
+    ok(!s.length && line === `prescore: 0 scored, 0 unsure, 0 failed on their own text, ${n} left for the next run (every call failed: an outage, nothing labelled)`, `${what}: ${JSON.stringify(s)} ${line}`);
   }
+  // Round 5, W2: a failure of the issue's own text is never an outage: 400 on every issue of a full window labels them
+  // all jev:error, and in a batch where every call fails, the 400s are labelled and the 500s left for the next run
+  const [s20, l20] = await batch(20, 400);
+  ok(s20.length === 20 && s20.every((e) => e.error === true && e.total === null) && l20 === 'prescore: 0 scored, 0 unsure, 20 failed on their own text, 0 left for the next run', `400 on 20: ${l20}`);
+  const [sm, lm] = await batch(6, (_, body) => ({ status: JSON.stringify(body).includes('An odd proposal') ? 400 : 500, body: { error: { type: 'x' } } }));
+  ok(same(sm.map((e) => e.number), [51, 53, 55]) && sm.every((e) => e.error === true) && lm === 'prescore: 0 scored, 0 unsure, 3 failed on their own text, 3 left for the next run', `400 and 500 mixed: ${JSON.stringify(sm)} ${lm}`);
 });
 
 tc('TC-113', async () => {
@@ -2864,6 +2899,53 @@ tc('TC-113', async () => {
   ok(r.action === 'ask' && same(r.ask, ['autonomy-not-enabled']), `no user record stays off-only: ${JSON.stringify(r)}`);
 });
 
+tc('TC-114', async () => {
+  // Round 5, W1: on Linux and macOS the cwd comes resolved, so PWD (the path the user went through) is scanned too when it
+  // resolves to the cwd's real path; off only. W3: a profile.json that is a hard or symbolic link is off, as the log is.
+  script = () => ({ status: 200, body: opBody() });
+  await run(['--status'], { key: false, cwd: tmpCwd() }); // the first run sets HOME_PRELOAD, should this case run alone
+  const pre = (extra = '') => ({ NODE_OPTIONS: `--require "${HOME_PRELOAD.replace(/\\/g, '/')}"${extra}` });
+  const base = tmpCwd(false); const mk = (...p) => { const d = path.join(base, ...p); fs.mkdirSync(d, { recursive: true }); return d; };
+  const real = mk('data', 'proj'); mk('data', 'proj', '.git'); mk('data', 'proj', 'docs'); mk('data', 'proj', '.soch');
+  fs.writeFileSync(path.join(real, '.soch', 'profile.json'), OPT_IN);
+  mk('portfolio', '.soch'); fs.writeFileSync(path.join(base, 'portfolio', '.soch', 'profile.json'), '{"autonomy": false}');
+  // the logic, no link needed: portfolio/proj is a plain directory that a preload resolves to data/proj
+  const fake = mk('portfolio', 'proj');
+  const map = path.join(tmpCwd(false), 'pwdmap.js');
+  fs.writeFileSync(map, `const fs = require('fs'); const path = require('path'); const orig = fs.realpathSync.native;
+fs.realpathSync.native = (p, ...a) => (path.resolve(String(p)).toLowerCase() === ${JSON.stringify(fake.toLowerCase())} ? orig(${JSON.stringify(real)}) : orig(p, ...a));\n`);
+  const withMap = pre(` --require "${map.replace(/\\/g, '/')}"`);
+  let r = await opIn(real, O_ITEM, { ...withMap, PWD: fake });
+  ok(r.action === 'ask' && r.reason === 'autonomy-off' && r.autonomy_off === '.. (PWD)', `PWD that resolves to the cwd: ${JSON.stringify(r)}`);
+  const st = one(await run(['--status'], { cwd: real, key: false, env: { ...withMap, PWD: fake } })).autonomy;
+  ok(same(st, { on: false, source: '.. (PWD)' }), `--status: ${JSON.stringify(st)}`);
+  for (const [what, env] of [['no PWD', withMap], ['PWD resolving elsewhere', { ...pre(), PWD: fake }], ['a relative PWD', { ...withMap, PWD: path.join('portfolio', 'proj') }],
+    ['PWD that does not exist', { ...withMap, PWD: path.join(base, 'nowhere') }], ['PWD equal to the cwd', { ...withMap, PWD: real }]])
+    ok((await opIn(real, O_ITEM, env)).action === 'proceed', `${what} is ignored`);
+  // the same with a real link, where one can be made, and a simulated POSIX cwd (already resolved)
+  const link = path.join(base, 'portfolio', 'via');
+  let linked = true; try { fs.symlinkSync(real, link, 'junction'); } catch (e) { if (e.code !== 'EPERM') throw e; linked = false; }
+  if (linked) {
+    const posix = path.join(tmpCwd(false), 'posixcwd.js');
+    fs.writeFileSync(posix, `const real = require('fs').realpathSync.native(process.cwd()); process.cwd = () => real;\n`);
+    const env = pre(` --require "${posix.replace(/\\/g, '/')}"`);
+    ok((await opIn(link, O_ITEM, env)).action === 'proceed', 'a resolved cwd alone does not see the portfolio (the gap W1 closes)');
+    r = await opIn(link, O_ITEM, { ...env, PWD: link });
+    ok(r.action === 'ask' && r.autonomy_off === '.. (PWD)', `through the link with PWD: ${JSON.stringify(r)}`);
+  }
+  // W3: the project's own profile.json as a hard link, or a symbolic link, to a file elsewhere that says true
+  const elsewhere = path.join(tmpCwd(false), 'p.json'); fs.writeFileSync(elsewhere, OPT_IN);
+  for (const kind of ['hard', 'symbolic']) {
+    const p = project({ '.git': null, docs: null, '.soch': null }); const f = path.join(p, '.soch', 'profile.json');
+    try { if (kind === 'hard') fs.linkSync(elsewhere, f); else fs.symlinkSync(elsewhere, f, 'file'); } catch (e) { if (e.code === 'EPERM' || e.code === 'EXDEV') continue; throw e; }
+    r = await opIn(p);
+    ok(r.action === 'ask' && r.reason === 'autonomy-off' && r.autonomy_off === '.', `a ${kind} link as the profile: ${JSON.stringify(r)}`);
+    ok(same(one(await run(['--status'], { cwd: p, key: false })).autonomy, { on: false, source: '.' }), `--status with a ${kind} link`);
+    fs.rmSync(f); fs.writeFileSync(f, OPT_IN);
+    ok((await opIn(p)).action === 'proceed', `a plain profile after the ${kind} link (control)`);
+  }
+});
+
 // --- runner ------------------------------------------------------------------------
 async function main() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -2883,7 +2965,7 @@ async function main() {
   server.close();
   for (const d of tmpRoots) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   if (failed) { console.log(`decide.test.js: FAIL ${failed}`); process.exit(1); }
-  if (cases.length !== 110) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 110`); process.exit(1); }
+  if (cases.length !== 111) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 111`); process.exit(1); }
   console.log(`decide.test.js: PASS (${cases.length} cases)`);
 }
 
