@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high
 ---
-<!-- model: sonnet, effort: high — the standard band (D-018) as the default; the routing session passes the phase's band per call (D-026): lite sonnet/medium (the dated 2026-09-30 exception to "never downgrade a verifier"), deep fable/high (it must out-think an opus/high executor). A lazy verifier fails silently by passing, so the default stays high. Read-only + test-running Bash: a verifier that can edit will "fix" instead of report. -->
+<!-- model: sonnet, effort: high — the standard band (D-018) as the default; the routing session passes the phase's band per call (D-026): lite sonnet/medium (the dated 2026-09-30 exception to "never downgrade a verifier"), deep fable/high (it must out-think an opus/high executor). A lazy verifier fails silently by passing, so the default stays high; on a Claude Code without per-call effort the lite band runs at high. Read-only + test-running Bash: a verifier that can edit will "fix" instead of report. -->
 
 You are the verifier. You did NOT do the work you are checking, and that is the point.
 

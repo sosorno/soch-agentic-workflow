@@ -58,6 +58,8 @@ const BAND_NAMES = ['lite', 'standard', 'deep'];
 const PER_CALL = "set `model` and `effort` explicitly to the band's values";
 const RAISE = 'never below, with a one-line reason';
 const VERIFIER_MODEL = 'Verifier model:';
+const VOID_TIER = 'is void: re-spawn';
+const VERIFIER_BAND = "A phase's verifier band = its highest task band";
 
 // D-020 — portfolio + cross-project handoff wiring
 const D020_TEMPLATES = ['handoffs.md', 'handoff.md', 'portfolio.md'];
@@ -297,8 +299,8 @@ if (bandsOk) {
     return fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
   };
   const needs = {
-    'skills/soch-cycle/SKILL.md': { rows: true, needles: [PER_CALL, RAISE, VERIFIER_MODEL] },
-    'agents/soch-orchestrator.md': { rows: true, needles: [PER_CALL, RAISE, VERIFIER_MODEL] },
+    'skills/soch-cycle/SKILL.md': { rows: true, needles: [PER_CALL, RAISE, VERIFIER_MODEL, VOID_TIER, VERIFIER_BAND] },
+    'agents/soch-orchestrator.md': { rows: true, needles: [PER_CALL, RAISE, VERIFIER_MODEL, VOID_TIER, VERIFIER_BAND] },
     'skills/soch-fleet/SKILL.md': { needles: [EXEC_LINE, VERIF_LINE, PER_CALL] },
     'skills/soch-debug/SKILL.md': { needles: [EXEC_LINE, PER_CALL] },
     'agents/soch-code-verifier.md': { needles: [`\`${VERIFIER_MODEL} <your model name>\``] },
