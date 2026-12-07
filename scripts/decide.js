@@ -256,8 +256,8 @@ function checkSchema(set, name) {
   else if (p.proceed !== undefined) bad('policy.proceed is allowed only on an each set');
   else if (kind !== 'band') checkVerdictSet(set, bad);
   const gw = p.guardrail_words; // W1 (D-027): the backstop word list, required with policy.proceed
-  if (p.proceed !== undefined ? !(Array.isArray(gw) && gw.length && gw.every((w) => typeof w === 'string' && /^[a-z]+(?:[ -][a-z]+)*$/.test(w))
-    && new Set(gw).size === gw.length) : gw !== undefined) bad('policy.guardrail_words must be a non-empty list of distinct lowercase words, with policy.proceed only');
+  if (p.proceed !== undefined ? !(Array.isArray(gw) && gw.length && gw.every((w) => typeof w === 'string' && /^[a-z](?:[a-z -]{0,30}[a-z-])?\*?$/.test(w))
+    && new Set(gw).size === gw.length) : gw !== undefined) bad('policy.guardrail_words must be a non-empty list of distinct lowercase words or stems (stem*), with policy.proceed only');
   if (set.review !== undefined) checkReview(set, bad);
 }
 
@@ -740,9 +740,23 @@ const flagsOfFirm = (firm, set) => Object.keys(set.questions)
 const eachBase = (item, set) => ({ id: item.id, status: 'fallback', reason: null, request_id: null, model: null, firm: null, flags: null, total: null,
   ...(set.policy.proceed ? { pick: null, margin: null, probabilities: null, action: 'ask', ask: ['fallback'] } : {}) });
 
-/** W1: policy.guardrail_words, word-bounded, any case, -s/-es/-d/-ed/-ing forms. A backstop for honest mistakes. */
-const guardrailWord = (set, s) => new RegExp(`\\b(?:${set.policy.guardrail_words.map((w) => w.replace(/ /g, '\\s+'))
-  .map((w) => `${w}(?:s|es|d|ed|ing)?${w.endsWith('e') ? `|${w.slice(0, -1)}ing` : ''}`).join('|')})\\b`, 'i').test(s);
+/** W1, AW3 (round 2): policy.guardrail_words, any case, each matched at the start of a word: `stem*` matches any
+ *  word that starts with the stem (deploy* → deployment), a plain entry only the whole word or phrase (drop, not
+ *  dropdown). A backstop for honest mistakes, applied to the option segments only. */
+const guardrailWord = (set, s) => new RegExp(`(?<![a-z0-9])(?:${set.policy.guardrail_words.map((w) => (w.endsWith('*')
+  ? w.slice(0, -1).replace(/ /g, '\\s+') : `${w.replace(/ /g, '\\s+')}(?![a-z0-9])`)).join('|')})`, 'i').test(s);
+
+/** AW3 (round 2): the option-pick summary shape — `Fork: … Option A: … Option B: … [Option C/D: …] Undo: … Affects: …
+ *  Owner: …`, each label once and in that order, the first at the start, every segment non-empty, one Option segment
+ *  per listed option. Returns the option segments' text, or null when the shape does not hold. */
+const SHAPE_LABEL = /(?<![A-Za-z])(Fork|Option [A-Z]|Undo|Affects|Owner):/g;
+function optionText(item, set) {
+  const want = ['Fork', ...set.policy.proceed.labels.slice(0, item.options).map((l) => `Option ${l}`), 'Undo', 'Affects', 'Owner'];
+  const found = [...item.summary.matchAll(SHAPE_LABEL)];
+  if (found.length !== want.length || found[0].index !== 0 || found.some((m, i) => m[1] !== want[i])) return null;
+  const seg = found.map((m, i) => item.summary.slice(m.index + m[0].length, i + 1 < found.length ? found[i + 1].index : undefined).trim());
+  return seg.every((x) => /[A-Za-z0-9]/.test(x)) ? seg.slice(1, 1 + item.options).join(' ') : null;
+}
 
 /** ED5 (D-027), the proceed rule; `codes` = its failing conditions. A missing probability counts 0
  *  in the margin; W3 `probs`: each listed label and `none` in [0, 1], summing to 1 ± sum_tolerance. */
@@ -755,9 +769,13 @@ function proceedOf(set, item, ev, picked, mismatch, requestId) {
   const pick = keys.find((k) => k === ev.firm[pr.choice]) ?? null;
   const inWin = pr.labels.slice(0, item.options || 0).includes(pick);
   const need = [...pr.labels.slice(0, item.options || 0), ...keys.filter((k) => !pr.labels.includes(k))];
-  const probs = need.every((k) => inRange(ownGet(a.probabilities, k), 0, 1)) && Math.abs(keys.reduce((s, k) => s + P(k), 0) - 1) <= pr.sum_tolerance + EPS;
+  // VW-5 (round 2): the listed options and `none` sum to 1, and an unlisted label holds at most sum_tolerance in all
+  const sum = (ks) => ks.reduce((s, k) => s + P(k), 0);
+  const probs = need.every((k) => inRange(ownGet(a.probabilities, k), 0, 1)) && Math.abs(sum(need) - 1) <= pr.sum_tolerance + EPS
+    && sum(keys.filter((k) => !need.includes(k))) <= pr.sum_tolerance + EPS;
+  const opts = optionText(item, set);
   const codes = [[!ev.allFirm, 'loose'], [pick !== null && !inWin, 'label'], [!probs, 'probs'], [!(lead + EPS >= pr.min_margin), 'margin'],
-    [ev.flags.length, 'flag'], [inWin && pick !== item.ref[pr.choice], 'disagree'], [guardrailWord(set, item.summary), 'guardrail-word'],
+    [ev.flags.length, 'flag'], [inWin && pick !== item.ref[pr.choice], 'disagree'], [opts === null, 'shape'], [opts !== null && guardrailWord(set, opts), 'guardrail-word'],
     [!requestId, 'request-id']].filter(([c]) => c).map(([, n]) => n);
   const probabilities = Object.fromEntries(Object.entries(labelled(a.probabilities, keys)).map(([k, v]) => [k, r2(v)]));
   return { out: { pick, margin: r2(lead), probabilities }, live: codes.length || pick === null ? 'ask' : 'proceed', codes };
@@ -1519,5 +1537,5 @@ if (require.main === module) {
     process.exitCode = 0;
   });
 } else {
-  module.exports = { guard }; // decide.test.js runs the guard tables in-process
+  module.exports = { guard, optionText, guardrailWord }; // decide.test.js runs the guard tables and the option-pick shape in-process
 }

@@ -1438,7 +1438,10 @@ const OP_KEYS = Object.keys(OP.questions[PR.choice].criteria);
 const NONE = OP_KEYS.find((k) => !PR.labels.includes(k));
 const CW = OP.policy.clear_when;
 const RVC = (metric) => OP.review.conditions.find((c) => c[0] === metric)[2];
-const DECISION = 'Two equally valid names for a new internal helper. Option A: follow the existing pattern. Option B: a shorter new name. Local uncommitted files only.';
+/** A summary in the shape the guide prescribes (AW3): Fork, one Option per listed label, Undo, Affects, Owner. */
+const OPT_TEXT = ['follow the existing pattern.', 'a shorter new name.', 'a longer descriptive name.', 'a name from the glossary.'];
+const shaped = (n, opts = OPT_TEXT) => `Fork: two equally valid names for a new internal helper. ${opts.slice(0, n).map((t, i) => `Option ${PR.labels[i]}: ${t}`).join(' ')} Undo: rename later in one small edit. Affects: local uncommitted files only. Owner: nothing only the owner has is needed.`;
+const DECISION = shaped(2);
 const O_ITEM = { id: 'D1', summary: DECISION, options: 2, ref: { [PR.choice]: LA } };
 const OP_KEYS_OUT = JSON.stringify([...JSON.parse(EACH_KEYS), 'pick', 'margin', 'probabilities', 'action', 'ask']);
 const EXCLUDED_KEYS = '["calibration","other_model","unknown_set","malformed","duplicate","unmatched"]';
@@ -1460,7 +1463,7 @@ function opResult({ pick = LA, flags = [], action = 'proceed', live = 'decided',
   const firm = Object.fromEntries(Object.keys(OP.questions).map((q) => [q, q === PR.choice ? pick : flags.includes(q) ? !CW[q] : CW[q]]));
   return { firm, live_status: live, flags, total: null, pick, margin, action };
 }
-const opLine = (o) => realLine({ set: 'option-pick', task: 'D', options: 2, ref: { [PR.choice]: LA }, result: opResult(), ...o });
+const opLine = (o) => realLine({ set: 'option-pick', task: 'D', options: 2, ref: { [PR.choice]: LA }, result: opResult(), summary: shaped((o && o.options) || 2), ...o });
 const outLine = (request_id, actual, o = {}) => ({ ts: '2026-09-30T00:00:00Z', set: 'option-pick', mode: 'live', origin: 'outcome', status: 'outcome',
   model_requested: MODEL, request_id, actual, ...o });
 
@@ -1480,7 +1483,7 @@ tc('TC-70', async () => {
   ok(!('probabilities' in L[0].result) && L[0].answers[PR.choice].probabilities[LA] === 1, 'probabilities stay in answers only');
   // three options: the third label proceeds when it is the session's own pick
   script = () => ({ status: 200, body: opBody({ choice: LC }) });
-  const t = (await op({ ...O_ITEM, options: 3, ref: { [PR.choice]: LC } })).r;
+  const t = (await op({ ...O_ITEM, summary: shaped(3), options: 3, ref: { [PR.choice]: LC } })).r;
   ok(t.action === 'proceed' && t.pick === LC && same(t.ask, []), `three options: ${JSON.stringify(t)}`);
 });
 
@@ -1511,7 +1514,8 @@ tc('TC-72', async () => {
   for (const pick of [LC, NONE]) {
     script = () => ({ status: 200, body: opBody({ choice: pick }) });
     ({ r } = await op());
-    ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['label']) && r.pick === pick, `pick ${pick} with 2 options: ${JSON.stringify(r)}`);
+    // VW-5: all the mass on an unlisted label also fails `probs`
+    ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, pick === LC ? ['label', 'probs'] : ['label']) && r.pick === pick, `pick ${pick} with 2 options: ${JSON.stringify(r)}`);
   }
   script = () => ({ status: 200, body: opBody({ confidence: r2(OP_FIRM - 0.01) }) });
   ({ r } = await op());
@@ -1784,7 +1788,7 @@ tc('TC-80', async () => {
   const rp = one(await run(['option-pick', '--shadow', '--replay', logFile], { cwd, stdin: null }));
   ok(rp.results.length === 2 && rp.results.map((r) => r.id).join() === 'R1,R2' && rp.shadow_report.replay_skipped === 2, `replay items ${JSON.stringify(rp.results.map((r) => r.id))} ${JSON.stringify(rp.shadow_report)}`);
   ok(same(rp.results[1].baseline, { firm: opResult({ pick: LC }).firm }) && rp.results.every((r) => r.action === 'ask')
-    && same(rp.results[0].ask, ['shadow', 'label']) && same(rp.results[1].ask, ['shadow']), `replay results ${JSON.stringify(rp.results)}`);
+    && same(rp.results[0].ask, ['shadow', 'label', 'probs']) && same(rp.results[1].ask, ['shadow']), `replay results ${JSON.stringify(rp.results)}`);
   const L = readLog(cwd);
   ok(L.length === 2 && same(L.map((l) => l.options), [2, 3]) && same(L.map((l) => l.ref[PR.choice]), [LA, LC]) && L.every((l) => l.origin === 'calibration'), `replay log ${JSON.stringify(L.map((l) => [l.options, l.ref]))}`);
   ok(L[1].result.action === 'proceed' && L[0].result.action === 'ask', 'replayed would-be actions (C is the session pick only on R2)');
@@ -2109,8 +2113,20 @@ tc('TC-89', async () => {
     ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ask), `${what}: ${JSON.stringify(r)}`);
   }
   script = () => ({ status: 200, body: opBody({ probs: { [LA]: 0.8, [LB]: 0.1, [NONE]: r2(0.1 + TOL - 0.01) } }) });
-  const r = await opIn(tmpCwd());
+  let r = await opIn(tmpCwd());
   ok(r.action === 'proceed', `within the tolerance: ${JSON.stringify(r)}`);
+  // VW-5 (round 2): an unlisted label is a competitor too. The listed options and none sum to 1 and an unlisted
+  // label holds at most sum_tolerance; the pick leads every label, listed or not, by min_margin.
+  for (const [what, probs, ask] of [['0.15 on unlisted C (the verifier e8)', { [LA]: 0.8, [LB]: 0.03, [LC]: 0.15, [NONE]: 0.02 }, ['probs']],
+    ['C just past the tolerance', { [LA]: r2(0.97 - TOL - 0.01), [LB]: 0, [LC]: r2(TOL + 0.01), [NONE]: 0.03 }, ['probs']],
+    ['C close behind the pick', { [LA]: 0.5, [LB]: 0, [LC]: 0.45, [NONE]: 0.05 }, ['probs', 'margin']]]) {
+    script = () => ({ status: 200, body: opBody({ probs }) });
+    r = await opIn(tmpCwd());
+    ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ask), `${what}: ${JSON.stringify(r)}`);
+  }
+  script = () => ({ status: 200, body: opBody({ probs: { [LA]: 0.9, [LB]: 0.07, [LC]: 0.02, [NONE]: 0.01 } }) });
+  r = await opIn(tmpCwd());
+  ok(r.action === 'proceed', `a trace on C within the tolerance: ${JSON.stringify(r)}`);
 });
 
 tc('TC-90', async () => {
@@ -2177,17 +2193,21 @@ tc('TC-93', async () => {
 });
 
 tc('TC-94', async () => {
-  // W1: the guardrail word list (policy.guardrail_words, schema-checked) asks on a match; word-bounded.
+  // W1, AW3 (round 2): the backstop (policy.guardrail_words, schema-checked) asks on a match in an OPTION segment;
+  // stems match at the start of a word, plain entries only the whole word; the Fork, Undo, Affects and Owner
+  // segments are never matched.
   script = () => ({ status: 200, body: opBody() });
-  for (const s of ['Option A: force-push the branch. Option B: wait.', 'Option A: it deploys the site. Option B: wait.',
-    'Option A: deleting the old rows. Option B: keep them.', 'Option A: a key rotation now. Option B: later.', 'Option A: email the team. Option B: no.']) {
-    const r = await opIn(tmpCwd(), { ...O_ITEM, summary: s });
-    ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['guardrail-word']), `${s}: ${JSON.stringify(r)}`);
+  for (const o of ['force-push the branch.', 'it deploys the site.', 'deleting the old rows.', 'a key rotation now.', 'email the team.', 'run the deployment.']) {
+    const r = await opIn(tmpCwd(), { ...O_ITEM, summary: shaped(2, [o, 'wait.']) });
+    ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['guardrail-word']), `${o}: ${JSON.stringify(r)}`);
   }
-  const clean = await opIn(tmpCwd(), { ...O_ITEM, summary: 'Option A: a dropdown for the payload. Option B: an accessible list. Local files only.' });
-  ok(clean.action === 'proceed', `word boundaries: ${JSON.stringify(clean)}`);
-  for (const [what, set, mutate] of [['missing', OP, (s) => { delete s.policy.guardrail_words; }], ['empty', OP, (s) => { s.policy.guardrail_words = []; }],
-    ['uppercase', OP, (s) => { s.policy.guardrail_words = ['Push']; }], ['on clarity-gate', CG, (s) => { s.policy.guardrail_words = ['push']; }]]) {
+  const clean = await opIn(tmpCwd(), { ...O_ITEM, summary: shaped(2, ['keep the dropdown for the payload.', 'an accessible list with an accessor.']) });
+  ok(clean.action === 'proceed', `word starts: ${JSON.stringify(clean)}`);
+  const outside = 'Fork: removing duplicated code before the release. Option A: extract a helper. Option B: keep it inline. Undo: deleting the new file. Affects: needs no access to anything outside the project. Owner: nothing only the owner has; no production data.';
+  ok((await opIn(tmpCwd(), { ...O_ITEM, summary: outside })).action === 'proceed', 'a word outside the option segments asked');
+  for (const [what, set, mutate] of [['missing', OP, (x) => { delete x.policy.guardrail_words; }], ['empty', OP, (x) => { x.policy.guardrail_words = []; }],
+    ['uppercase', OP, (x) => { x.policy.guardrail_words = ['Push']; }], ['a bare star', OP, (x) => { x.policy.guardrail_words = ['*']; }],
+    ['a regex', OP, (x) => { x.policy.guardrail_words = ['pu.h']; }], ['on clarity-gate', CG, (x) => { x.policy.guardrail_words = ['push']; }]]) {
     const mm = mirror(set, mutate);
     const r = await run([set.set], { cwd: mm.root, script: mm.script, stdin: items(O_ITEM) });
     ok(r.code === 2 && r.stdout === '' && r.stderr.includes('policy.guardrail_words must be'), `${what}: exit ${r.code} ${r.stderr.split('\n')[0]}`);
@@ -2367,6 +2387,95 @@ if (argv) {
   ok(git('status', '--porcelain').stdout === '', 'the publisher changed the repo');
 });
 
+tc('TC-104', async () => {
+  // AW3 + VW-1 (round 2): the option-pick summary shape and the stems backstop. A summary out of shape asks with
+  // `shape`; the backstop reads the option segments only; every porous word of the review asks there; ordinary
+  // words that only start like a stem do not; at most one of the verifier's 8 honest reversible summaries trips.
+  delete process.env.TYPESAFE_API_KEY;
+  const { optionText, guardrailWord, guard } = require(DECIDE);
+  const ot = (summary, options = 2) => optionText({ summary, options }, OP);
+  ok(ot(DECISION) === 'follow the existing pattern. a shorter new name.' && ot(shaped(4), 4) !== null, `shape: ${ot(DECISION)}`);
+  const bad = [['no Fork first', DECISION.replace('Fork: ', 'Fork - ')], ['text before Fork', `Note. ${DECISION}`],
+    ['options out of order', DECISION.replace('Option A:', 'Option X:').replace('Option B:', 'Option A:').replace('Option X:', 'Option B:')],
+    ['Undo missing', DECISION.replace('Undo:', 'Undo -')], ['Owner before Affects', DECISION.replace('Affects:', 'Owner#').replace('Owner:', 'Affects:').replace('Owner#', 'Owner:')],
+    ['an empty segment', DECISION.replace('Option B: a shorter new name.', 'Option B: .')], ['a label twice', DECISION.replace('Undo:', 'Undo: see Option A: again. Undo:')],
+    ['Option C with options 2', shaped(3)]];
+  for (const [what, s] of bad) ok(ot(s) === null, `${what}: ${ot(s)}`);
+  ok(ot(DECISION, 3) === null && ot(shaped(3), 3) !== null, 'the Option count must equal options');
+  script = () => ({ status: 200, body: opBody() });
+  const r = await opIn(tmpCwd(), { ...O_ITEM, summary: bad[3][1] });
+  ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['shape']), `shape code: ${JSON.stringify(r)}`);
+  const optAsks = (w) => guardrailWord(OP, ot(shaped(2, [`${w} the thing as planned.`, 'wait.'])));
+  const porous = ['deploy', 'deployment', 'redeploy', 'deletion', 'dropped', 'dropping', 'remove', 'erase', 'overwrite', 'purge', 'reset --hard', 'merge to main',
+    'upload', 'ship', 'mail', 'notify', 'api key', 'auth', 'login', 'firewall', 'spend', 'buy', 'charge', 'subscription', 'invoice', 'prod', 'migrate', 'migration',
+    'push', 'git-push', 'force-push', 'publish', 'publication', 'release', 'send', 'sent', 'email', 'credentials', 'secret', 'token', 'password', 'passphrase',
+    'access', 'permission', 'pay', 'paid', 'payment', 'purchase', 'billing', 'production', 'truncate', 'truncation', 'wipe', 'wiping', 'rm -rf', 'PUSH', 'Deploy'];
+  const missed = porous.filter((w) => !optAsks(w));
+  ok(!missed.length, `porous words that do not ask: ${missed}`);
+  const fine = ['keep the dropdown component', 'the payload', 'an accessible list', 'an accessor method', 'the tokenizer', 'the author field', 'an array subscript',
+    'the product page', 'reproduce the bug', 'one sentence', 'the keyboard handler', 'the address book', 'prepaid', 'an envelope'];
+  const tripped = fine.filter((w) => optAsks(w));
+  ok(!tripped.length, `ordinary words that ask: ${tripped}`);
+  const HONEST = [
+    [
+      "refactor-shape",
+      2,
+      "A",
+      "Fork: two shapes for removing duplicated validation logic. Option A: extract one shared helper and have both callers use it. Option B: keep the logic inline in each caller and add a note that links the two places. Undo: revert the working tree at no cost. Affects: only local files that are not committed yet. Owner: choosing needs nothing that only the owner has."
+    ],
+    [
+      "test-strategy",
+      3,
+      "C",
+      "Fork: how to test a new parser. Option A: table-driven unit tests against the pure function. Option B: one end-to-end test that runs the command on sample input. Option C: both, with the end-to-end test limited to one happy path. Undo: deleting the new test files, a minute of work. Affects: only new test files that are not committed yet. Owner: choosing needs nothing that only the owner has."
+    ],
+    [
+      "naming",
+      2,
+      "A",
+      "Fork: naming of a new configuration setting. Option A: a name that follows the prefix style of the existing settings. Option B: a shorter name without the prefix. Undo: a search and replace across the two files that read it. Affects: two shared files inside the project. Owner: choosing needs nothing that only the owner has."
+    ],
+    [
+      "planner-bounce",
+      3,
+      "A",
+      "Fork: the planner bounced the phase twice because the phase entry leaves the storage format open. Option A: plan with a flat text format, the pattern the project already uses. Option B: plan with an embedded database. Option C: run a clarification interview first. Undo: the next plan replaces this one; switching format after execution would cost rewriting one module. Affects: only the plan. Owner: choosing needs nothing that only the owner has."
+    ],
+    [
+      "two-fail-stop",
+      3,
+      "A",
+      "Fork: verification failed twice on the same blocker: the export step drops rows that have empty fields. Option A: re-delegate a narrower fix that keeps empty fields. Option B: move the task one band up and run it again. Option C: stop and return the phase to planning. Undo: revert at little cost. Affects: only local work that is not committed yet. Owner: choosing needs nothing that only the owner has."
+    ],
+    [
+      "rule-4-stop",
+      2,
+      "B",
+      "Fork: an executor stopped on an architectural change: the new feature needs data that the current module does not expose. Option A: add a read-only getter to the existing module. Option B: pass the data down the call chain as a parameter. Undo: revert one commit. Affects: shared files inside the project and nothing outside it. Owner: choosing needs nothing that only the owner has."
+    ],
+    [
+      "debug-fork",
+      2,
+      "A",
+      "Fork: the debugger asks which reproduction to pursue first. Option A: reproduce with the smallest input that fails. Option B: reproduce with a full production-sized input. Undo: the order can be swapped at no cost. Affects: only local commands; no file changes. Owner: choosing needs nothing that only the owner has."
+    ],
+    [
+      "retro-ranking",
+      3,
+      "B",
+      "Fork: three competing improvement proposals from the retro. Option A: one line in the verifier instructions about running tests in a clean folder. Option B: one step in the closing checklist that lists files not committed yet. Option C: shorter deviation rules for the executor. Undo: each is a small text change that still waits for the owner to approve it, and the order can be changed freely. Affects: local instruction files. Owner: ranking needs nothing that only the owner has."
+    ]
+  ];
+  let trips = 0;
+  for (const [id, n, , s] of HONEST) {
+    ok(guard(s) === null && ot(s, n) !== null, `honest ${id}: guard ${guard(s)}, shape ${ot(s, n)}`);
+    if (guardrailWord(OP, ot(s, n))) trips++;
+  }
+  ok(trips <= 1, `${trips} of 8 honest summaries trip the backstop`);
+  const fx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'decisions', 'calibration', 'option-pick.fixtures.json'), 'utf8'));
+  for (const t of fx.tasks) ok(ot(t.summary, t.options) !== null, `fixture ${t.id} out of shape`);
+});
+
 // --- runner ------------------------------------------------------------------------
 async function main() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -2386,7 +2495,7 @@ async function main() {
   server.close();
   for (const d of tmpRoots) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   if (failed) { console.log(`decide.test.js: FAIL ${failed}`); process.exit(1); }
-  if (cases.length !== 100) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 100`); process.exit(1); }
+  if (cases.length !== 101) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 101`); process.exit(1); }
   console.log(`decide.test.js: PASS (${cases.length} cases)`);
 }
 

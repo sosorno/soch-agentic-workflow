@@ -553,8 +553,9 @@ function read019(rel) {
       if (!deepEqual(p.clear_when, want27.clear_when)) failures.push(`${rel}: policy.clear_when ${JSON.stringify(p.clear_when)} != D-027 ${JSON.stringify(want27.clear_when)}`);
       if (!deepEqual(p.ref, want27.ref)) failures.push(`${rel}: policy.ref ${JSON.stringify(p.ref)} != D-027 ${JSON.stringify(want27.ref)}`);
       if (!deepEqual(p.proceed, want27.proceed)) failures.push(`${rel}: policy.proceed ${JSON.stringify(p.proceed)} != D-027 ${JSON.stringify(want27.proceed)}`);
-      const gw = p.guardrail_words; // the code-side backstop (D-027, security review): present, plain words, the core ones included
-      if (!Array.isArray(gw) || !gw.every((w) => typeof w === 'string' && /^[a-z]+(?:[ -][a-z]+)*$/.test(w)) || !['push', 'publish', 'deploy', 'delete', 'send', 'credential', 'access', 'pay'].every((w) => gw.includes(w))) failures.push(`${rel}: policy.guardrail_words must list plain lowercase words, push, publish, deploy, delete, send, credential, access and pay included (D-027)`);
+      const gw = p.guardrail_words; // the code-side backstop (D-027, security reviews): words or stems (stem*), the core ones included
+      const coreStems = ['push*', 'publish*', 'deploy*', 'delet*', 'remov*', 'send*', 'mail*', 'credential*', 'secret*', 'password*', 'access', 'permission*', 'pay', 'payment*', 'purchas*', 'spend*', 'production*', 'migrat*'];
+      if (!Array.isArray(gw) || !gw.every((w) => typeof w === 'string' && /^[a-z](?:[a-z -]{0,30}[a-z-])?\*?$/.test(w)) || !coreStems.every((w) => gw.includes(w))) failures.push(`${rel}: policy.guardrail_words must list lowercase words or stems, ${coreStems.join(', ')} included (D-027)`);
     }
     if (stem === 'task-routing') {
       const got = Object.entries(qs).map(([id, q]) => `${id}:${q.type}`).sort().join(',');
