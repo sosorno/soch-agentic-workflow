@@ -28,9 +28,3 @@ status: new
 type: skill
 trigger: Phase 5.1 verification: soch-close's Retro no longer restates "update state.md's Done, Current focus and Next action"; checks 1–2 cover it.
 sketch: Either say so explicitly in D-025 (covered by checks 1–2, intentional) or restore one line in the Retro.
-
-## S-004 — Commit 304cac1 alone exceeds the size budget (2026-12-06)
-status: new
-type: rule
-trigger: Phase 5.1 verification: commit 304cac1 is 352,256 bytes against a 351,000 budget because it landed before the slimming commit.
-sketch: History only; no action beyond noting it. The branch tip is within budget (339,373 bytes).
