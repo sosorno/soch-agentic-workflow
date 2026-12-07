@@ -103,18 +103,18 @@ How soch uses it:
 
 What always stays with you:
 
-- Anything that pushes, publishes, deploys, deletes data, sends a message outside the session, touches security, credentials or access, spends money not already approved, or changes a recorded decision. The session checks this before it calls Jev, and never sends such a decision.
+- Anything that pushes, publishes, deploys, deletes data, sends a message outside the session, touches security, credentials or access, spends money not already approved, or changes a recorded decision. The session is instructed to check this before it calls Jev and never to send such a decision; `decide.js` only sees the session's summary and adds a word-list backstop (a matching word → ask). What actually blocks a push, deploy or delete is your Claude Code permission settings: keep them.
 - Confirming finished work (`human-verify`), steps only you can do (`human-action`), interviews (`/soch-kickoff`, `/soch-clarify`) and curate verdicts.
 - Decisions that need your preferences, priorities or knowledge.
 
 Properties:
 
 - **Optional, third-party, paid.** Jev is a paid API run by TypeSafe, a third party: you need your own key, and TypeSafe bills its use. Set `TYPESAFE_API_KEY` to turn it on. Without it, everything works and asks exactly as before, plus one reminder line.
-- **Your switch.** Autonomy is on whenever the key is set. Put `"autonomy": false` in `.soch/profile.json` to keep Jev's other checks but be asked at every decision; Jev's pick is still logged for review.
-- **Not calibrated yet.** Autonomy went live before the planned 30 real calibration pairs, by the maintainer's choice (D-027). The thresholds are deliberately strict, and `decide.js --review` reports how often you overrode a decision taken without asking.
+- **Your switches.** Autonomy is on whenever the key is set. Set `SOCH_AUTONOMY=off` in your environment (outside any repository), or put `"autonomy": false` in the project's `.soch/profile.json`, to keep Jev's other checks but be asked at every decision; Jev's pick is still logged for review. Both can only turn autonomy off. If the decision's log line cannot be written, the session asks.
+- **Not calibrated yet.** Autonomy went live before the planned 30 real calibration pairs, by the maintainer's choice (D-027). The thresholds are deliberately strict, and `decide.js --review` reports how often you overrode a decision taken without asking: a lower bound, since a decision nobody revisits counts as kept, and the log is local input it trusts.
 - **Pinned.** The model version is fixed (`jev-1.13.0`), never an alias. A new version comes in only through a new decision entry.
 - **Zero dependencies.** One Node script, `scripts/decide.js`, using Node built-ins.
-- **Minimal data.** Only a short, redacted English summary leaves your machine: no names, paths, code or data. The key is read from the environment and never logged.
+- **Minimal data.** Only a short English summary leaves your machine. The session is instructed to leave out names, paths, code and data; `decide.js` blocks only what has a recognizable shape (paths, file names, addresses, long numbers), not names. The key is read from the environment and never logged.
 - **Logged.** Every request is logged to the project's `docs/decision-log.jsonl`, so thresholds are calibrated, not asserted.
 
 **Scope:** Jev is a development-workflow tool: it helps soch decide how the work gets done (decisions during a cycle, task routing, clarity, verification escalation, cross-project handoff triage, ranking improvement proposals and a curate rubric consult). It is never a component of, or a dependency for, the applications built with soch.
@@ -260,18 +260,18 @@ Cómo lo usa soch:
 
 Lo que siempre queda contigo:
 
-- Todo lo que hace push, publica, despliega, borra datos, envía un mensaje fuera de la sesión, toca seguridad, credenciales o accesos, gasta dinero no aprobado o cambia una decisión registrada. La sesión lo revisa antes de llamar a Jev y nunca le envía esa decisión.
+- Todo lo que hace push, publica, despliega, borra datos, envía un mensaje fuera de la sesión, toca seguridad, credenciales o accesos, gasta dinero no aprobado o cambia una decisión registrada. La sesión tiene la instrucción de revisarlo antes de llamar a Jev y de nunca enviarle esa decisión; `decide.js` solo ve el resumen de la sesión y suma un respaldo por lista de palabras (una palabra coincidente → preguntar). Lo que de verdad bloquea un push, un despliegue o un borrado son tus permisos de Claude Code: mantenlos.
 - Confirmar trabajo terminado (`human-verify`), los pasos que solo tú puedes hacer (`human-action`), las entrevistas (`/soch-kickoff`, `/soch-clarify`) y los veredictos de curate.
 - Las decisiones que dependen de tus preferencias, prioridades o conocimiento.
 
 Propiedades:
 
 - **Opcional, de un tercero y de pago.** Jev es una API de pago de TypeSafe, un tercero: necesitas tu propia clave, y TypeSafe cobra por su uso. Define `TYPESAFE_API_KEY` para activarla. Sin ella todo funciona y pregunta exactamente como antes, más una línea de recordatorio.
-- **Tu interruptor.** La autonomía está activa siempre que la clave esté definida. Pon `"autonomy": false` en `.soch/profile.json` para conservar los demás chequeos de Jev y que se te pregunte en cada decisión; la elección de Jev igual se registra para revisión.
-- **Aún sin calibrar.** La autonomía salió antes de los 30 pares reales de calibración previstos, por decisión del mantenedor (D-027). Los umbrales son estrictos a propósito, y `decide.js --review` informa cuántas veces cambiaste una decisión tomada sin preguntar.
+- **Tus interruptores.** La autonomía está activa siempre que la clave esté definida. Define `SOCH_AUTONOMY=off` en tu entorno (fuera de cualquier repositorio), o pon `"autonomy": false` en `.soch/profile.json` del proyecto, para conservar los demás chequeos de Jev y que se te pregunte en cada decisión; la elección de Jev igual se registra para revisión. Ambos solo pueden apagar la autonomía. Si la línea de registro de la decisión no se puede escribir, la sesión pregunta.
+- **Aún sin calibrar.** La autonomía salió antes de los 30 pares reales de calibración previstos, por decisión del mantenedor (D-027). Los umbrales son estrictos a propósito, y `decide.js --review` informa cuántas veces cambiaste una decisión tomada sin preguntar: una cota inferior, porque una decisión que nadie revisa cuenta como mantenida, y el registro es una entrada local en la que confía.
 - **Versión fija.** La versión del modelo está fijada (`jev-1.13.0`), nunca un alias. Una versión nueva entra solo con una nueva entrada de decisión.
 - **Cero dependencias.** Un solo script de Node, `scripts/decide.js`, con los módulos integrados de Node.
-- **Datos mínimos.** Solo sale de tu máquina un resumen corto en inglés y redactado: sin nombres, rutas, código ni datos. La clave se lee del entorno y nunca se registra.
+- **Datos mínimos.** Solo sale de tu máquina un resumen corto en inglés. La sesión tiene la instrucción de omitir nombres, rutas, código y datos; `decide.js` bloquea solo lo que tiene una forma reconocible (rutas, nombres de archivo, direcciones, números largos), no los nombres. La clave se lee del entorno y nunca se registra.
 - **Registrada.** Cada solicitud queda en `docs/decision-log.jsonl` del proyecto, así los umbrales se calibran en vez de afirmarse.
 
 **Alcance:** Jev es una herramienta del flujo de desarrollo: ayuda a soch a decidir cómo se hace el trabajo (decisiones durante un ciclo, ruteo de tareas, claridad, escalada de verificación, triaje de handoffs entre proyectos, orden de propuestas de mejora y una consulta de rúbrica en curate). Nunca es un componente ni una dependencia de las aplicaciones construidas con soch.
