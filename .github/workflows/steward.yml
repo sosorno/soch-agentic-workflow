@@ -5,8 +5,10 @@ name: steward
 #   collect  read-only          picks the trusted candidates (filed by the repository owner) and the health of main
 #   prescore read-only, no model   scores external candidates that have no jev:* label yet with Jev (D-027), oldest
 #                               first, at most 20 a run; numbers out, labels via publish; an issue whose own text
-#                               fails (HTTP 4xx, a malformed answer) gets jev:error and leaves the window; any other
-#                               failure gives no label and the issue is tried again on the next run
+#                               is refused (HTTP 400, 413, 422) gets jev:error and leaves the window; any other
+#                               failure (another 4xx, a malformed answer, a timeout...) gives no label and the issue
+#                               is tried again on the next run, holding its slot; when every call of a batch of 3
+#                               or more fails it is an outage and nothing is labelled
 #   sweep   read-only + model  weekly: runs the evaluation suite per model tier
 #   think    read-only + model  the model reads ONLY the trusted inputs, has no shell and no GitHub token;
 #                               it leaves a report and a patch

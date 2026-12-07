@@ -28,3 +28,9 @@ status: new
 type: skill
 trigger: Phase 5.1 verification: soch-close's Retro no longer restates "update state.md's Done, Current focus and Next action"; checks 1–2 cover it.
 sketch: Either say so explicitly in D-025 (covered by checks 1–2, intentional) or restore one line in the Retro.
+
+## S-004 — Live replay of the option-pick calibration fixtures before default-on (2026-12-07)
+status: new
+type: rule
+trigger: D-027 fourth amendment: decisions/calibration/option-pick.fixtures.json was rewritten for the round-3 summary shape without a live calibration run (no live calls were allowed in the review rounds), and autonomy ships off by default in 1.0.
+sketch: Before default-on is considered for 1.1, the maintainer replays the fixtures against the live model (decide.js option-pick --shadow --in the fixtures), records the agreement with each expected answer next to the --review recommendation data from projects that opted in, and cites both in the decision entry that changes the default.

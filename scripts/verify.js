@@ -704,7 +704,9 @@ function read019(rel) {
         'reads `Fork` and the options, never `Undo` or `Owner`', 'a hazard put in other words passes it', 'Name every action in `Fork` or the options',
         'exactly one of uncommitted local files, committed local files, shared files in this repository, outside this repository', '`outside this repository` always asks',
         'within 900 characters', 'rewrite that summary once and run again, and only then ask', 'a profile below the working directory is never read',
-        'with links and junctions resolved', 'which no environment variable moves', 'Files under `.soch/` cannot turn autonomy on', 'a hard link']) {
+        'with links and junctions resolved', 'which no environment variable moves', 'a hard link',
+        // round 4: autonomy is opt-in in 1.0; the recommendation line
+        'Only the project\'s own `"autonomy": true` turns autonomy on', '`autonomy-not-enabled`', 'Jev recommends <option> (margin <margin>)', 'above the target of any link']) {
         if (!db.includes(needle)) failures.push(`${GUIDE}: D-027 decisions block missing '${needle}'`);
       }
       const g = db.indexOf('Guardrail first, before any call');
