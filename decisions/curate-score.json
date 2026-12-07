@@ -4,7 +4,7 @@
   "state_key": "candidate",
   "policy": { "mode": "live", "evaluate": "each", "min_confidence": 0.60, "confidence_margin": 0.10, "noul_threshold": 0.70,
               "clear_when": { "already_provided": false, "duplicates": false, "weakens_contract": false },
-              "ref": ["simplicity", "universality", "value", "already_provided", "duplicates", "weakens_contract"] },
+              "ref": ["simplicity", "universality", "value", "already_provided", "duplicates", "weakens_contract"], "public": true },
   "review": { "basis": "answered", "min": 6, "conditions": [["score_agreement", ">=", 0.60], ["noul_agreement", ">=", 0.90], ["fallback_share", "<=", 0.20]] },
   "questions": {
     "simplicity": { "type": "score", "instructions": "How much does the change proposed in `candidate` add to the workflow that every user must carry?",

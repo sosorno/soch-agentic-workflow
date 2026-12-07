@@ -7,6 +7,12 @@
  *   node decide.js --review [--log <file>]...
  *   node decide.js <set> [--in <file>] [--shadow [--model <id>] [--repeat <n>] [--replay <log.jsonl>]]
  *   node decide.js <set> --outcome [--in <file>]
+ *   node decide.js <set> --public [--in <file>]
+ *
+ * --public (D-027) is for the steward workflow only, on a set with policy.public (curate-score):
+ * it scores issue text that is already public but untrusted. The summary is normalized and capped
+ * (publicText), the redaction guard is skipped (only `empty` stays), `ref` is optional, and nothing
+ * is ever logged; stdout never carries the text.
  *
  * Input (stdin or --in): {"tasks":[{"id":"T1","summary":"..."}]}. Output: exactly ONE JSON
  * line on stdout. Exit 0 on every runtime path; exit 2 only on usage errors (stderr).
@@ -94,7 +100,7 @@ const GUARD = [
 ];
 const KEY = String(process.env.TYPESAFE_API_KEY || '').trim();
 
-const USAGE = 'usage: node decide.js --status | node decide.js --review [--log <file>]... | node decide.js <set> [--in <file>] [--shadow [--model <id>] [--repeat <n>] [--replay <log.jsonl>]] | node decide.js <set> --outcome [--in <file>]';
+const USAGE = 'usage: node decide.js --status | node decide.js --review [--log <file>]... | node decide.js <set> [--in <file>] [--shadow [--model <id>] [--repeat <n>] [--replay <log.jsonl>]] | node decide.js <set> --outcome [--in <file>] | node decide.js <set> --public [--in <file>]';
 
 class UsageError extends Error {}
 
@@ -194,6 +200,12 @@ function guard(summary) {
   return null;
 }
 
+/** EP3 (D-027): --public text — NFKC; control, format, surrogate, private-use, unassigned and
+ *  line/paragraph separators become spaces; whitespace collapsed and trimmed; first 4,000 code points. */
+const PUBLIC_MAX = 4000;
+const publicText = (s) => Array.from(String(s).normalize('NFKC').replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}]/gu, ' ')
+  .replace(/\s+/g, ' ').trim()).slice(0, PUBLIC_MAX).join('');
+
 function endpoint() {
   const e = process.env.SOCH_DECIDE_ENDPOINT;
   if (e === undefined || e === '') return { url: DEFAULT_ENDPOINT };
@@ -233,6 +245,7 @@ function checkSchema(set, name) {
   if (p.evaluate !== undefined && !['band', 'nouls', 'choice', 'each'].includes(p.evaluate)) bad('policy.evaluate must be band, nouls, choice or each');
   if (p.outcomes !== undefined) bad('policy.outcomes is retired (D-027): user answers are logged with --outcome');
   const kind = kindOf(set);
+  if (p.public !== undefined && (typeof p.public !== 'boolean' || kind !== 'each')) bad('policy.public must be a boolean, on an each set only (D-027)');
   if (kind === 'each') checkEach(set, bad);
   else if (p.proceed !== undefined) bad('policy.proceed is allowed only on an each set');
   else if (kind !== 'band') checkVerdictSet(set, bad);
@@ -340,11 +353,13 @@ function parseArgs(argv) {
     else if (a === '--repeat') o.repeat = need(++i, a);
     else if (a === '--replay') o.replay = need(++i, a);
     else if (a === '--outcome') o.outcome = true;
+    else if (a === '--public') o.public = true;
     else if (a.startsWith('--')) throw new UsageError(`unknown flag: ${a}`);
     else if (o.set === null) o.set = a;
     else throw new UsageError(`unexpected argument: ${a}`);
   }
   if (!o.set) throw new UsageError('missing <set>');
+  if (o.public && (o.outcome || o.shadow || o.model !== null || o.repeat !== null || o.replay !== null)) throw new UsageError('--public takes only <set> and --in <file>');
   if (o.outcome && o.shadow) throw new UsageError('--outcome takes only --in <file>');
   if (!o.shadow && (o.model !== null || o.repeat !== null || o.replay !== null)) throw new UsageError('--model, --repeat and --replay are valid only with --shadow');
   if (o.model !== null && !/^[A-Za-z0-9][\w.-]{0,63}$/.test(o.model)) throw new UsageError(`bad --model: ${o.model}`);
@@ -357,14 +372,15 @@ function parseArgs(argv) {
 }
 
 /** E2: `floor` (raise_only sets, required, ∈ order), logged, never sent. Returns an error or null. */
-function itemFieldsError(t, set) {
+function itemFieldsError(t, set, pub) {
   const p = set.policy; const kind = kindOf(set);
+  if (pub && (own(t, 'options') || own(t, 'expected'))) return 'options and expected are not allowed with --public';
   const raiseOnly = kind !== 'band' && p.raise_only === true;
   if (raiseOnly) {
     if (typeof t.floor !== 'string' || !p.order.includes(t.floor)) return `needs a floor, one of ${p.order.join('|')}`;
   } else if (t.floor !== undefined) return 'floor is allowed only for raise_only sets';
   if (own(t, 'actual')) return 'actual is retired (D-027): log answers with --outcome';
-  return refError(t, set) || optionsError(t, set);
+  return (pub && t.ref === undefined ? null : refError(t, set)) || optionsError(t, set); // EP3: ref optional
 }
 
 /** ED3 (D-027): `options` and the ref pick of a proceed set. */
@@ -468,9 +484,9 @@ function readTasks(o, set) {
   if (!data || !Array.isArray(data.tasks)) throw new UsageError('input needs {"tasks":[...]}');
   return data.tasks.map((t, i) => {
     if (!t || typeof t.id !== 'string' || !ID_RE.test(t.id) || typeof t.summary !== 'string') throw new UsageError(`tasks[${i}] needs an id matching [A-Za-z0-9_.-]{1,64} and a string summary`);
-    const why = itemFieldsError(t, set);
+    const why = itemFieldsError(t, set, o.public);
     if (why) throw new UsageError(`tasks[${i}] ${why}`);
-    const item = { id: t.id, summary: t.summary };
+    const item = { id: t.id, summary: o.public ? publicText(t.summary) : t.summary };
     if (t.floor !== undefined) item.floor = t.floor;
     if (t.ref !== undefined) item.ref = refCopy(t.ref, set);
     if (own(t, 'options')) item.options = t.options;
@@ -768,7 +784,7 @@ async function runTask(item, ctx) {
     return { result, log };
   };
 
-  const rule = guard(item.summary);
+  const rule = opts.public ? (item.summary === '' ? 'empty' : null) : guard(item.summary); // EP4
   if (rule) return done({ reason: 'redaction-guard', rule }, { summary: `[withheld: ${rule}]`, rule });
   if (ep.bad) return done({ reason: 'bad-endpoint' });
   if (ctx.networkDown) return done({ reason: 'network' });
@@ -1355,6 +1371,7 @@ async function main() {
     if (opts.review) reviewOut = review(opts);
     else {
       set = loadSet(opts.set);
+      if (opts.public && set.policy.public !== true) throw new UsageError(`set ${set.set} does not accept --public`); // EP1
       if (opts.outcome) outcomes = readOutcomes(opts, set);
       else items = readTasks(opts, set);
     }
@@ -1393,13 +1410,13 @@ async function main() {
     for (let i = 0; i < items.length; i++) {
       let r;
       try { r = await runTask(items[i], ctx); }
-      catch (e) { if (e && e.decideLog) appendLog([e.decideLog]); throw e; } // W1: an answered request is always logged
+      catch (e) { if (e && e.decideLog && !opts.public) appendLog([e.decideLog]); throw e; } // W1: an answered request is always logged (EP5: never --public)
       const { result, log } = r;
       if (repeat > 1) result.run = rep + 1;
       runs[i].push(result);
       answersRuns[i].push(log.answers);
       out.results.push(result);
-      appendLog([log]); // per request, so an interrupted run keeps what it sent
+      if (!opts.public) appendLog([log]); // per request, so an interrupted run keeps what it sent
     }
   }
   if (ctx.notices.has('AUTH')) out.notice = AUTH;

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022, D-027), TC-1..TC-81
+ * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022, D-027), TC-1..TC-86
  * (TC-42, TC-43 and TC-59 retired with checkpoint-triage, D-027).
  * Zero-dependency: a loopback node:http mock with scripted responses per case; every case
  * runs decide.js in a fresh temp cwd (with docs/, except TC-19) and an explicit env, so the
  * real API and the real TYPESAFE_API_KEY are never reached. Run by scripts/verify.js (check 8i).
- * Last line: `decide.test.js: PASS (78 cases)` or `decide.test.js: FAIL <TC-n>: <why>` (exit 1).
+ * Last line: `decide.test.js: PASS (83 cases)` or `decide.test.js: FAIL <TC-n>: <why>` (exit 1).
  */
 'use strict';
 
@@ -1818,6 +1818,130 @@ tc('TC-81', async () => {
   ok(hits.length === 0, `schema errors made ${hits.length} requests`);
 });
 
+// --- D-027 --public (5.3b): public, untrusted issue text; only curate-score; never logged ---------------
+const PUBLIC_CAP = 4000; // EP3: the plan's fixed cap (code points), not a set value
+const MARK = 'PLANTED-ISSUE-MARKER';
+const ch = (...codes) => String.fromCharCode(...codes);
+const ZWSP = ch(0x200b); const RLO = ch(0x202e);
+const FULLWIDTH = ch(...[...'Suggest'].map((c) => c.charCodeAt(0) + 0xfee0)); // NFKC → 'Suggest'
+const E_ACUTE = ch(0xe9);
+const UGLY = `Title: ${FULLWIDTH} a cafe${ch(0x301)} step ${MARK}\n\nSee https://example.org/issue and write to someone@example.org.${ZWSP} Hidden${RLO}right-to-left\r\n\tend. ${'word '.repeat(1000)}`;
+const UGLY_HEAD = `Title: Suggest a caf${E_ACUTE} step ${MARK} See https://example.org/issue and write to someone@example.org. Hidden right-to-left end. word word`;
+const P_ITEM = { id: 'I21', summary: UGLY }; // no ref: optional under --public
+const noLeak = (r, what) => ok(!r.stdout.includes(MARK) && !r.stderr.includes(MARK) && !r.stdout.includes('example.org') && !r.stderr.includes('example.org'), `${what}: issue text reached stdout/stderr`);
+const noLog = (cwd, what) => ok(fs.existsSync(path.join(cwd, 'docs')) && fs.readdirSync(path.join(cwd, 'docs')).length === 0, `${what}: --public wrote under docs/`);
+
+tc('TC-82', async () => {
+  // EPT: the guard is skipped, the text is normalized and capped, ref is optional, nothing is logged, stdout never carries it.
+  ok(UGLY.length > 5000 && UGLY.includes('\n') && UGLY.includes(ZWSP) && UGLY.includes(RLO), 'fixture shape');
+  script = () => ({ status: 200, body: eachBody(CS, CS_SCORES) });
+  const cwd = tmpCwd();
+  const r = await run(['curate-score', '--public'], { cwd, stdin: items(P_ITEM) });
+  const o = one(r);
+  const x = o.results[0];
+  ok(JSON.stringify(Object.keys(x)) === EACH_KEYS && x.status === 'decided' && x.total === 5 && same(x.flags, []), `result ${JSON.stringify(x)}`);
+  ok(hits.length === 1 && JSON.stringify(Object.keys(hits[0].body)) === '["model","state","questions"]' && JSON.stringify(Object.keys(hits[0].body.state)) === '["candidate"]', 'request shape');
+  const c = hits[0].body.state.candidate;
+  ok(c.startsWith(UGLY_HEAD) && Array.from(c).length === PUBLIC_CAP, `candidate head/length ${Array.from(c).length}: ${c.slice(0, 160)}`);
+  ok(![ZWSP, RLO, '\n', '\r', '\t', '  '].some((s) => c.includes(s)) && c === c.normalize('NFKC'), 'candidate keeps control, format or doubled whitespace');
+  ok(!hits[0].raw.includes('"ref"'), 'ref sent');
+  noLeak(r, 'decided run');
+  ok(r.stderr === '', `stderr: ${r.stderr}`);
+  noLog(cwd, 'decided run');
+  // ref, when present, is validated (and still never sent)
+  hits.length = 0;
+  const bad = await run(['curate-score', '--public'], { cwd, stdin: items({ ...P_ITEM, ref: { ...REF_CS, value: 7 } }) });
+  ok(bad.code === 2 && bad.stdout === '' && bad.stderr.includes('ref.value must be an integer') && hits.length === 0, `bad ref: exit ${bad.code} ${bad.stderr.split('\n')[0]}`);
+  noLeak(bad, 'bad ref');
+  const good = one(await run(['curate-score', '--public'], { cwd, stdin: items({ ...P_ITEM, ref: REF_CS }) }));
+  ok(good.results[0].status === 'decided' && hits.length === 1 && !hits[0].raw.includes('"ref"'), 'valid ref accepted, not sent');
+  noLog(cwd, 'run with ref');
+});
+
+tc('TC-83', async () => {
+  // EP4/EP5: every fallback path under --public writes nothing; only `empty` of the guard remains.
+  for (const [what, scr, env] of [
+    ['401', () => ({ status: 401, body: { error: { type: 'authentication_error', message: MARK } } }), {}],
+    ['400', () => ({ status: 400, body: { error: { type: 'invalid_request_error', message: `${MARK} https://example.org` } } }), {}],
+    ['500', () => ({ status: 500, body: MARK }), {}],
+    ['bad body', () => ({ status: 200, body: `{"echo":"${MARK}"}` }), {}],
+    ['bad endpoint', () => ({ status: 200, body: eachBody(CS, CS_SCORES) }), { SOCH_DECIDE_ENDPOINT: 'https://example.org/v1' }],
+  ]) {
+    script = scr;
+    const cwd = tmpCwd();
+    const r = await run(['curate-score', '--public'], { cwd, stdin: items(P_ITEM), env });
+    const x = one(r).results[0];
+    ok(x.status === 'fallback' && x.firm === null, `${what}: ${JSON.stringify(x)}`);
+    noLeak(r, what);
+    noLog(cwd, what);
+  }
+  hits.length = 0;
+  const cwd = tmpCwd();
+  const e = one(await run(['curate-score', '--public'], { cwd, stdin: items({ id: 'I22', summary: `${ZWSP}\n\t${RLO} ${ch(0x2028)}` }) })).results[0];
+  ok(e.status === 'fallback' && e.reason === 'redaction-guard' && e.rule === 'empty' && hits.length === 0, `empty: ${JSON.stringify(e)}, hits ${hits.length}`);
+  noLog(cwd, 'empty');
+  // W1 (an evaluation fault after an answered request) is not reachable from a valid set: pin it in the source.
+  const src = fs.readFileSync(DECIDE, 'utf8').split('\n').filter((l) => l.includes('appendLog(') && !l.includes('function appendLog') && !l.includes('appendLog(outcomes'));
+  ok(src.length === 2 && src.every((l) => l.includes('!opts.public')), `appendLog call sites not fenced: ${src.length}`);
+});
+
+tc('TC-84', async () => {
+  // EP1/EP2: --public only with a policy.public set, only with <set> and --in/stdin; options/expected refused.
+  const fx = path.join(tmpCwd(), 'in.json');
+  fs.writeFileSync(fx, items(P_ITEM));
+  for (const [what, args, stdin, needle] of [
+    ['clarity-gate', ['clarity-gate', '--public'], items({ id: 'P1', summary: UGLY, floor: READY }), 'set clarity-gate does not accept --public'],
+    ['handoff-triage', ['handoff-triage', '--public'], items({ id: 'H-1', summary: UGLY }), 'set handoff-triage does not accept --public'],
+    ['option-pick', ['option-pick', '--public', '--in', fx], null, 'set option-pick does not accept --public'],
+    ['--shadow', ['curate-score', '--public', '--shadow'], items(P_ITEM), '--public takes only <set> and --in <file>'],
+    ['--outcome', ['curate-score', '--outcome', '--public'], items(P_ITEM), '--public takes only <set> and --in <file>'],
+    ['--replay', ['curate-score', '--public', '--replay', fx], null, '--public takes only <set> and --in <file>'],
+    ['--model', ['curate-score', '--public', '--model', 'jev-9.9.9'], items(P_ITEM), '--public takes only <set> and --in <file>'],
+    ['options', ['curate-score', '--public'], items({ ...P_ITEM, options: 2 }), 'options and expected are not allowed with --public'],
+    ['expected', ['curate-score', '--public'], items({ ...P_ITEM, expected: { simplicity: 2 } }), 'options and expected are not allowed with --public'],
+  ]) {
+    const cwd = tmpCwd();
+    const r = await run(args, { cwd, stdin });
+    ok(r.code === 2 && r.stdout === '' && r.stderr.includes(needle), `${what}: exit ${r.code}, stderr ${r.stderr.split('\n')[0]}`);
+    noLeak(r, what);
+    noLog(cwd, what);
+  }
+  // a schema-level fence: policy.public is boolean and only on an each set
+  for (const [what, set, mutate] of [['public on clarity-gate', CG, (s) => { s.policy.public = true; }], ['public "yes"', CS, (s) => { s.policy.public = 'yes'; }]]) {
+    const m = mirror(set, mutate);
+    const r = await run([set.set, '--public'], { cwd: m.root, script: m.script, stdin: items(P_ITEM) });
+    ok(r.code === 2 && r.stderr.includes(`set ${set.set}: policy.public must be a boolean, on an each set only`), `${what}: exit ${r.code}, stderr ${r.stderr.split('\n')[0]}`);
+  }
+  ok(hits.length === 0, `usage errors made ${hits.length} requests`);
+  script = () => ({ status: 200, body: eachBody(CS, CS_SCORES) });
+  const f = one(await run(['curate-score', '--public', '--in', fx], { cwd: tmpCwd(), stdin: null })); // --in works
+  ok(f.results[0].status === 'decided' && hits.length === 1, `--in: ${JSON.stringify(f.results[0])}`);
+});
+
+tc('TC-85', async () => {
+  // Without --public the same text still meets the redaction guard: no request, and the log withholds it.
+  const cwd = tmpCwd();
+  const r = await run(['curate-score'], { cwd, stdin: items({ ...P_ITEM, ref: REF_CS }) });
+  const x = one(r).results[0];
+  ok(x.status === 'fallback' && x.reason === 'redaction-guard' && hits.length === 0, `guarded: ${JSON.stringify(x)}, hits ${hits.length}`);
+  noLeak(r, 'guarded');
+  const L = readLog(cwd);
+  ok(L.length === 1 && L[0].summary.startsWith('[withheld') && !fs.readFileSync(logPath(cwd), 'utf8').includes(MARK), `log ${JSON.stringify(L[0] && L[0].summary)}`);
+  // and without ref it is still required there
+  const nr = await run(['curate-score'], { cwd: tmpCwd(), stdin: items({ id: 'I23', summary: CANDIDATE }) });
+  ok(nr.code === 2 && nr.stderr.includes('needs a ref object'), `ref required without --public: exit ${nr.code}`);
+});
+
+tc('TC-86', async () => {
+  // No key: no-key, 0 requests, nothing written, the reminder.
+  const cwd = tmpCwd();
+  const r = await run(['curate-score', '--public'], { key: false, cwd, stdin: items(P_ITEM) });
+  const o = one(r);
+  ok(o.notice === REMINDER && o.results.length === 1 && o.results[0].reason === 'no-key' && o.results[0].status === 'fallback' && hits.length === 0, `keyless ${JSON.stringify(o)}`);
+  noLeak(r, 'keyless');
+  noLog(cwd, 'keyless');
+});
+
 // --- runner ------------------------------------------------------------------------
 async function main() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -1837,7 +1961,7 @@ async function main() {
   server.close();
   for (const d of tmpRoots) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   if (failed) { console.log(`decide.test.js: FAIL ${failed}`); process.exit(1); }
-  if (cases.length !== 78) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 78`); process.exit(1); }
+  if (cases.length !== 83) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 83`); process.exit(1); }
   console.log(`decide.test.js: PASS (${cases.length} cases)`);
 }
 

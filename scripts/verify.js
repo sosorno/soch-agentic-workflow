@@ -16,7 +16,7 @@
  *     zero-dependency, reads the key once and carries the no-key REMINDER verbatim;
  *     decisions/*.json sets are well-formed (generic: evaluate band/nouls/choice/each, state_key,
  *     Nouls/Choice/each policy shape; no set carries the retired policy.outcomes and only
- *     option-pick carries policy.proceed) and each carries a `review` block deep-equal to its
+ *     option-pick carries policy.proceed, only curate-score policy.public) and each carries a `review` block deep-equal to its
  *     pre-registered D-022/D-027 criteria; the D-021 sets (clarity-gate, verify-escalation) match
  *     their fixed shape; the D-022 sets (handoff-triage, curate-score) match theirs; option-pick
  *     (D-027) is live with its fixed questions, clear_when, ref and proceed rule (labels, 0.40
@@ -29,7 +29,8 @@
  *     and fences, exactly one D-027 decisions block (guardrail before the call) and one D-022
  *     handoff-triage block, and its sections and the consumers' pointers resolve both ways; no
  *     agent or skill carries a block marker or a set call (single copy); the D-020 ritual block names no Jev; the
- *     orchestrator has Write, not Edit; the scope fence holds; the installer and package ship the
+ *     orchestrator has Write, not Edit; the scope fence holds and no agent, skill or the guide
+ *     names --public (D-027, the steward workflow only); the installer and package ship the
  *     layer; docs/decision-log.jsonl lines are well-formed (origin consult|calibration|outcome);
  *     decide.test.js passes.
  *  9. D-023 local layer: forge writes to .soch/, harvest carries the mandatory redaction step and
@@ -504,6 +505,8 @@ function read019(rel) {
     // 8e generic (D-027): call-time answers are retired (logged with --outcome); only option-pick may proceed
     if (p.outcomes !== undefined) failures.push(`${rel}: policy.outcomes is retired (D-027)`);
     if (p.proceed !== undefined && !D027_SETS[stem]) failures.push(`${rel}: only option-pick may carry policy.proceed (D-027)`);
+    // 8e D-027: --public (public, untrusted issue text) is accepted by curate-score only
+    if (stem === 'curate-score' ? p.public !== true : p.public !== undefined) failures.push(`${rel}: only curate-score carries policy.public, and it must be true (D-027)`);
     // 8e pre-registration (D-022, D-027): the review criteria are pinned
     if (!REVIEW_CRITERIA[stem] || !deepEqual(set.review, REVIEW_CRITERIA[stem])) failures.push(`${rel}: review criteria differ from the pre-registered D-022/D-027 values (a change needs a new decision entry)`);
     // 8e D-022: the two sets keep their fixed shape
@@ -710,6 +713,11 @@ function read019(rel) {
     const rel = path.relative(ROOT, file).split(path.sep).join('/');
     if (DECIDE_CONSUMERS.includes(rel)) continue;
     if (fs.readFileSync(file, 'utf8').includes('decide.js')) failures.push(`${rel}: mentions decide.js outside the D-019 consumers (scope fence)`);
+  }
+  // D-027 fence: --public is for the steward workflow only; no agent, skill or the guide names it
+  for (const file of [...walk(agentsDir), ...walk(skillsDir), path.join(ROOT, GUIDE)]) {
+    const rel = path.relative(ROOT, file).split(path.sep).join('/');
+    if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('--public')) failures.push(`${rel}: mentions --public, which only the steward workflow uses (D-027)`);
   }
   // single copy (D-025): no agent or skill carries consult text that lives in the guide
   for (const file of [...walk(agentsDir), ...walk(skillsDir)]) {
