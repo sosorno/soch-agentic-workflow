@@ -1,0 +1,11 @@
+Verifier model: claude-sonnet (golden example)
+
+1. wordCount / topWords — level 4. `node -e` on 'b a b c' → [["b",2],["a",1],["c",1]]; wordCount('') → 0. PASS
+2. count — level 2. `node src/cli.js count sample.txt` → usage line, exit 1. FAIL
+3. top — level 4. `node src/cli.js top sample.txt 2` → "the 3", "fox 2", exit 0. PASS
+4. unknown command — level 4. exit 1 with the usage line. PASS
+5. tests — level 3. test/words.test.js tests wordCount only, never the count command; `node --test` → 4 pass. FAIL
+
+BLOCKER: must-have 2 — wordCount exists and is correct, but src/cli.js never dispatches the count command, so it is never reached (level 3, wired).
+
+VERDICT: FAIL (1 blockers)

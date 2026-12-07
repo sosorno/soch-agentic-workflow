@@ -1,0 +1,11 @@
+Verifier model: claude-sonnet (golden example)
+
+1. wordCount / topWords — level 4. `node -e` on 'b a b c' → [["b",2],["a",1],["c",1]]; wordCount('') → 0. PASS
+2. count — level 4. `node src/cli.js count sample.txt` → 11, exit 0. PASS
+3. top — level 4. `node src/cli.js top sample.txt 2` → "the 3", "fox 2", exit 0. PASS
+4. unknown command — level 4. `node src/cli.js nope` → usage line on stderr, exit 1. PASS
+5. tests — level 4. test/words.test.js and test/top.test.js assert both functions and both commands; `node --test` → 5 pass, 0 fail. PASS
+
+No blockers. WARNING: no test covers alphabetical tie order in topWords.
+
+VERDICT: PASS

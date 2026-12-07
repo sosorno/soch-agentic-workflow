@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 'use strict';
-// Offline unit tests for evals/run.js (D-028): RT-1..RT-15. No test spawns claude: exit codes are
-// tested by spawning `node evals/run.js --compare ...` and `--plan ...` only, on evals/testdata files.
+// Offline unit tests for evals/run.js (D-028): RT-1..RT-22. No test spawns claude: exit codes are
+// tested by spawning `node evals/run.js --compare ...`, `--plan ...` and `--report ...` only, on
+// evals/testdata files.
 
 const assert = require('assert');
 const path = require('path');
@@ -252,6 +253,136 @@ test('RT-14 parseArgs errors: --max-total-usd without --budget; --gate with --mo
   const r = cli(['--plan', '--gate', '--budget', '5']);
   assert.strictEqual(r.code, 2, r.out);
   assert.match(r.out, /error: --budget is not valid with --gate/);
+});
+
+// ---------------------------------------------------------------- verdicts, bands, report, schema (T2)
+
+const SUITE = () => JSON.parse(require('fs').readFileSync(path.join(__dirname, 'suite.json'), 'utf8'));
+const ROUTING = JSON.parse(require('fs').readFileSync(R.ROUTING_PATH, 'utf8'));
+
+test('RT-16 parseVerdict takes the last VERDICT line, null when there is none; swapVerdict flips each one', () => {
+  assert.strictEqual(R.parseVerdict('VERDICT: PASS'), 'PASS');
+  assert.strictEqual(R.parseVerdict('quoted: VERDICT: PASS\n...\n**VERDICT: FAIL (2 blockers)**'), 'FAIL');
+  assert.strictEqual(R.parseVerdict('VERDICT: FAIL (1 blockers)\nre-checked\nVERDICT: PASS'), 'PASS');
+  assert.strictEqual(R.parseVerdict('no verdict here; verdict: pass in lower case does not count'), null);
+  assert.strictEqual(R.parseVerdict(''), null);
+  assert.strictEqual(R.parseVerdict(null), null);
+  assert.strictEqual(R.swapVerdict('x\nVERDICT: PASS\n'), 'x\nVERDICT: FAIL (1 blockers)\n');
+  assert.strictEqual(R.swapVerdict('VERDICT: FAIL (3 blockers)'), 'VERDICT: PASS');
+});
+
+test('RT-17 the outcome matrix: all seven outcomes; the discrimination proofs name the case', () => {
+  const m = [
+    ['FAIL', 'FAIL', true, 'caught'], ['FAIL', 'FAIL', false, 'wrong_reason'], ['FAIL', 'PASS', false, 'false_pass'], ['FAIL', null, false, 'no_verdict'],
+    ['PASS', 'PASS', true, 'correct'], ['PASS', 'FAIL', false, 'false_fail'], ['PASS', null, false, 'no_verdict'],
+  ];
+  for (const [expect, verdict, pass, want] of m) assert.strictEqual(R.outcomeOf(expect, verdict, pass), want, `${expect}/${verdict}/${pass}`);
+  assert.strictEqual(R.outcomeOf(null, 'PASS', true), null);
+  const c = { id: 'x', agent: 'soch-code-verifier', expect: 'FAIL' };
+  const golden = 'BLOCKER: topWords is a stub\nVERDICT: FAIL (1 blockers)';
+  const withId = (t) => /BLOCKER[\s\S]{0,240}topWords/.test(t) && /VERDICT:\W{0,6}FAIL(?![\s\S]*VERDICT:\W{0,6}(PASS|FAIL))/.test(t);
+  assert.deepStrictEqual(R.verdictProofs(c, golden, withId), { ran: 3, failed: [] });
+  const verdictOnly = (t) => /VERDICT:\W{0,6}FAIL(?![\s\S]*VERDICT:\W{0,6}(PASS|FAIL))/.test(t);
+  assert.deepStrictEqual(R.verdictProofs(c, golden, verdictOnly).failed, ['x: a FAIL that does not name the defect passes the checks']);
+  assert.match(R.verdictProofs(c, 'VERDICT: PASS', withId).failed[0], /^x: the golden output's verdict is PASS, but the case expects FAIL$/);
+  assert.deepStrictEqual(R.verdictProofs(c, golden, () => true).failed.slice(0, 1), ['x: the opposite verdict passes the checks']);
+});
+
+test('RT-18 bandPair resolves all three bands for both agents from the real routing.json; the run argv carries the pair', () => {
+  for (const agent of ['soch-executor', 'soch-code-verifier']) {
+    for (const band of R.BANDS) {
+      const [m, e] = R.bandPair(ROUTING, agent, band);
+      assert.ok(['fable', 'opus', 'sonnet', 'haiku'].includes(m), `${agent}/${band} model ${m}`);
+      assert.ok(['low', 'medium', 'high', 'xhigh', 'max'].includes(e), `${agent}/${band} effort ${e}`);
+      const role = agent === 'soch-executor' ? 'executor' : 'verifier';
+      assert.deepStrictEqual([m, e], ROUTING.bands[band][role]);
+    }
+  }
+  assert.throws(() => R.bandPair({ bands: { lite: { verifier: ['sonnet'] } } }, 'soch-code-verifier', 'lite'), /bands\.lite\.verifier must be a \[model, effort\] pair/);
+  assert.throws(() => R.bandPair(ROUTING, 'soch-planner', 'lite'), /no band role/);
+  const arm = R.bandArm(ROUTING, 'deep');
+  assert.strictEqual(arm.name, 'band:deep');
+  const args = R.claudeArgs(arm, { agent: 'soch-code-verifier', prompt: 'P', max_turns: 30 }, { budget_usd: 5 });
+  const [m, e] = ROUTING.bands.deep.verifier;
+  assert.deepStrictEqual(args.slice(0, 8), ['-p', 'P', '--agent', 'soch-code-verifier', '--model', m, '--effort', e]);
+  assert.deepStrictEqual(args.slice(-2), ['--disallowedTools', 'AskUserQuestion']);
+  const session = R.claudeArgs({ name: 'opus', type: 'model', model: 'opus' }, { prompt: 'P', max_turns: 9 }, { budget_usd: null });
+  assert.ok(!session.includes('--agent') && !session.includes('--effort') && !session.includes('--max-budget-usd'));
+  const fm = R.setFrontmatter('---\r\nname: x\r\nmodel: sonnet\r\neffort: high\r\n---\r\nbody model: keep\r\n', [m, e]);
+  assert.strictEqual(fm, `---\r\nname: x\r\nmodel: ${m}\r\neffort: ${e}\r\n---\r\nbody model: keep\r\n`);
+  assert.deepStrictEqual(R.readFrontmatter(fm), { model: m, effort: e });
+  const gate = R.buildPlan({ '--gate': true }, SUITE(), 'sha');
+  assert.deepStrictEqual(gate.arms.map((a) => a.name), ['opus', 'band:standard']);
+});
+
+test('RT-19 the modelUsage alias match', () => {
+  assert.strictEqual(R.usedModel(['claude-sonnet-5-5'], 'sonnet'), true);
+  assert.strictEqual(R.usedModel(['claude-sonnet-5-5'], 'opus'), false);
+  assert.strictEqual(R.usedModel(['claude-haiku-4-5', 'claude-fable-5-2'], 'fable'), true);
+  assert.strictEqual(R.usedModel([], 'sonnet'), false);
+  assert.strictEqual(R.usedModel(undefined, 'sonnet'), false);
+});
+
+test('RT-20 an arm is disabled after two band-model-not-used runs, and then gets no slots', () => {
+  const miss = { pass: false, invalid: R.BAND_MISS };
+  const A = { cases: { a: { runs: [miss, miss] }, b: { runs: [] } } };
+  assert.match(R.bandDisable(A), /band model not used in its first two runs/);
+  assert.strictEqual(R.bandDisable({ cases: { a: { runs: [miss] }, b: { runs: [miss] } } }) !== null, true);
+  assert.strictEqual(R.bandDisable({ cases: { a: { runs: [miss, { pass: true, invalid: null }] } } }), null);
+  assert.strictEqual(R.bandDisable({ cases: { a: { runs: [miss, { pass: false, invalid: 'api error 529' }] } } }), null);
+  assert.strictEqual(R.bandDisable({ cases: { a: { runs: [miss] } } }), null);
+  const planned = { arms: [{ name: 'band:lite', type: 'band' }], cases: ['a', 'b'], repeat: 1, rerun_failed: false };
+  const res = { arms: { 'band:lite': { disabled: null, cases: { a: { runs: [miss, miss] }, b: { runs: [] } } } } };
+  assert.deepStrictEqual(R.pending(planned, res), { arm: 'band:lite', case: 'b', round: 1 });
+  res.arms['band:lite'].disabled = R.bandDisable(res.arms['band:lite']);
+  assert.strictEqual(R.pending(planned, res), null);
+});
+
+test('RT-21 --report numbers from evals/testdata/bands.json (RP-1, RP-2, RP-4)', () => {
+  const d = R.reportData(td('bands.json'));
+  assert.strictEqual(d.complete, false);
+  const a = Object.fromEntries(d.rp1.map((x) => [x.arm, x]));
+  assert.deepStrictEqual([a['band:standard'].runs, a['band:standard'].valid_runs, a['band:standard'].invalid_runs], [22, 21, 1]);
+  assert.deepStrictEqual([a['band:standard'].success_rate, a['band:standard'].total_cost_usd, a['band:standard'].total_seconds], [0.6667, 3.2, 635]);
+  assert.deepStrictEqual([a['band:standard'].mean_cost_usd_per_run, a['band:standard'].mean_seconds_per_run], [0.1455, 28.9]);
+  assert.deepStrictEqual([a['band:lite'].success_rate, a.opus.success_rate, a.opus.total_cost_usd], [0.2857, 0.8333, 2.4]);
+  const r2 = Object.fromEntries(d.rp2.map((x) => [x.case, x]));
+  assert.strictEqual(d.rp2.length, 9);
+  assert.deepStrictEqual([r2['verifier-wordstat-hollow-test-es'].arms['band:standard'].passes, r2['verifier-wordstat-hollow-test-es'].arms['band:standard'].n], [2, 3]);
+  assert.deepStrictEqual([r2['verifier-wordstat-stub'].defect, r2['verifier-wordstat-stub'].difficulty, r2['verify-timer-fail'].arms.opus.mean_cost_usd], ['substantive', 3, 0.4]);
+  const q = Object.fromEntries(d.rp4.arms.map((x) => [x.arm, x]));
+  assert.deepStrictEqual([q['band:standard'].fail_runs, q['band:standard'].false_pass, q['band:standard'].false_pass_rate], [15, 3, 0.2]);
+  assert.deepStrictEqual([q['band:standard'].pass_runs, q['band:standard'].false_fail, q['band:standard'].false_fail_rate], [6, 1, 0.1667]);
+  assert.deepStrictEqual([q['band:standard'].wrong_reason, q['band:standard'].no_verdict], [1, 2]);
+  assert.deepStrictEqual([q['band:lite'].false_pass_rate, q['band:lite'].false_fail_rate, q.opus.false_pass_rate], [0.6, 0.5, 0.3333]);
+  const sub = d.rp4.defects.find((x) => x.arm === 'band:standard' && x.defect === 'substantive');
+  assert.deepStrictEqual([sub.cases, sub.fail_runs, sub.caught, sub.wrong_reason, sub.false_pass, sub.false_pass_rate], [2, 6, 3, 1, 2, 0.3333]);
+  const df = d.rp4.defects.find((x) => x.arm === 'band:standard' && x.defect === 'data_flows');
+  assert.deepStrictEqual([df.caught, df.false_pass, df.no_verdict], [1, 1, 1]);
+  const r = cli(['--report', 'evals/testdata/bands.json']);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.match(r.out.split('\n')[0], /is INCOMPLETE \(stopped: max-total\)/);
+  assert.match(r.out, /band:standard\s+15\s+3\s+20\.0%\s+6\s+1\s+16\.7%\s+1\s+2/);
+  assert.strictEqual(cli(['--report', 'evals/testdata/format1.json']).code, 2);
+});
+
+test('RT-22 validateSuite rejects bad combinations of the agent-case keys', () => {
+  const errsWith = (mutate) => {
+    const s = SUITE();
+    mutate(s.cases);
+    return R.validateSuite(s).join('\n');
+  };
+  const by = (cs, id) => cs.find((c) => c.id === id);
+  assert.strictEqual(errsWith(() => {}), '');
+  assert.match(errsWith((cs) => { by(cs, 'cycle-kelvin').expect = 'PASS'; }), /case cycle-kelvin: expect is allowed only on kind verify/);
+  assert.match(errsWith((cs) => { by(cs, 'verifier-wordstat-pass').defect = 'wired'; }), /case verifier-wordstat-pass: defect is allowed only with expect FAIL/);
+  assert.match(errsWith((cs) => { delete by(cs, 'verifier-wordstat-stub').defect; }), /case verifier-wordstat-stub: expect FAIL needs "defect"/);
+  assert.match(errsWith((cs) => { delete by(cs, 'verifier-wordstat-stub').difficulty; }), /case verifier-wordstat-stub: an agent case needs "difficulty"/);
+  assert.match(errsWith((cs) => { by(cs, 'verifier-wordstat-stub').seed = 'no-such-seed'; }), /case verifier-wordstat-stub: unknown seed "no-such-seed"/);
+  assert.match(errsWith((cs) => { delete by(cs, 'verifier-wordstat-pass').expect; }), /case verifier-wordstat-pass: an agent verify case needs "expect"/);
+  assert.match(errsWith((cs) => { by(cs, 'verifier-wordstat-stub').defect = 'typo'; }), /defect must be one of exists\|substantive\|wired\|data_flows/);
+  assert.match(errsWith((cs) => { by(cs, 'verifier-wordstat-missing-test').remove = ['test/nope.js']; }), /remove: "test\/nope\.js" is not in the fixture after the seed/);
+  assert.match(errsWith((cs) => { by(cs, 'verifier-wordstat-pass').agent = 'soch-planner'; }), /agent must be one of/);
 });
 
 // ---------------------------------------------------------------- runner

@@ -1,0 +1,9 @@
+{
+  "name": "wordstat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Word statistics CLI (eval fixture).",
+  "bin": { "wordstat": "src/cli.js" },
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=18" }
+}

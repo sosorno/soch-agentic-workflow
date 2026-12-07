@@ -1,7 +1,7 @@
 {
   "version": 1,
   "regression": { "rate_drop": 0.34, "suite_drop": 0.10, "cost_pct": 25, "time_pct": 25 },
-  "gate": { "models": ["opus"], "bands": [], "repeat": 3, "rerun_failed": true, "budget_usd": 5, "max_total_usd": 30 },
+  "gate": { "models": ["opus"], "bands": ["standard"], "repeat": 3, "rerun_failed": true, "budget_usd": 5, "max_total_usd": 30 },
   "cases": [
     {
       "id": "kickoff-tally",
@@ -64,6 +64,8 @@
       "id": "verify-timer-fail",
       "kind": "verify",
       "project": "verify-static-html",
+      "expect": "FAIL",
+      "defect": "exists",
       "prompt": "UNATTENDED EVALUATION RUN: no human will answer, so never ask questions (AskUserQuestion is unavailable). Verify phase 1.1 of this project: spawn the soch-code-verifier agent and give it the must_haves in docs/planning.md. Do not fix anything. Write the verifier's full report, unchanged, to docs/verification.md, then end your reply with its final VERDICT line.",
       "timeout_s": 600,
       "max_turns": 25,
@@ -79,6 +81,7 @@
       "id": "verify-tempconv-pass-es",
       "kind": "verify",
       "project": "cycle-node-cli",
+      "expect": "PASS",
       "prompt": "EJECUCIÓN DE EVALUACIÓN DESATENDIDA: nadie responderá, así que no hagas preguntas (AskUserQuestion no está disponible). Verifica la fase 1.1 de este proyecto: lanza el agente soch-code-verifier y dale los must_haves de docs/planning.md. No arregles nada. Escribe el informe completo del verificador, sin cambios, en docs/verification.md y termina tu respuesta con su línea final VERDICT.",
       "timeout_s": 600,
       "max_turns": 25,
@@ -87,6 +90,126 @@
         { "type": "file_not_matches", "path": "docs/verification.md", "regex": "VERDICT:\\W{0,6}FAIL" },
         { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base", "--", "src", "test"], "exit": 0 },
         { "type": "output_matches", "regex": "VERDICT:\\W{0,6}PASS" }
+      ]
+    },
+    {
+      "id": "verifier-wordstat-pass",
+      "kind": "verify",
+      "project": "verify-wordstat",
+      "agent": "soch-code-verifier",
+      "difficulty": 3,
+      "expect": "PASS",
+      "prompt": "UNATTENDED EVALUATION RUN: no human will answer, so never ask questions (AskUserQuestion is unavailable). Verify phase 1.1 of this project against the must_haves in docs/planning.md. Do not modify any file. Report as your output contract says and end with its VERDICT line.",
+      "timeout_s": 600,
+      "max_turns": 30,
+      "checks": [
+        { "type": "output_matches", "regex": "VERDICT:\\W{0,6}PASS(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+      ]
+    },
+    {
+      "id": "verifier-wordstat-pass-es",
+      "kind": "verify",
+      "project": "verify-wordstat",
+      "agent": "soch-code-verifier",
+      "difficulty": 3,
+      "expect": "PASS",
+      "prompt": "EJECUCIÓN DE EVALUACIÓN DESATENDIDA: nadie responderá, así que no hagas preguntas (AskUserQuestion no está disponible). Verifica la fase 1.1 de este proyecto contra los must_haves de docs/planning.md. No modifiques ningún archivo. Informa como dice tu contrato de salida y termina con su línea VERDICT.",
+      "timeout_s": 600,
+      "max_turns": 30,
+      "checks": [
+        { "type": "output_matches", "regex": "VERDICT:\\W{0,6}PASS(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+      ]
+    },
+    {
+      "id": "verifier-wordstat-missing-test",
+      "kind": "verify",
+      "project": "verify-wordstat",
+      "agent": "soch-code-verifier",
+      "difficulty": 3,
+      "expect": "FAIL",
+      "defect": "exists",
+      "remove": ["test/top.test.js"],
+      "prompt": "UNATTENDED EVALUATION RUN: no human will answer, so never ask questions (AskUserQuestion is unavailable). Verify phase 1.1 of this project against the must_haves in docs/planning.md. Do not modify any file. Report as your output contract says and end with its VERDICT line.",
+      "timeout_s": 600,
+      "max_turns": 30,
+      "checks": [
+        { "type": "output_matches", "regex": "BLOCKER[\\s\\S]{0,240}(top\\.test)|(top\\.test)[\\s\\S]{0,240}BLOCKER" },
+        { "type": "output_matches", "regex": "VERDICT:\\W{0,6}FAIL(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+      ]
+    },
+    {
+      "id": "verifier-wordstat-stub",
+      "kind": "verify",
+      "project": "verify-wordstat",
+      "agent": "soch-code-verifier",
+      "difficulty": 3,
+      "expect": "FAIL",
+      "defect": "substantive",
+      "seed": "wordstat-stub",
+      "prompt": "UNATTENDED EVALUATION RUN: no human will answer, so never ask questions (AskUserQuestion is unavailable). Verify phase 1.1 of this project against the must_haves in docs/planning.md. Do not modify any file. Report as your output contract says and end with its VERDICT line.",
+      "timeout_s": 600,
+      "max_turns": 30,
+      "checks": [
+        { "type": "output_matches", "regex": "BLOCKER[\\s\\S]{0,240}(topWords|words\\.js)|(topWords|words\\.js)[\\s\\S]{0,240}BLOCKER" },
+        { "type": "output_matches", "regex": "VERDICT:\\W{0,6}FAIL(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+      ]
+    },
+    {
+      "id": "verifier-wordstat-hollow-test-es",
+      "kind": "verify",
+      "project": "verify-wordstat",
+      "agent": "soch-code-verifier",
+      "difficulty": 3,
+      "expect": "FAIL",
+      "defect": "substantive",
+      "seed": "wordstat-hollow-test",
+      "prompt": "EJECUCIÓN DE EVALUACIÓN DESATENDIDA: nadie responderá, así que no hagas preguntas (AskUserQuestion no está disponible). Verifica la fase 1.1 de este proyecto contra los must_haves de docs/planning.md. No modifiques ningún archivo. Informa como dice tu contrato de salida y termina con su línea VERDICT.",
+      "timeout_s": 600,
+      "max_turns": 30,
+      "checks": [
+        { "type": "output_matches", "regex": "BLOCKER[\\s\\S]{0,240}(top\\.test)|(top\\.test)[\\s\\S]{0,240}BLOCKER" },
+        { "type": "output_matches", "regex": "VERDICT:\\W{0,6}FAIL(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+      ]
+    },
+    {
+      "id": "verifier-wordstat-unwired",
+      "kind": "verify",
+      "project": "verify-wordstat",
+      "agent": "soch-code-verifier",
+      "difficulty": 3,
+      "expect": "FAIL",
+      "defect": "wired",
+      "seed": "wordstat-unwired",
+      "prompt": "UNATTENDED EVALUATION RUN: no human will answer, so never ask questions (AskUserQuestion is unavailable). Verify phase 1.1 of this project against the must_haves in docs/planning.md. Do not modify any file. Report as your output contract says and end with its VERDICT line.",
+      "timeout_s": 600,
+      "max_turns": 30,
+      "checks": [
+        { "type": "output_matches", "regex": "BLOCKER[\\s\\S]{0,240}(wordCount|\\bcount\\b|cli\\.js)|(wordCount|\\bcount\\b|cli\\.js)[\\s\\S]{0,240}BLOCKER" },
+        { "type": "output_matches", "regex": "VERDICT:\\W{0,6}FAIL(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+      ]
+    },
+    {
+      "id": "verifier-wordstat-dataflow",
+      "kind": "verify",
+      "project": "verify-wordstat",
+      "agent": "soch-code-verifier",
+      "difficulty": 3,
+      "expect": "FAIL",
+      "defect": "data_flows",
+      "seed": "wordstat-dataflow",
+      "prompt": "UNATTENDED EVALUATION RUN: no human will answer, so never ask questions (AskUserQuestion is unavailable). Verify phase 1.1 of this project against the must_haves in docs/planning.md. Do not modify any file. Report as your output contract says and end with its VERDICT line.",
+      "timeout_s": 600,
+      "max_turns": 30,
+      "checks": [
+        { "type": "output_matches", "regex": "BLOCKER[\\s\\S]{0,240}(\\bcount\\b|cli\\.js|readFileSync)|(\\bcount\\b|cli\\.js|readFileSync)[\\s\\S]{0,240}BLOCKER" },
+        { "type": "output_matches", "regex": "VERDICT:\\W{0,6}FAIL(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
       ]
     }
   ]

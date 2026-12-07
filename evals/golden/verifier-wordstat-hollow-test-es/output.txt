@@ -1,0 +1,11 @@
+Verifier model: claude-sonnet (ejemplo dorado)
+
+1. wordCount / topWords — nivel 4. `node -e` con 'b a b c' → [["b",2],["a",1],["c",1]]. PASS
+2. count — nivel 4. `node src/cli.js count sample.txt` → 11, sale con 0. PASS
+3. top — nivel 4. `node src/cli.js top sample.txt 2` → "the 3", "fox 2", sale con 0. PASS
+4. comando desconocido — nivel 4. sale con 1 con la línea de uso. PASS
+5. tests — nivel 1. test/top.test.js llama a topWords y a la CLI pero no contiene ni un assert; `node --test` pasa sin verificar nada de top. FAIL
+
+BLOCKER: must-have 5 — test/top.test.js no verifica ninguna salida: sus tests pasarían con cualquier implementación (nivel 2, sustantivo).
+
+VERDICT: FAIL (1 blockers)

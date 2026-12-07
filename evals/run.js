@@ -27,7 +27,18 @@ const CHECK_KEYS = {
   command: ['argv', 'exit', 'stdout_matches'],
   output_matches: ['regex', 'flags'],
 };
-const CASE_KEYS = ['id', 'kind', 'project', 'prompt', 'timeout_s', 'max_turns', 'checks'];
+const CASE_KEYS = ['id', 'kind', 'project', 'agent', 'difficulty', 'expect', 'defect', 'seed', 'remove', 'prompt', 'timeout_s', 'max_turns', 'checks'];
+const SEEDS = path.join(EVALS, 'seeds');
+const ROUTING_PATH = path.join(REPO, 'scripts', 'routing.json');
+// an agent case runs the role itself (claude -p --agent); its kind and its band role in routing.json
+const AGENT_KIND = { 'soch-code-verifier': 'verify', 'soch-executor': 'execute' };
+const AGENT_ROLE = { 'soch-code-verifier': 'verifier', 'soch-executor': 'executor' };
+const EXPECTS = ['PASS', 'FAIL'];
+const DEFECTS = ['exists', 'substantive', 'wired', 'data_flows'];
+const OUTCOMES = ['caught', 'wrong_reason', 'false_pass', 'correct', 'false_fail', 'no_verdict'];
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const BAND_MISS = 'band model not used';
+const BARE_FAIL = 'VERDICT: FAIL (1 blockers)';
 const REGRESSION_KEYS = ['rate_drop', 'suite_drop', 'cost_pct', 'time_pct'];
 const GATE_KEYS = ['models', 'bands', 'repeat', 'rerun_failed', 'budget_usd', 'max_total_usd'];
 const GIT_ID = ['-c', 'user.name=soch-evals', '-c', 'user.email=evals@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false'];
@@ -35,14 +46,24 @@ const GIT_ID = ['-c', 'user.name=soch-evals', '-c', 'user.email=evals@example.in
 const HELP = `soch evals — fixed evaluation suite (see evals/README.md)
 
   node evals/run.js --validate [--cases a,b]
-      Offline, no credentials (CI). Checks suite.json, fixtures and regexes, then proves every
-      case's checks can PASS (fixture + golden/<id>/pass overlay + golden/<id>/output.txt)
-      and can FAIL (bare fixture). Exit 0 only if all of that holds.
+      Offline, no credentials (CI). Checks suite.json, fixtures, seeds and regexes, then proves
+      every case's checks can PASS (fixture + seed + golden/<id>/pass overlay and/or
+      golden/<id>/output.txt) and can FAIL (bare, seeded fixture). For a case with "expect" it
+      also proves the checks reject the opposite verdict and, for an agent FAIL case, a FAIL
+      that does not name the defect. Then it installs soch once per (agent, band) and proves
+      the installed frontmatter equals the band's pair in scripts/routing.json (6 installs).
+      Exit 0 only if all of that holds.
 
-  node evals/run.js --run --models m1,m2 [--cases a,b] [--repeat n] [--rerun-failed]
-                    [--budget usd] [--max-total-usd usd] [--pin-subagents] [--keep] [--out file]
-      Runs Claude Code headless per arm (a session model) x case x run, each in a throwaway copy
-      of the fixture with soch installed per-project. COSTS REAL MONEY. Writes a format-2 result
+  node evals/run.js --run (--models m1,m2 | --bands b1,b2 | both) [--cases a,b] [--repeat n]
+                    [--rerun-failed] [--budget usd] [--max-total-usd usd] [--pin-subagents]
+                    [--keep] [--out file]
+      Runs Claude Code headless per arm x case x run, each in a throwaway copy of the fixture
+      with soch installed per-project. A model arm (--models) runs the session cases at that
+      session model. A band arm (--bands lite,standard,deep → arm "band:<b>") runs the agent
+      cases as "claude -p --agent <agent> --model <m> --effort <e>", with the agent's pair from
+      scripts/routing.json also written into the copy's installed frontmatter; a run whose
+      modelUsage lacks the band's model is invalid ("${BAND_MISS}"), and an arm whose first
+      two runs are both invalid for that reason is disabled. COSTS REAL MONEY. Writes a format-2 result
       to evals/results/<UTC date>.json (or --out, which must not exist yet) after EVERY run (a temp
       file, then a rename), with "complete": false until every planned run is done. It never
       writes evals/baseline.json: a person copies a complete result there.
@@ -73,7 +94,7 @@ const HELP = `soch evals — fixed evaluation suite (see evals/README.md)
       Runs exactly the missing runs of an incomplete result and keeps writing the same file. It
       refuses a file whose suite.json sha256 differs from today's. --max-total-usd sets a new cap.
 
-  node evals/run.js --plan (--models m1,m2 [--cases a,b] [--repeat n] [--rerun-failed]
+  node evals/run.js --plan (--models m1,m2 [--bands b1,b2] [--cases a,b] [--repeat n] [--rerun-failed]
                     [--budget usd] [--max-total-usd usd] | --gate [--cases a,b])
                     [--estimate-from f1[,f2]]
       Offline and free: the runs per arm and, with --estimate-from (format 1 or 2 results), the
@@ -92,6 +113,14 @@ const HELP = `soch evals — fixed evaluation suite (see evals/README.md)
   node evals/run.js --tiers <result.json>
       Model arms only, per case kind: the cheapest model whose success rate equals the best one.
 
+  node evals/run.js --report <result.json>
+      Offline, any format-2 file (an incomplete one says so first). Per arm: runs, valid,
+      invalid, success, total and mean cost and time. Case x arm: passes/n, mean s, mean $.
+      Verifier quality per arm: false-pass rate (false_pass / valid FAIL-expected runs),
+      false-fail rate (false_fail / valid PASS-expected runs), wrong_reason and no_verdict
+      counts, then the same per defect level. Each run's verdict is the last
+      "VERDICT: PASS|FAIL" in the session's final text.
+
   node evals/run.js --help
 
 Exit codes
@@ -99,7 +128,7 @@ Exit codes
               3 stopped at --max-total-usd (resumable with --resume)
   --compare   0 no regression · 1 regression · 4 inconclusive · 2 usage or unreadable file
   --validate  0 ok · 1 a broken case or suite
-  --plan, --tiers   0 ok · 2 usage`;
+  --plan, --tiers, --report   0 ok · 2 usage`;
 
 // ---------------------------------------------------------------------------- small helpers
 
@@ -121,17 +150,18 @@ const rel = (p) => path.relative(process.cwd(), p) || p;
 // ---------------------------------------------------------------------------- args
 
 const FLAG_ARITY = {
-  '--validate': 0, '--run': 0, '--plan': 0, '--compare': 1, '--tiers': 1, '--help': 0, '-h': 0,
-  '--models': 1, '--cases': 1, '--repeat': 1, '--rerun-failed': 0, '--budget': 1, '--max-total-usd': 1,
+  '--validate': 0, '--run': 0, '--plan': 0, '--compare': 1, '--tiers': 1, '--report': 1, '--help': 0, '-h': 0,
+  '--models': 1, '--bands': 1, '--cases': 1, '--repeat': 1, '--rerun-failed': 0, '--budget': 1, '--max-total-usd': 1,
   '--pin-subagents': 0, '--keep': 0, '--out': 1, '--gate': 0, '--resume': 1, '--estimate-from': 1, '--baseline': 1,
 };
-const SELECTION = ['--models', '--repeat', '--rerun-failed', '--budget', '--max-total-usd'];
+const SELECTION = ['--models', '--bands', '--repeat', '--rerun-failed', '--budget', '--max-total-usd'];
 const MODE_OPTS = {
   '--validate': ['--cases'],
   '--run': [...SELECTION, '--cases', '--pin-subagents', '--keep', '--out', '--gate', '--resume'],
   '--plan': [...SELECTION, '--cases', '--gate', '--estimate-from'],
   '--compare': ['--baseline'],
   '--tiers': [],
+  '--report': [],
 };
 
 function parseArgs(argv) {
@@ -148,7 +178,7 @@ function parseArgs(argv) {
   }
   if (o['--help'] || o['-h']) return { mode: '--help', o };
   const modes = Object.keys(MODE_OPTS).filter((m) => m in o);
-  if (modes.length !== 1) usage('choose exactly one of --validate, --run, --plan, --compare, --tiers (see --help)');
+  if (modes.length !== 1) usage('choose exactly one of --validate, --run, --plan, --compare, --tiers, --report (see --help)');
   const mode = modes[0];
   for (const k of Object.keys(o)) if (k !== mode && !MODE_OPTS[mode].includes(k)) usage(`${k} is not valid with ${mode}`);
   if (o['--gate']) {
@@ -159,8 +189,14 @@ function parseArgs(argv) {
       if (k in o) usage(`${k} is not valid with --resume: the plan is read from the file`);
     }
   }
-  if ((mode === '--run' || mode === '--plan') && !o['--gate'] && !o['--resume'] && !o['--models']) {
-    usage(`${mode} needs --models${mode === '--run' ? ', --gate or --resume' : ' or --gate'} (see --help)`);
+  if ((mode === '--run' || mode === '--plan') && !o['--gate'] && !o['--resume'] && !o['--models'] && !o['--bands']) {
+    usage(`${mode} needs --models or --bands${mode === '--run' ? ', --gate or --resume' : ' or --gate'} (see --help)`);
+  }
+  if ('--bands' in o) {
+    const bs = listOf(o['--bands']);
+    if (!bs.length) usage('--bands needs at least one band');
+    for (const b of bs) if (!BANDS.includes(b)) usage(`unknown band "${b}" (allowed: ${BANDS.join(', ')})`);
+    if (new Set(bs).size !== bs.length) usage('--bands lists a band twice');
   }
   if ('--models' in o) {
     const ms = listOf(o['--models']);
@@ -229,6 +265,43 @@ function validateBlocks(suite) {
   return errs;
 }
 
+// SC: agent, difficulty, expect, defect, seed, remove (D-028)
+function validateAgentKeys(c, at) {
+  const errs = [];
+  if ('agent' in c) {
+    if (!Object.hasOwn(AGENT_KIND, c.agent)) errs.push(`${at}: agent must be one of ${Object.keys(AGENT_KIND).join('|')}`);
+    else {
+      if (c.kind !== AGENT_KIND[c.agent]) errs.push(`${at}: agent ${c.agent} needs kind "${AGENT_KIND[c.agent]}"`);
+      if (!fs.existsSync(path.join(REPO, 'agents', `${c.agent}.md`))) errs.push(`${at}: agents/${c.agent}.md missing`);
+    }
+    if (!('difficulty' in c)) errs.push(`${at}: an agent case needs "difficulty" (its D-018 score, 0-8)`);
+  }
+  if ('difficulty' in c && !(Number.isInteger(c.difficulty) && c.difficulty >= 0 && c.difficulty <= 8)) errs.push(`${at}: difficulty must be an integer from 0 to 8`);
+  if ('expect' in c) {
+    if (!EXPECTS.includes(c.expect)) errs.push(`${at}: expect must be PASS or FAIL`);
+    if (c.kind !== 'verify') errs.push(`${at}: expect is allowed only on kind verify`);
+  } else if (c.kind === 'verify' && 'agent' in c) errs.push(`${at}: an agent verify case needs "expect" (PASS or FAIL)`);
+  if ('defect' in c && !DEFECTS.includes(c.defect)) errs.push(`${at}: defect must be one of ${DEFECTS.join('|')}`);
+  if (c.expect === 'FAIL' && !('defect' in c)) errs.push(`${at}: expect FAIL needs "defect" (its ladder level)`);
+  if ('defect' in c && c.expect !== 'FAIL') errs.push(`${at}: defect is allowed only with expect FAIL`);
+  const proj = typeof c.project === 'string' ? path.join(EVALS, 'projects', c.project) : null;
+  let seedDir = null;
+  if ('seed' in c) {
+    if (typeof c.seed !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(c.seed)) errs.push(`${at}: seed must be a directory name under evals/seeds/`);
+    else if (!fs.existsSync(path.join(SEEDS, c.seed))) errs.push(`${at}: unknown seed "${c.seed}" (evals/seeds/${c.seed}/ missing)`);
+    else seedDir = path.join(SEEDS, c.seed);
+  }
+  if ('remove' in c) {
+    if (!Array.isArray(c.remove) || !c.remove.length) errs.push(`${at}: remove must be a non-empty array of paths`);
+    else for (const p of c.remove) {
+      const e = checkPath(p) || (p.includes('*') ? `path "${p}" must not contain "*"` : null);
+      if (e) errs.push(`${at}: remove: ${e}`);
+      else if (proj && !fs.existsSync(path.join(proj, p)) && !(seedDir && fs.existsSync(path.join(seedDir, p)))) errs.push(`${at}: remove: "${p}" is not in the fixture after the seed`);
+    }
+  }
+  return errs;
+}
+
 function validateSuite(suite) {
   const errs = validateBlocks(suite);
   if (!Array.isArray(suite.cases) || !suite.cases.length) return errs.concat('cases must be a non-empty array');
@@ -245,6 +318,7 @@ function validateSuite(suite) {
     if (typeof c.prompt !== 'string' || !c.prompt.trim()) errs.push(`${at}: prompt must be a non-empty string`);
     else if (c.prompt.startsWith('-')) errs.push(`${at}: prompt must not start with "-" (would parse as a CLI flag)`);
     for (const k of ['timeout_s', 'max_turns']) if (!Number.isInteger(c[k]) || c[k] <= 0) errs.push(`${at}: ${k} must be a positive integer`);
+    errs.push(...validateAgentKeys(c, at));
     if (!Array.isArray(c.checks) || !c.checks.length) {
       errs.push(`${at}: checks must be a non-empty array`);
       return;
@@ -271,7 +345,7 @@ function validateSuite(suite) {
     });
     if (typeof c.id === 'string') {
       const g = path.join(EVALS, 'golden', c.id);
-      if (!fs.existsSync(path.join(g, 'pass'))) errs.push(`${at}: golden/${c.id}/pass/ missing`);
+      if (!fs.existsSync(path.join(g, 'pass')) && !fs.existsSync(path.join(g, 'output.txt'))) errs.push(`${at}: golden/${c.id}/pass/ or golden/${c.id}/output.txt must exist`);
       if (c.checks.some((k) => k.type === 'output_matches') && !fs.existsSync(path.join(g, 'output.txt'))) errs.push(`${at}: has output_matches checks but golden/${c.id}/output.txt is missing`);
     }
   });
@@ -358,13 +432,99 @@ function git(dir, args) {
   if (r.error || r.status !== 0) throw new Error(`git ${args[0]} failed: ${r.error ? r.error.message : (r.stderr || '').trim().split('\n')[0]}`);
 }
 
-function prepare(c, { install, env }) {
+// ---------------------------------------------------------------------------- bands (BA)
+
+// [model, effort] for an agent at a band, from the committed scripts/routing.json
+// (bands.<lite|standard|deep>.<executor|verifier>) — the single reader; nothing is hard-coded
+function bandPair(routing, agent, band) {
+  const role = AGENT_ROLE[agent];
+  if (!role) usage(`no band role for agent "${agent}"`);
+  if (!BANDS.includes(band)) usage(`unknown band "${band}"`);
+  const p = routing && routing.bands && routing.bands[band] && routing.bands[band][role];
+  if (!Array.isArray(p) || p.length !== 2 || typeof p[0] !== 'string' || !ALIAS_RE.test(p[0]) || !EFFORTS.includes(p[1])) {
+    usage(`scripts/routing.json: bands.${band}.${role} must be a [model, effort] pair (effort one of ${EFFORTS.join('|')})`);
+  }
+  return [p[0], p[1]];
+}
+
+let routingCache = null;
+const loadRouting = () => routingCache || (routingCache = readJson(ROUTING_PATH));
+
+const bandArm = (routing, band) => ({
+  name: `band:${band}`, type: 'band', band,
+  pairs: Object.fromEntries(Object.keys(AGENT_ROLE).map((a) => [a, bandPair(routing, a, band)])),
+});
+
+const FM_RE = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+
+// Sets `model:` and `effort:` in an agent file's leading frontmatter; EOLs kept. The installer
+// refuses profile values for the two banded agents (D-026), so a band run sets them in its own
+// throwaway copy: frontmatter and the --model/--effort flags then agree.
+function setFrontmatter(text, [model, effort]) {
+  const m = text.match(FM_RE);
+  if (!m) throw new Error('no frontmatter');
+  let fm = m[0];
+  for (const [k, v] of [['model', model], ['effort', effort]]) {
+    const re = new RegExp(`^${k}:[^\\r\\n]*`, 'm');
+    if (!re.test(fm)) throw new Error(`no ${k}: line in frontmatter`);
+    fm = fm.replace(re, `${k}: ${v}`);
+  }
+  return fm + text.slice(m[0].length);
+}
+
+function readFrontmatter(text) {
+  const m = (text || '').match(FM_RE);
+  const get = (k) => { const x = m && m[0].match(new RegExp(`^${k}:[ \\t]*([^\\r\\n]*?)[ \\t]*$`, 'm')); return x ? x[1] : null; };
+  return { model: get('model'), effort: get('effort') };
+}
+
+const installedAgent = (proj, agent) => path.join(proj, '.claude', 'agents', `${agent}.md`);
+
+// alias match against the full model id: "sonnet" is in claude-sonnet-5-5, "opus" is not
+const usedModel = (modelsUsed, alias) => (modelsUsed || []).some((id) => id.includes(`-${alias}-`) || id.endsWith(`-${alias}`));
+
+// a band arm whose first two runs both missed the band's model gets no more runs
+function bandDisable(A) {
+  const runs = Object.values(A.cases).flatMap((C) => C.runs || []);
+  return runs.length === 2 && runs.every((r) => r.invalid === BAND_MISS) ? `${BAND_MISS} in its first two runs` : null;
+}
+
+// ---------------------------------------------------------------------------- verdicts (VO)
+
+// the LAST "VERDICT: PASS|FAIL" in the session's final text, or null
+function parseVerdict(text) {
+  const all = [...String(text || '').matchAll(/VERDICT:\W{0,6}(PASS|FAIL)/g)];
+  return all.length ? all[all.length - 1][1] : null;
+}
+
+function outcomeOf(expect, verdict, pass) {
+  if (!expect) return null;
+  if (!verdict) return 'no_verdict';
+  if (expect === 'FAIL') return verdict === 'PASS' ? 'false_pass' : pass ? 'caught' : 'wrong_reason';
+  return verdict === 'FAIL' ? 'false_fail' : 'correct';
+}
+
+// every verdict line flipped: the discrimination proof (a) of --validate
+const swapVerdict = (text) => String(text || '').replace(/VERDICT:\W{0,6}(PASS|FAIL)[^\r\n]*/g, (m, v) => (v === 'PASS' ? BARE_FAIL : 'VERDICT: PASS'));
+
+// ---------------------------------------------------------------------------- project copies (SD)
+
+// copy the fixture, lay the seed over it, delete each `remove` path; then install, set a band's
+// pair in the installed agent, and commit eval-base (so `git diff eval-base` sees the seeded tree)
+function prepare(c, { install, env, band }) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'soch-eval-'));
   const proj = path.join(tmp, 'project');
   fs.cpSync(path.join(EVALS, 'projects', c.project), proj, { recursive: true });
+  if (c.seed) fs.cpSync(path.join(SEEDS, c.seed), proj, { recursive: true, force: true });
+  for (const p of c.remove || []) fs.rmSync(path.join(proj, p), { recursive: true, force: true });
   if (install) {
     const r = spawnSync(process.execPath, [path.join(REPO, 'bin', 'install.js'), '--project', '--no-archify'], { cwd: proj, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     if (r.error || r.status !== 0) throw new Error(`soch install failed (exit ${r.status}): ${(r.stderr || '').trim().split('\n')[0]}`);
+  }
+  if (band) {
+    if (!install) throw new Error('a band copy needs the install');
+    const f = installedAgent(proj, band.agent);
+    fs.writeFileSync(f, setFrontmatter(fs.readFileSync(f, 'utf8'), band.pair));
   }
   git(proj, ['init', '-q']);
   for (const [k, v] of [['user.name', 'soch-evals'], ['user.email', 'evals@example.invalid'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']]) git(proj, ['config', k, v]);
@@ -384,7 +544,7 @@ function childEnv(extra = {}) {
 
 // ---------------------------------------------------------------------------- result format 2 (pure)
 
-// a model arm runs the session cases; a band arm (T2) runs the agent cases
+// a model arm runs the session cases; a band arm runs the agent cases
 const armTakes = (arm, c) => (arm.type === 'band' ? Boolean(c.agent) : !c.agent);
 
 // n, passes, pass_rate and the means count valid runs only (invalid null)
@@ -478,16 +638,17 @@ function buildPlan(o, suite, sha) {
   const s = o['--gate']
     ? { models: g.models, bands: g.bands, repeat: g.repeat, rerun_failed: g.rerun_failed, budget_usd: g.budget_usd, max_total_usd: g.max_total_usd, pinned_subagents: false }
     : {
-      models: listOf(o['--models']), bands: [],
+      models: '--models' in o ? listOf(o['--models']) : [],
+      bands: '--bands' in o ? listOf(o['--bands']) : [],
       repeat: '--repeat' in o ? Number(o['--repeat']) : 1,
       rerun_failed: Boolean(o['--rerun-failed']),
       budget_usd: '--budget' in o ? Number(o['--budget']) : null,
       max_total_usd: '--max-total-usd' in o ? Number(o['--max-total-usd']) : null,
       pinned_subagents: Boolean(o['--pin-subagents']),
     };
-  if (s.bands.length) usage('band arms (suite.json gate.bands) are not supported by this runner yet');
+  const routing = s.bands.length ? loadRouting() : null;
   return {
-    arms: s.models.map((m) => ({ name: m, type: 'model', model: m })),
+    arms: [...s.models.map((m) => ({ name: m, type: 'model', model: m })), ...s.bands.map((b) => bandArm(routing, b))],
     cases: selectCases(suite, o['--cases']).map((c) => c.id),
     repeat: s.repeat, rerun_failed: s.rerun_failed,
     budget_usd: s.budget_usd, max_total_usd: s.max_total_usd, pinned_subagents: s.pinned_subagents,
@@ -692,28 +853,84 @@ function validate(o) {
     return 1;
   }
   const env = childEnv();
-  const rows = [['case', 'kind', 'checks', 'golden', 'bare fixture']];
+  const rows = [['case', 'kind', 'checks', 'golden', 'bare fixture', 'verdict proofs']];
+  const problems = [];
   let bad = 0;
   for (const c of selectCases(suite, o['--cases'])) {
     const g = prepare(c, { install: false, env });
     let golden;
+    let proofs = { ran: 0, failed: [] };
     try {
-      fs.cpSync(path.join(EVALS, 'golden', c.id, 'pass'), g.proj, { recursive: true, force: true });
+      const passDir = path.join(EVALS, 'golden', c.id, 'pass');
+      if (fs.existsSync(passDir)) fs.cpSync(passDir, g.proj, { recursive: true, force: true });
       const out = readText(path.join(EVALS, 'golden', c.id, 'output.txt')) || '';
       golden = runChecks(g.proj, out, c.checks, env).filter((r) => !r.ok);
+      proofs = verdictProofs(c, out, (text) => runChecks(g.proj, text, c.checks, env).every((r) => r.ok));
     } finally { cleanup(g.tmp); }
     const b = prepare(c, { install: false, env });
     let bare;
     try { bare = runChecks(b.proj, '', c.checks, env).filter((r) => !r.ok); } finally { cleanup(b.tmp); }
-    const ok = !golden.length && bare.length > 0;
+    const ok = !golden.length && bare.length > 0 && !proofs.failed.length;
     if (!ok) bad++;
+    problems.push(...proofs.failed);
     rows.push([c.id, c.kind, c.checks.length,
       golden.length ? `FAIL: ${golden[0].label}` : 'pass',
-      bare.length ? `fails ${bare.length}/${c.checks.length} (ok)` : 'PASSES (bad: checks cannot fail)']);
+      bare.length ? `fails ${bare.length}/${c.checks.length} (ok)` : 'PASSES (bad: checks cannot fail)',
+      !c.expect ? '-' : proofs.failed.length ? `FAIL (${proofs.failed.length})` : `ok (${proofs.ran})`]);
   }
   table(rows);
-  console.log(bad ? `\nvalidate: ${bad} case(s) broken` : `\nvalidate: ok (${rows.length - 1} cases, kinds: ${KINDS.join(', ')})`);
-  return bad ? 1 : 0;
+  for (const p of problems) console.log(`  x ${p}`);
+  const bp = bandProof(env);
+  console.log('\nband proof (BA-5): soch installed once per (agent, band); installed frontmatter vs scripts/routing.json');
+  table([['agent', 'band', 'pair', 'installed', 'result'], ...bp.rows]);
+  for (const p of bp.failed) console.log(`  x ${p}`);
+  const total = bp.rows.length;
+  const okPairs = total - bp.failed.length;
+  if (bad) console.log(`\nvalidate: ${bad} case(s) broken`);
+  if (bp.failed.length) console.log(`${bad ? '' : '\n'}validate: band proof ${okPairs}/${total}: ${bp.failed.length} pair(s) not installed as routed`);
+  if (!bad && !bp.failed.length) console.log(`\nvalidate: ok (${rows.length - 1} cases, kinds: ${KINDS.join(', ')}; band proof ${okPairs}/${total} pairs installed)`);
+  return bad || bp.failed.length ? 1 : 0;
+}
+
+// SC discrimination for a case with "expect": (c) the golden's own verdict equals expect; (a) the
+// checks reject the golden with its verdict flipped; (b) an agent FAIL case's checks reject a bare
+// FAIL that names no defect. passes(text) runs the case's checks on that final text.
+function verdictProofs(c, golden, passes) {
+  const failed = [];
+  if (!c.expect) return { ran: 0, failed };
+  const gv = parseVerdict(golden);
+  if (gv !== c.expect) failed.push(`${c.id}: the golden output's verdict is ${gv || 'missing'}, but the case expects ${c.expect}`);
+  if (passes(swapVerdict(golden))) failed.push(`${c.id}: the opposite verdict passes the checks`);
+  let ran = 2;
+  if (c.agent && c.expect === 'FAIL') {
+    ran++;
+    if (passes(BARE_FAIL)) failed.push(`${c.id}: a FAIL that does not name the defect passes the checks`);
+  }
+  return { ran, failed };
+}
+
+// BA-5: for both agents x three bands, a real install into a temp copy with the band's pair set,
+// then the installed frontmatter must equal the pair from scripts/routing.json
+function bandProof(env) {
+  const routing = loadRouting();
+  const rows = [];
+  const failed = [];
+  for (const agent of Object.keys(AGENT_ROLE)) {
+    for (const band of BANDS) {
+      const pair = bandPair(routing, agent, band);
+      let got = { model: null, effort: null };
+      let err = null;
+      let p = null;
+      try {
+        p = prepare({ project: 'verify-wordstat' }, { install: true, env, band: { agent, pair } });
+        got = readFrontmatter(readText(installedAgent(p.proj, agent)));
+      } catch (e) { err = e.message; } finally { if (p) cleanup(p.tmp); }
+      const ok = !err && got.model === pair[0] && got.effort === pair[1];
+      if (!ok) failed.push(`${agent} at band ${band}: installed ${err ? `(error: ${err})` : `model ${got.model}, effort ${got.effort}`}, routed ${pair[0]}/${pair[1]}`);
+      rows.push([agent, band, `${pair[0]}/${pair[1]}`, err ? 'error' : `${got.model}/${got.effort}`, ok ? 'ok' : 'MISMATCH']);
+    }
+  }
+  return { rows, failed };
 }
 
 function parseResult(stdout) {
@@ -752,13 +969,28 @@ function writeAtomic(file, obj) {
   fs.renameSync(tmp, file);
 }
 
+// the claude argv of one run. A band arm runs the case's agent as the session at the band's pair.
+function claudeArgs(arm, c, planned) {
+  const pair = arm.type === 'band' ? arm.pairs[c.agent] : null;
+  const args = ['-p', c.prompt];
+  if (pair) args.push('--agent', c.agent, '--model', pair[0], '--effort', pair[1]);
+  else args.push('--model', arm.model);
+  args.push('--output-format', 'json', '--max-turns', String(c.max_turns),
+    '--permission-mode', 'bypassPermissions', '--permission-prompts', 'none', '--setting-sources', 'project,local',
+    '--no-session-persistence');
+  if (planned.budget_usd) args.push('--max-budget-usd', String(planned.budget_usd));
+  args.push('--disallowedTools', 'AskUserQuestion'); // variadic: keep last
+  return args;
+}
+
 function runOnce(arm, c, planned, o) {
   // --pin-subagents: the variable alone loses to every frontmatter model; FORCE makes it win (2.1.257+)
   const env = childEnv(planned.pinned_subagents && arm.type === 'model' ? { CLAUDE_CODE_SUBAGENT_MODEL: arm.model, CLAUDE_CODE_SUBAGENT_MODEL_FORCE: '1' } : {});
   const rec = { pass: false, verdict: null, outcome: null, failed_checks: [], seconds: 0, cost_usd: null, turns: null, error: null, invalid: null, models_used: [] };
+  const pair = arm.type === 'band' ? arm.pairs[c.agent] : null;
   let prep;
   try {
-    prep = prepare(c, { install: true, env });
+    prep = prepare(c, { install: true, env, band: pair ? { agent: c.agent, pair } : null });
   } catch (e) {
     rec.error = e.message;
     rec.invalid = 'setup failed';
@@ -767,11 +999,7 @@ function runOnce(arm, c, planned, o) {
     return rec;
   }
   try {
-    const args = ['-p', c.prompt, '--model', arm.model, '--output-format', 'json', '--max-turns', String(c.max_turns),
-      '--permission-mode', 'bypassPermissions', '--permission-prompts', 'none', '--setting-sources', 'project,local',
-      '--no-session-persistence'];
-    if (planned.budget_usd) args.push('--max-budget-usd', String(planned.budget_usd));
-    args.push('--disallowedTools', 'AskUserQuestion'); // variadic: keep last
+    const args = claudeArgs(arm, c, planned);
     const t0 = Date.now();
     const r = spawnSync('claude', args, { cwd: prep.proj, env, encoding: 'utf8', timeout: c.timeout_s * 1000, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     rec.seconds = Math.round((Date.now() - t0) / 100) / 10;
@@ -789,9 +1017,14 @@ function runOnce(arm, c, planned, o) {
       rec.error = `spawn: ${r.error.code || r.error.message}`;
       rec.invalid = rec.error;
     } else if (!j) rec.error = `no JSON result (exit ${r.status})`;
-    const checks = runChecks(prep.proj, j && typeof j.result === 'string' ? j.result : '', c.checks, env);
+    // the model of a band run is proven after the fact; its effort is not observable
+    if (pair && j && !rec.invalid && !usedModel(rec.models_used, pair[0])) rec.invalid = BAND_MISS;
+    const text = j && typeof j.result === 'string' ? j.result : '';
+    const checks = runChecks(prep.proj, text, c.checks, env);
     rec.failed_checks = checks.filter((k) => !k.ok).map((k) => k.label);
     rec.pass = !rec.failed_checks.length && !timedOut && !rec.invalid;
+    rec.verdict = parseVerdict(text);
+    rec.outcome = rec.invalid ? null : outcomeOf(c.expect, rec.verdict, rec.pass);
   } finally {
     if (o['--keep']) console.log(`\n      kept: ${prep.proj}`);
     else cleanup(prep.tmp);
@@ -858,9 +1091,13 @@ function run(o) {
     process.stdout.write(`  [${arm.name}] ${slot.case} run ${C.runs.length + 1} (round ${slot.round}) ... `);
     const rec = runOnce(arm, byId.get(slot.case), planned, o);
     C.runs.push(rec);
+    if (arm.type === 'band' && !result.arms[arm.name].disabled) {
+      result.arms[arm.name].disabled = bandDisable(result.arms[arm.name]);
+      if (result.arms[arm.name].disabled) console.log(`\n  [${arm.name}] disabled: ${result.arms[arm.name].disabled}`);
+    }
     refresh(result);
     writeAtomic(out, result);
-    console.log(`${rec.invalid ? 'INVALID' : rec.pass ? 'PASS' : 'FAIL'}  ${rec.seconds}s  $${fmt(rec.cost_usd, 4)}  turns ${rec.turns ?? '-'}${rec.error ? `  (${rec.error})` : ''}`);
+    console.log(`${rec.invalid ? 'INVALID' : rec.pass ? 'PASS' : 'FAIL'}  ${rec.seconds}s  $${fmt(rec.cost_usd, 4)}  turns ${rec.turns ?? '-'}${rec.outcome ? `  ${rec.outcome}` : ''}${rec.invalid === BAND_MISS ? `  (models used: ${rec.models_used.join(', ') || 'none'})` : rec.error ? `  (${rec.error})` : ''}`);
   }
   summarize(result);
   console.log(`\nwrote ${rel(out)} (complete)`);
@@ -936,6 +1173,74 @@ function tiers(o) {
   return 0;
 }
 
+// ---------------------------------------------------------------------------- report (pure + print)
+
+const validRuns = (C) => ((C && C.runs) || []).filter((r) => !r.invalid);
+const rate = (k, n) => (n ? round(k / n, 4) : null);
+
+// RP-1 per arm, RP-2 case x arm, RP-4 verifier quality per arm and per defect level
+function reportData(res) {
+  const arms = Object.entries(res.arms || {});
+  const rp1 = arms.map(([name, A]) => ({ arm: name, type: A.type, disabled: A.disabled || null, ...armSummary(A) }));
+  const ids = [...new Set([...((res.planned && res.planned.cases) || []), ...arms.flatMap(([, A]) => Object.keys(A.cases))])]
+    .filter((id) => arms.some(([, A]) => A.cases[id]));
+  const rp2 = ids.map((id) => {
+    const C0 = arms.map(([, A]) => A.cases[id]).find(Boolean);
+    return {
+      case: id, kind: C0.kind, difficulty: C0.difficulty ?? null, expect: C0.expect ?? null, defect: C0.defect ?? null,
+      arms: Object.fromEntries(arms.filter(([, A]) => A.cases[id]).map(([name, A]) => [name, caseStats(A.cases[id])])),
+    };
+  });
+  const quality = (Cs) => {
+    const runs = (want) => Cs.filter((C) => C.expect === want).flatMap(validRuns);
+    const f = runs('FAIL');
+    const p = runs('PASS');
+    const count = (rs, o) => rs.filter((r) => r.outcome === o).length;
+    return {
+      fail_runs: f.length, caught: count(f, 'caught'), false_pass: count(f, 'false_pass'), false_pass_rate: rate(count(f, 'false_pass'), f.length),
+      pass_runs: p.length, correct: count(p, 'correct'), false_fail: count(p, 'false_fail'), false_fail_rate: rate(count(p, 'false_fail'), p.length),
+      wrong_reason: count(f, 'wrong_reason'), no_verdict: count(f, 'no_verdict') + count(p, 'no_verdict'),
+    };
+  };
+  const rp4 = { arms: [], defects: [] };
+  for (const [name, A] of arms) {
+    const Cs = Object.values(A.cases).filter((C) => C.expect);
+    if (!Cs.length) continue;
+    rp4.arms.push({ arm: name, ...quality(Cs) });
+    for (const d of DEFECTS) {
+      const Ds = Cs.filter((C) => C.defect === d);
+      if (Ds.length) rp4.defects.push({ arm: name, defect: d, cases: Ds.length, ...quality(Ds) });
+    }
+  }
+  return { complete: res.complete === true, stopped: res.stopped || null, rp1, rp2, rp4 };
+}
+
+function report(o) {
+  const res = readJson(path.resolve(o['--report']));
+  if (!res || res.format !== 2 || !res.arms) usage('--report needs a format-2 result written by this runner');
+  const d = reportData(res);
+  const pc = (x) => (x === null || x === undefined ? '-' : `${fmt(x * 100, 1)}%`);
+  console.log(d.complete ? `report: ${o['--report']} (complete)` : `report: ${o['--report']} is INCOMPLETE${d.stopped ? ` (stopped: ${d.stopped})` : ''}: rates cover the runs it has`);
+  console.log('\nper arm (RP-1)');
+  table([['arm', 'runs', 'valid', 'invalid', 'success', 'total $', 'total s', 'mean $/run', 'mean s/run', 'disabled'],
+    ...d.rp1.map((a) => [a.arm, a.runs, a.valid_runs, a.invalid_runs, pc(a.success_rate), fmt(a.total_cost_usd, 4), fmt(a.total_seconds, 1),
+      fmt(a.mean_cost_usd_per_run, 4), fmt(a.mean_seconds_per_run, 1), a.disabled || '-'])]);
+  const armNames = d.rp1.map((a) => a.arm);
+  console.log('\ncase x arm (RP-2): passes/n · mean s · mean $');
+  table([['case', 'kind', 'difficulty', 'expect/defect', ...armNames],
+    ...d.rp2.map((r) => [r.case, r.kind, r.difficulty ?? '-', r.expect ? `${r.expect}${r.defect ? `/${r.defect}` : ''}` : '-',
+      ...armNames.map((n) => { const s = r.arms[n]; return s ? `${s.passes}/${s.n} · ${fmt(s.mean_seconds, 0)}s · $${fmt(s.mean_cost_usd, 3)}` : '-'; })])]);
+  if (d.rp4.arms.length) {
+    console.log('\nverifier quality (RP-4): valid runs only');
+    table([['arm', 'FAIL-expected runs', 'false pass', 'false-pass rate', 'PASS-expected runs', 'false fail', 'false-fail rate', 'wrong reason', 'no verdict'],
+      ...d.rp4.arms.map((q) => [q.arm, q.fail_runs, q.false_pass, pc(q.false_pass_rate), q.pass_runs, q.false_fail, pc(q.false_fail_rate), q.wrong_reason, q.no_verdict])]);
+    console.log('\nverifier quality per defect level (RP-4)');
+    table([['arm', 'defect', 'cases', 'runs', 'caught', 'wrong reason', 'false pass', 'no verdict', 'false-pass rate'],
+      ...d.rp4.defects.map((q) => [q.arm, q.defect, q.cases, q.fail_runs, q.caught, q.wrong_reason, q.false_pass, q.no_verdict, pc(q.false_pass_rate)])]);
+  } else console.log('\nno case with "expect" in this result: no verifier-quality table');
+  return 0;
+}
+
 // ---------------------------------------------------------------------------- main
 
 function main(argv) {
@@ -945,7 +1250,7 @@ function main(argv) {
       console.log(HELP);
       return 0;
     }
-    return { '--validate': validate, '--run': run, '--plan': plan, '--compare': compareMode, '--tiers': tiers }[mode](o);
+    return { '--validate': validate, '--run': run, '--plan': plan, '--compare': compareMode, '--tiers': tiers, '--report': report }[mode](o);
   } catch (e) {
     if (e instanceof UsageError) {
       console.error(`error: ${e.message}`);
@@ -960,4 +1265,6 @@ if (require.main === module) process.exitCode = main(process.argv.slice(2));
 module.exports = {
   parseArgs, validateSuite, pending, caseStats, armSummary, compare, budgetAllows, planEstimate, tiersTable,
   spentUsd, nextStep, refresh, initResult, resumeCheck, normalize, UsageError, KINDS, BANDS,
+  bandPair, bandArm, bandDisable, usedModel, parseVerdict, outcomeOf, swapVerdict, verdictProofs, setFrontmatter,
+  readFrontmatter, claudeArgs, reportData, buildPlan, BAND_MISS, OUTCOMES, ROUTING_PATH,
 };
