@@ -54,6 +54,7 @@
 
 const crypto = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const MODEL = 'jev-1.13.0';
@@ -64,6 +65,7 @@ const RETRY_AFTER_CAP_MS = 5000;
 const EPS = 1e-9;
 const SET_DIR = path.join(__dirname, '..', 'decisions');
 const LOG_REL = path.join('docs', 'decision-log.jsonl');
+const USER_OFF = 'soch-autonomy-off'; // AW2: the user-level off switch, a file in the Claude config directory
 const PROFILE_KEYS = ['language', 'agents', 'routing', 'autonomy']; // what bin/install.js accepts
 
 const REMINDER = 'Jev decision layer off: TYPESAFE_API_KEY is not set, so the session scored tasks as before (D-019). / Capa de decisión Jev apagada: TYPESAFE_API_KEY no está definida, así que la sesión puntuó las tareas como siempre (D-019).';
@@ -549,23 +551,31 @@ function logRoot() {
 function autonomyOn() {
   const env = String(process.env.SOCH_AUTONOMY || '').trim().toLowerCase();
   if (env && !['on', 'true', '1'].includes(env)) return false;
+  // AW2: the user's own switch, outside every repository: <CLAUDE_CONFIG_DIR or ~/.claude>/soch-autonomy-off
+  if ([process.env.CLAUDE_CONFIG_DIR, path.join(os.homedir(), '.claude')].some((d) => d && exists(path.join(d, USER_OFF)))) return false;
   return ancestors().every((d) => profileOn(path.join(d, '.soch')));
 }
 
-/** One .soch directory: true when absent, or a directory whose profile leaves autonomy on. */
+/** AW1: an `autonomy` key below the top level (any case, any spacing), at any depth. */
+const nestedAutonomy = (v, depth = 0) => isMap(v) || Array.isArray(v) ? Object.entries(v).some(([k, x]) =>
+  (depth > 0 && !Array.isArray(v) && k.trim().toLowerCase() === 'autonomy') || nestedAutonomy(x, depth + 1)) : false;
+
+/** One .soch directory: true when absent, or a directory whose profile leaves autonomy on. AW1: a file
+ *  named profile* other than exactly profile.json, or `autonomy` below the top level, is off. */
 function profileOn(dir) {
   const f = path.join(dir, 'profile.json');
   try {
     const d = fs.lstatSync(dir, { throwIfNoEntry: false });
     if (!d) return true;
     if (!d.isDirectory()) return false;
+    if (fs.readdirSync(dir).some((n) => n.toLowerCase().startsWith('profile') && n !== 'profile.json')) return false;
     const st = fs.statSync(f, { throwIfNoEntry: false });
     if (!st) return true;
     if (!st.isFile() || st.size > 65536) return false;
     const o = JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
     const text = fs.readFileSync(f, 'utf8'); // the raw text, BOM included: JSON tokens only
     const dup = [...text.matchAll(/("(?:[^"\\]|\\.)*")\s*(:?)/g)].filter((m) => m[2] && JSON.parse(m[1]) === 'autonomy').length > 1;
-    return isMap(o) && Object.keys(o).every((k) => PROFILE_KEYS.includes(k)) && !dup && (!own(o, 'autonomy') || o.autonomy === true);
+    return isMap(o) && Object.keys(o).every((k) => PROFILE_KEYS.includes(k)) && !dup && !nestedAutonomy(o) && (!own(o, 'autonomy') || o.autonomy === true);
   } catch { return false; }
 }
 

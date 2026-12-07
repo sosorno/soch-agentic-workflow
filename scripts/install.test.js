@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * install.test.js — behavioral suite for bin/install.js and the D-023 local layer, IT-0..IT-34.
+ * install.test.js — behavioral suite for bin/install.js and the D-023 local layer, IT-0..IT-35.
  * Zero-dependency: every case builds a temp project (cwd) and a temp global dir passed as
  * CLAUDE_CONFIG_DIR, spawns the installer with --no-archify, and cleans up. The repo is
  * never written. Key invariant: installs/updates/uninstalls never touch ./.soch.
@@ -660,6 +660,29 @@ it(() => {
       });
     }
   }
+});
+
+// IT-35 (AW2) the user's off switch <config>/soch-autonomy-off is never created or deleted by an install, an
+// update or an uninstall (global and --project).
+it(() => {
+  withEnv(({ run, glob }) => {
+    const off = path.join(glob, 'soch-autonomy-off');
+    for (const args of [[], [], ['--uninstall']]) {
+      const r = run(...args);
+      check(r.code === 0, `${args.join(' ') || 'install'}: exit ${r.code}: ${r.out}`);
+      check(!fs.existsSync(off), `${args.join(' ') || 'install'} created soch-autonomy-off`);
+    }
+  });
+  withEnv(({ run, glob, proj }) => {
+    write(glob, 'soch-autonomy-off', 'mine');
+    write(proj, '.claude/soch-autonomy-off', 'mine too');
+    for (const args of [[], [], ['--uninstall'], ['--project'], ['--project'], ['--project', '--uninstall']]) {
+      const r = run(...args);
+      check(r.code === 0, `${args.join(' ') || 'install'}: exit ${r.code}: ${r.out}`);
+      check(fs.readFileSync(path.join(glob, 'soch-autonomy-off'), 'utf8') === 'mine', `${args.join(' ') || 'install'} touched the global switch`);
+      check(fs.readFileSync(path.join(proj, '.claude', 'soch-autonomy-off'), 'utf8') === 'mine too', `${args.join(' ') || 'install'} touched a project file`);
+    }
+  });
 });
 
 // --- runner --------------------------------------------------------------------------

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022, D-027), TC-1..TC-101
+ * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022, D-027), TC-1..TC-103
  * (TC-42, TC-43 and TC-59 retired with checkpoint-triage, D-027). TC-97..TC-101 cover the community
  * pre-score: scripts/steward-prescore.js and the publisher's prescore.json validation (a fake gh).
+ * TC-102.. cover the second security review (round 2). decide.js runs with an empty home (no user switch).
  * Zero-dependency: a loopback node:http mock with scripted responses per case; every case
  * runs decide.js in a fresh temp cwd (with docs/, except TC-19) and an explicit env, so the
  * real API and the real TYPESAFE_API_KEY are never reached. Run by scripts/verify.js (check 8i).
- * Last line: `decide.test.js: PASS (98 cases)` or `decide.test.js: FAIL <TC-n>: <why>` (exit 1).
+ * Last line: `decide.test.js: PASS (N cases)` or `decide.test.js: FAIL <TC-n>: <why>` (exit 1).
  */
 'use strict';
 
@@ -91,9 +92,13 @@ function baseEnv(extra) {
 }
 const tasks = (...list) => JSON.stringify({ tasks: list.map((s, i) => (typeof s === 'string' ? { id: `T${i + 1}`, summary: s } : s)) });
 
+// decide.js runs with an empty home and no CLAUDE_CONFIG_DIR unless a case sets them: the user's real
+// ~/.claude/soch-autonomy-off (AW2) never decides a result here.
+let FAKE_HOME = null;
 function run(args, { key = true, stdin = tasks(SUMMARY), env = {}, cwd, script: scr = DECIDE } = {}) {
   return new Promise((resolve) => {
-    const e = baseEnv(env);
+    if (!FAKE_HOME) FAKE_HOME = tmpCwd(false);
+    const e = baseEnv({ HOME: FAKE_HOME, USERPROFILE: FAKE_HOME, ...env });
     if (key) e.TYPESAFE_API_KEY = FAKE_KEY;
     const child = spawn(process.execPath, [scr, ...args], { cwd, env: e });
     let stdout = ''; let stderr = '';
@@ -2047,6 +2052,51 @@ tc('TC-88', async () => {
   ok(on.action === 'proceed', `installer keys only: ${JSON.stringify(on)}`);
 });
 
+tc('TC-102', async () => {
+  // AW1 (round 2): `autonomy` anywhere but as a top-level boolean true is off, at any depth; a file in .soch/ whose
+  // name starts with "profile" but is not exactly profile.json is off.
+  script = () => ({ status: 200, body: opBody() });
+  for (const [what, files] of [['routing.autonomy false', { '.soch/profile.json': '{"routing": {"autonomy": false}}' }],
+    ['agents.autonomy false', { '.soch/profile.json': '{"agents": {"autonomy": false}}' }],
+    ['nested true', { '.soch/profile.json': '{"routing": {"autonomy": true}}' }],
+    ['deep, other spelling', { '.soch/profile.json': '{"autonomy": true, "routing": {"bands": {"lite": {" Autonomy ": true}}}}' }],
+    ['in an array', { '.soch/profile.json': '{"agents": [{"autonomy": false}]}' }],
+    ['profile.json.txt', { '.soch/profile.json.txt': '{"autonomy": false}' }],
+    ['profile.json.txt next to a true one', { '.soch/profile.json': '{"autonomy": true}', '.soch/profile.json.txt': '{"autonomy": false}' }],
+    ['profile (no extension)', { '.soch/profile': '{"autonomy": false}' }],
+    ['profile.backup.json', { '.soch/profile.backup.json': '{}' }],
+    ['a profiles folder', { '.soch/profiles': null }]]) {
+    const r = await opIn(project({ docs: null, ...files }));
+    ok(r.action === 'ask' && r.reason === 'autonomy-off' && same(r.ask, ['autonomy-off']), `${what}: ${JSON.stringify(r)}`);
+  }
+  for (const [what, files] of [['a value that says autonomy', { '.soch/profile.json': '{"language": "autonomy", "autonomy": true}' }],
+    ['other files in .soch', { '.soch/profile.json': '{"autonomy": true}', '.soch/redact.txt': '# none', '.soch/agents.local': null }]]) {
+    const r = await opIn(project({ docs: null, ...files }));
+    ok(r.action === 'proceed', `${what}: ${JSON.stringify(r)}`);
+  }
+});
+
+tc('TC-103', async () => {
+  // AW2 (round 2): SOCH_AUTONOMY is compared trimmed and in any case; the user's own switch is a file named
+  // soch-autonomy-off in CLAUDE_CONFIG_DIR or ~/.claude, which nothing in a repository can turn back on.
+  script = () => ({ status: 200, body: opBody() });
+  for (const v of ['OFF ', '\tfalse\n', ' 0 ', 'No']) {
+    const r = await opIn(tmpCwd(), O_ITEM, { SOCH_AUTONOMY: v });
+    ok(r.reason === 'autonomy-off', `SOCH_AUTONOMY=${JSON.stringify(v)}: ${JSON.stringify(r)}`);
+  }
+  for (const v of [' On ', 'TRUE', '\t1']) ok((await opIn(tmpCwd(), O_ITEM, { SOCH_AUTONOMY: v })).action === 'proceed', `SOCH_AUTONOMY=${JSON.stringify(v)}`);
+  const cfg = tmpCwd(false); fs.writeFileSync(path.join(cfg, 'soch-autonomy-off'), '');
+  const home = tmpCwd(false); fs.mkdirSync(path.join(home, '.claude', 'soch-autonomy-off'), { recursive: true }); // any entry counts
+  for (const [what, env] of [['CLAUDE_CONFIG_DIR', { CLAUDE_CONFIG_DIR: cfg }], ['~/.claude', { HOME: home, USERPROFILE: home }],
+    ['with SOCH_AUTONOMY=on', { CLAUDE_CONFIG_DIR: cfg, SOCH_AUTONOMY: 'on' }]]) {
+    const r = await opIn(project({ docs: null, '.soch/profile.json': '{"autonomy": true}' }), O_ITEM, env);
+    ok(r.action === 'ask' && r.reason === 'autonomy-off', `${what}: ${JSON.stringify(r)}`);
+  }
+  // a file of that name in the project (or its own .claude/) is not the user's switch, and an empty config dir is on
+  const r = await opIn(project({ docs: null, 'soch-autonomy-off': '', '.claude/soch-autonomy-off': '' }), O_ITEM, { CLAUDE_CONFIG_DIR: tmpCwd(false) });
+  ok(r.action === 'proceed', `project file: ${JSON.stringify(r)}`);
+});
+
 tc('TC-89', async () => {
   // W3: every listed label and `none` need a probability in [0, 1], summing to 1 within proceed.sum_tolerance.
   const TOL = PR.sum_tolerance;
@@ -2336,7 +2386,7 @@ async function main() {
   server.close();
   for (const d of tmpRoots) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   if (failed) { console.log(`decide.test.js: FAIL ${failed}`); process.exit(1); }
-  if (cases.length !== 98) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 98`); process.exit(1); }
+  if (cases.length !== 100) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 100`); process.exit(1); }
   console.log(`decide.test.js: PASS (${cases.length} cases)`);
 }
 
