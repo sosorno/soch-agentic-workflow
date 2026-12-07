@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Offline unit tests for evals/run.js (D-028): RT-1..RT-22. No test spawns claude: exit codes are
+// Offline unit tests for evals/run.js (D-028): RT-1..RT-24. No test spawns claude: exit codes are
 // tested by spawning `node evals/run.js --compare ...`, `--plan ...` and `--report ...` only, on
 // evals/testdata files.
 
@@ -383,6 +383,84 @@ test('RT-22 validateSuite rejects bad combinations of the agent-case keys', () =
   assert.match(errsWith((cs) => { by(cs, 'verifier-wordstat-stub').defect = 'typo'; }), /defect must be one of exists\|substantive\|wired\|data_flows/);
   assert.match(errsWith((cs) => { by(cs, 'verifier-wordstat-missing-test').remove = ['test/nope.js']; }), /remove: "test\/nope\.js" is not in the fixture after the seed/);
   assert.match(errsWith((cs) => { by(cs, 'verifier-wordstat-pass').agent = 'soch-planner'; }), /agent must be one of/);
+});
+
+// ---------------------------------------------------------------- executor cases and the difficulty table (T3)
+
+// a format-2 result with band arms. cases: { id: [kind, difficulty, 'PPF', seconds, cost] }
+function mkBands(arms) {
+  const res = { format: 2, complete: true, stopped: null, planned: { arms: [], cases: [] }, arms: {} };
+  for (const [name, cases] of Object.entries(arms)) {
+    const type = name.startsWith('band:') ? 'band' : 'model';
+    res.arms[name] = { type, disabled: null, cases: {} };
+    for (const [id, [kind, difficulty, runs, seconds, cost]] of Object.entries(cases)) {
+      res.arms[name].cases[id] = { kind, difficulty, runs: [...runs].map((ch) => ({ pass: ch === 'P', seconds, cost_usd: cost, invalid: ch === 'I' ? 'api error 529' : null })) };
+    }
+  }
+  return res;
+}
+
+test('RT-23 RP-3 groups band arms by exact score and by the D-018 band of the score, per kind, with the > 7.5 footer', () => {
+  assert.deepStrictEqual(R.routingCutoffs(), ROUTING.bands.cutoffs);
+  assert.deepStrictEqual([0, 2, 3, 7, 8].map((s) => R.scoreBand(s, [3, 7.5])), ['lite', 'lite', 'standard', 'standard', 'deep']);
+  const res = mkBands({
+    opus: { 'kickoff-tally': ['kickoff', null, 'P', 50, 0.5] },
+    'band:lite': {
+      e1: ['execute', 1, 'PPP', 10, 0.1], e3: ['execute', 3, 'FFP', 30, 0.3], e5: ['execute', 5, 'FFF', 50, 0.5],
+      v3: ['verify', 3, 'PPI', 20, 0.2],
+    },
+    'band:standard': {
+      e1: ['execute', 1, 'PPP', 20, 0.2], e3: ['execute', 3, 'PPP', 40, 0.4], e5: ['execute', 5, 'PPF', 60, 0.6],
+      v3: ['verify', 3, 'PPP', 30, 0.3],
+    },
+  });
+  const t = R.difficultyTable(res, [3, 7.5]);
+  assert.deepStrictEqual(t.arms, ['band:lite', 'band:standard']); // a model arm has no band row
+  assert.deepStrictEqual(t.rows.map((r) => `${r.kind} ${r.group}`), [
+    'verify score 3', 'verify band 3-7.5',
+    'execute score 1', 'execute score 3', 'execute score 5', 'execute band < 3', 'execute band 3-7.5']);
+  const row = (k, g) => t.rows.find((r) => r.kind === k && r.group === g).arms;
+  assert.deepStrictEqual(row('execute', 'score 3')['band:lite'], { cases: 1, runs: 3, success: 0.3333, mean_seconds: 30, mean_cost_usd: 0.3 });
+  // the 3-7.5 band holds scores 3 and 5: success is the mean of case rates (1/3 and 0/3), means are per valid run
+  assert.deepStrictEqual(row('execute', 'band 3-7.5')['band:lite'], { cases: 2, runs: 6, success: 0.1667, mean_seconds: 40, mean_cost_usd: 0.4 });
+  assert.deepStrictEqual(row('execute', 'band 3-7.5')['band:standard'].success, 0.8333);
+  // an invalid run does not count
+  assert.deepStrictEqual(row('verify', 'score 3')['band:lite'], { cases: 1, runs: 2, success: 1, mean_seconds: 20, mean_cost_usd: 0.2 });
+  assert.strictEqual(t.footer, 'no case scores > 7.5: this table cannot show the deep band on deep-band work');
+  res.arms['band:lite'].cases.e8 = { kind: 'execute', difficulty: 8, runs: [{ pass: true, seconds: 1, cost_usd: 1, invalid: null }] };
+  const t8 = R.difficultyTable(res, [3, 7.5]);
+  assert.strictEqual(t8.footer, null);
+  assert.ok(t8.rows.some((r) => r.kind === 'execute' && r.group === 'band > 7.5'));
+  assert.deepStrictEqual(t8.rows.find((r) => r.group === 'score 8').arms['band:standard'], { cases: 0, runs: 0, success: null, mean_seconds: null, mean_cost_usd: null });
+  // other cut-offs move the band rows, never the score rows
+  assert.ok(R.difficultyTable(res, [2, 4]).rows.some((r) => r.group === 'band > 4'));
+  // the CLI prints RP-1..RP-4 on the T2 fixture file; its verifier cases score 3
+  const r = cli(['--report', 'evals/testdata/bands.json']);
+  assert.strictEqual(r.code, 0, r.out);
+  for (const h of ['per arm (RP-1)', 'case x arm (RP-2)', 'band x case difficulty (RP-3)', 'verifier quality (RP-4)']) assert.ok(r.out.includes(h), h);
+  assert.match(r.out, /verify\s+score 3\s+28\.6% /);
+  assert.match(r.out, /no case scores > 7\.5: this table cannot show the deep band on deep-band work/);
+});
+
+test('RT-24 validateSuite: kind execute needs agent soch-executor, the executor only runs kind execute, difficulty 0-8', () => {
+  const errsWith = (mutate) => {
+    const s = SUITE();
+    mutate(s.cases);
+    return R.validateSuite(s).join('\n');
+  };
+  const by = (cs, id) => cs.find((c) => c.id === id);
+  const ex = SUITE().cases.filter((c) => c.kind === 'execute');
+  assert.deepStrictEqual(ex.map((c) => [c.id, c.difficulty]), [['exec-median', 1], ['exec-kelvin-es', 3], ['exec-wordstat-stats', 5]]);
+  assert.ok(ex.every((c) => c.agent === 'soch-executor'));
+  assert.ok(ex.some((c) => /DESATENDIDA/.test(c.prompt)), 'one executor prompt is Spanish');
+  assert.ok(R.KINDS.includes('execute'));
+  assert.match(errsWith((cs) => { by(cs, 'exec-median').difficulty = 9; }), /case exec-median: difficulty must be an integer from 0 to 8/);
+  assert.match(errsWith((cs) => { by(cs, 'exec-median').difficulty = 2.5; }), /case exec-median: difficulty must be an integer/);
+  assert.match(errsWith((cs) => { delete by(cs, 'exec-median').agent; }), /case exec-median: kind execute needs "agent": "soch-executor"/);
+  assert.match(errsWith((cs) => { by(cs, 'exec-median').agent = 'soch-code-verifier'; }), /case exec-median: kind execute needs "agent": "soch-executor"/);
+  assert.match(errsWith((cs) => { by(cs, 'debug-median').agent = 'soch-executor'; by(cs, 'debug-median').difficulty = 1; }), /case debug-median: agent soch-executor needs kind "execute"/);
+  assert.match(errsWith((cs) => { by(cs, 'verifier-wordstat-pass').agent = 'soch-executor'; }), /case verifier-wordstat-pass: agent soch-executor needs kind "execute"/);
+  assert.match(errsWith((cs) => { for (const c of cs.filter((x) => x.kind === 'execute')) c.kind = 'cycle'; }), /agent soch-executor needs kind "execute"[\s\S]*no case covers kind "execute"/);
 });
 
 // ---------------------------------------------------------------- runner

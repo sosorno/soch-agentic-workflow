@@ -15,7 +15,7 @@ const REPO = path.resolve(EVALS, '..');
 const SUITE_PATH = path.join(EVALS, 'suite.json');
 const BASELINE_PATH = path.join(EVALS, 'baseline.json');
 const RESULTS_DIR = path.join(EVALS, 'results');
-const KINDS = ['kickoff', 'cycle', 'debug', 'verify'];
+const KINDS = ['kickoff', 'cycle', 'debug', 'verify', 'execute'];
 const BANDS = ['lite', 'standard', 'deep'];
 const ALIAS_RE = /^[A-Za-z0-9.[\]_-]+$/;
 const MAX_REPEAT = 10;
@@ -116,6 +116,8 @@ const HELP = `soch evals — fixed evaluation suite (see evals/README.md)
   node evals/run.js --report <result.json>
       Offline, any format-2 file (an incomplete one says so first). Per arm: runs, valid,
       invalid, success, total and mean cost and time. Case x arm: passes/n, mean s, mean $.
+      Band arm x case difficulty, per kind: success, mean s and mean $ per run, one row per
+      exact score and one per D-018 band of the score (cut-offs from scripts/routing.json).
       Verifier quality per arm: false-pass rate (false_pass / valid FAIL-expected runs),
       false-fail rate (false_fail / valid PASS-expected runs), wrong_reason and no_verdict
       counts, then the same per defect level. Each run's verdict is the last
@@ -276,6 +278,8 @@ function validateAgentKeys(c, at) {
     }
     if (!('difficulty' in c)) errs.push(`${at}: an agent case needs "difficulty" (its D-018 score, 0-8)`);
   }
+  // kind execute exists only as the executor role run as the session
+  if (c.kind === 'execute' && c.agent !== 'soch-executor') errs.push(`${at}: kind execute needs "agent": "soch-executor"`);
   if ('difficulty' in c && !(Number.isInteger(c.difficulty) && c.difficulty >= 0 && c.difficulty <= 8)) errs.push(`${at}: difficulty must be an integer from 0 to 8`);
   if ('expect' in c) {
     if (!EXPECTS.includes(c.expect)) errs.push(`${at}: expect must be PASS or FAIL`);
@@ -449,6 +453,13 @@ function bandPair(routing, agent, band) {
 
 let routingCache = null;
 const loadRouting = () => routingCache || (routingCache = readJson(ROUTING_PATH));
+
+// the D-018 cut-offs [lo, hi] from scripts/routing.json (bands.cutoffs)
+function routingCutoffs(routing = loadRouting()) {
+  const c = routing && routing.bands && routing.bands.cutoffs;
+  if (!Array.isArray(c) || c.length !== 2 || !c.every(isNum) || !(c[0] < c[1])) usage('scripts/routing.json: bands.cutoffs must be two ascending numbers');
+  return c;
+}
 
 const bandArm = (routing, band) => ({
   name: `band:${band}`, type: 'band', band,
@@ -1178,8 +1189,9 @@ function tiers(o) {
 const validRuns = (C) => ((C && C.runs) || []).filter((r) => !r.invalid);
 const rate = (k, n) => (n ? round(k / n, 4) : null);
 
-// RP-1 per arm, RP-2 case x arm, RP-4 verifier quality per arm and per defect level
-function reportData(res) {
+// RP-1 per arm, RP-2 case x arm, RP-3 band x case difficulty, RP-4 verifier quality per arm and
+// per defect level. cutoffs: the D-018 cut-offs, read from scripts/routing.json unless given.
+function reportData(res, cutoffs = routingCutoffs()) {
   const arms = Object.entries(res.arms || {});
   const rp1 = arms.map(([name, A]) => ({ arm: name, type: A.type, disabled: A.disabled || null, ...armSummary(A) }));
   const ids = [...new Set([...((res.planned && res.planned.cases) || []), ...arms.flatMap(([, A]) => Object.keys(A.cases))])]
@@ -1212,7 +1224,51 @@ function reportData(res) {
       if (Ds.length) rp4.defects.push({ arm: name, defect: d, cases: Ds.length, ...quality(Ds) });
     }
   }
-  return { complete: res.complete === true, stopped: res.stopped || null, rp1, rp2, rp4 };
+  return { complete: res.complete === true, stopped: res.stopped || null, rp1, rp2, rp3: difficultyTable(res, cutoffs), rp4 };
+}
+
+// the D-018 band a task score falls in, with the cut-offs of scripts/routing.json (< lo · lo-hi · > hi)
+const scoreBand = (score, [lo, hi]) => (score < lo ? 'lite' : score > hi ? 'deep' : 'standard');
+const bandRange = (b, [lo, hi]) => ({ lite: `< ${lo}`, standard: `${lo}-${hi}`, deep: `> ${hi}` })[b];
+
+// RP-3: band arm x case difficulty, per case kind: one row per exact score, then one per D-018
+// band of the score. Each cell: success (mean of case pass rates), mean s and mean $ per valid run.
+function difficultyTable(res, cutoffs) {
+  const arms = Object.entries(res.arms || {}).filter(([, A]) => A.type === 'band');
+  const cell = (Cs) => {
+    const ss = Cs.map(caseStats).filter((s) => s.n > 0);
+    const v = Cs.flatMap(validRuns);
+    const secs = v.map((r) => r.seconds).filter(isNum);
+    const costs = v.map((r) => r.cost_usd).filter(isNum);
+    return {
+      cases: Cs.length, runs: v.length,
+      success: ss.length ? round(mean(ss.map((s) => s.passes / s.n)), 4) : null,
+      mean_seconds: secs.length ? round(mean(secs), 1) : null,
+      mean_cost_usd: costs.length ? round(mean(costs), 4) : null,
+    };
+  };
+  const scored = arms.flatMap(([, A]) => Object.values(A.cases)).filter((C) => Number.isInteger(C.difficulty));
+  const kinds = [...new Set(scored.map((C) => C.kind))].sort((a, b) => KINDS.indexOf(a) - KINDS.indexOf(b));
+  const rows = [];
+  for (const kind of kinds) {
+    const scores = [...new Set(scored.filter((C) => C.kind === kind).map((C) => C.difficulty))].sort((a, b) => a - b);
+    const groups = [
+      ...scores.map((s) => ({ group: `score ${s}`, test: (d) => d === s })),
+      ...BANDS.filter((b) => scores.some((s) => scoreBand(s, cutoffs) === b))
+        .map((b) => ({ group: `band ${bandRange(b, cutoffs)}`, test: (d) => scoreBand(d, cutoffs) === b })),
+    ];
+    for (const g of groups) {
+      rows.push({
+        kind, group: g.group,
+        arms: Object.fromEntries(arms.map(([name, A]) => [name, cell(Object.values(A.cases).filter((C) => C.kind === kind && Number.isInteger(C.difficulty) && g.test(C.difficulty)))])),
+      });
+    }
+  }
+  const deep = scored.some((C) => scoreBand(C.difficulty, cutoffs) === 'deep');
+  return {
+    arms: arms.map(([name]) => name), rows,
+    footer: deep ? null : `no case scores > ${cutoffs[1]}: this table cannot show the deep band on deep-band work`,
+  };
 }
 
 function report(o) {
@@ -1230,6 +1286,15 @@ function report(o) {
   table([['case', 'kind', 'difficulty', 'expect/defect', ...armNames],
     ...d.rp2.map((r) => [r.case, r.kind, r.difficulty ?? '-', r.expect ? `${r.expect}${r.defect ? `/${r.defect}` : ''}` : '-',
       ...armNames.map((n) => { const s = r.arms[n]; return s ? `${s.passes}/${s.n} · ${fmt(s.mean_seconds, 0)}s · $${fmt(s.mean_cost_usd, 3)}` : '-'; })])]);
+  if (d.rp3.rows.length) {
+    console.log('\nband x case difficulty (RP-3): success · mean s/run · mean $/run (valid runs; band = the D-018 band of the score)');
+    table([['kind', 'difficulty', ...d.rp3.arms],
+      ...d.rp3.rows.map((r) => [r.kind, r.group, ...d.rp3.arms.map((n) => {
+        const x = r.arms[n];
+        return x.runs ? `${pc(x.success)} · ${fmt(x.mean_seconds, 0)}s · $${fmt(x.mean_cost_usd, 3)} (${x.runs} runs)` : '-';
+      })])]);
+    if (d.rp3.footer) console.log(d.rp3.footer);
+  } else console.log('\nno band arm with scored cases in this result: no band x difficulty table');
   if (d.rp4.arms.length) {
     console.log('\nverifier quality (RP-4): valid runs only');
     table([['arm', 'FAIL-expected runs', 'false pass', 'false-pass rate', 'PASS-expected runs', 'false fail', 'false-fail rate', 'wrong reason', 'no verdict'],
@@ -1267,4 +1332,5 @@ module.exports = {
   spentUsd, nextStep, refresh, initResult, resumeCheck, normalize, UsageError, KINDS, BANDS,
   bandPair, bandArm, bandDisable, usedModel, parseVerdict, outcomeOf, swapVerdict, verdictProofs, setFrontmatter,
   readFrontmatter, claudeArgs, reportData, buildPlan, BAND_MISS, OUTCOMES, ROUTING_PATH,
+  difficultyTable, scoreBand, routingCutoffs,
 };
