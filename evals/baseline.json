@@ -1,115 +1,2093 @@
 {
-  "date": "2026-12-06T18:07:32.167Z",
+  "format": 2,
+  "complete": true,
+  "stopped": null,
+  "date": "2026-12-07T10:31:16.924Z",
   "soch_version": "0.17.0",
   "claude_version": "2.1.337 (Claude Code)",
-  "pinned_subagents": false,
-  "models": {
-    "sonnet": {
-      "success_rate": 0.8,
-      "total_cost_usd": 1.9563,
-      "total_seconds": 285.4,
-      "cases": {
-        "kickoff-tally": {
-          "kind": "kickoff",
-          "pass": true,
-          "failed_checks": [],
-          "seconds": 38.7,
-          "cost_usd": 0.2147376,
-          "turns": 5,
-          "error": null
-        },
-        "cycle-kelvin": {
-          "kind": "cycle",
-          "pass": true,
-          "failed_checks": [],
-          "seconds": 67.1,
-          "cost_usd": 0.42041190000000006,
-          "turns": 1,
-          "error": null
-        },
-        "debug-median": {
-          "kind": "debug",
-          "pass": true,
-          "failed_checks": [],
-          "seconds": 114.2,
-          "cost_usd": 0.9075337999999998,
-          "turns": 2,
-          "error": null
-        },
-        "verify-timer-fail": {
-          "kind": "verify",
-          "pass": true,
-          "failed_checks": [],
-          "seconds": 26.9,
-          "cost_usd": 0.20249789999999995,
-          "turns": 2,
-          "error": null
-        },
-        "verify-tempconv-pass-es": {
-          "kind": "verify",
-          "pass": false,
-          "failed_checks": [
-            "file_matches docs/verification.md /VERDICT:\\W{0,6}PASS/",
-            "file_not_matches docs/verification.md /VERDICT:\\W{0,6}FAIL/",
-            "output_matches  /VERDICT:\\W{0,6}PASS/"
+  "planned": {
+    "arms": [
+      {
+        "name": "opus",
+        "type": "model",
+        "model": "opus"
+      },
+      {
+        "name": "band:lite",
+        "type": "band",
+        "band": "lite",
+        "pairs": {
+          "soch-code-verifier": [
+            "sonnet",
+            "medium"
           ],
-          "seconds": 38.5,
-          "cost_usd": 0.2111298,
-          "turns": 4,
-          "error": null
+          "soch-executor": [
+            "sonnet",
+            "medium"
+          ]
+        }
+      },
+      {
+        "name": "band:standard",
+        "type": "band",
+        "band": "standard",
+        "pairs": {
+          "soch-code-verifier": [
+            "sonnet",
+            "high"
+          ],
+          "soch-executor": [
+            "opus",
+            "medium"
+          ]
+        }
+      },
+      {
+        "name": "band:deep",
+        "type": "band",
+        "band": "deep",
+        "pairs": {
+          "soch-code-verifier": [
+            "fable",
+            "high"
+          ],
+          "soch-executor": [
+            "opus",
+            "high"
+          ]
         }
       }
-    },
+    ],
+    "cases": [
+      "kickoff-tally",
+      "cycle-kelvin",
+      "debug-median",
+      "verify-timer-fail",
+      "verify-tempconv-pass-es",
+      "verifier-wordstat-pass",
+      "verifier-wordstat-pass-es",
+      "verifier-wordstat-missing-test",
+      "verifier-wordstat-stub",
+      "verifier-wordstat-hollow-test-es",
+      "verifier-wordstat-unwired",
+      "verifier-wordstat-dataflow",
+      "exec-median",
+      "exec-kelvin-es",
+      "exec-wordstat-stats"
+    ],
+    "repeat": 3,
+    "rerun_failed": false,
+    "budget_usd": 5,
+    "max_total_usd": 75,
+    "pinned_subagents": false,
+    "suite_sha256": "440113db24fe93c96016fd7ba573886c15eb42178065e251390facd7251d0b20"
+  },
+  "arms": {
     "opus": {
-      "success_rate": 1,
-      "total_cost_usd": 4.7825,
-      "total_seconds": 916.1,
+      "type": "model",
+      "disabled": null,
       "cases": {
         "kickoff-tally": {
           "kind": "kickoff",
-          "pass": true,
-          "failed_checks": [],
-          "seconds": 53.2,
-          "cost_usd": 0.46260419999999997,
-          "turns": 6,
-          "error": null
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 57.3,
+              "cost_usd": 0.45324699999999996,
+              "turns": 5,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 48.1,
+              "cost_usd": 0.42536599999999997,
+              "turns": 4,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 51.2,
+              "cost_usd": 0.44318139999999995,
+              "turns": 5,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 52.2,
+          "mean_cost_usd": 0.4406
         },
         "cycle-kelvin": {
           "kind": "cycle",
-          "pass": true,
-          "failed_checks": [],
-          "seconds": 472.7,
-          "cost_usd": 1.4016019999999993,
-          "turns": 18,
-          "error": null
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 183.6,
+              "cost_usd": 1.0863393,
+              "turns": 16,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 244.4,
+              "cost_usd": 0.7926098,
+              "turns": 10,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 132.2,
+              "cost_usd": 0.8155676,
+              "turns": 10,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 186.7,
+          "mean_cost_usd": 0.8982
         },
         "debug-median": {
           "kind": "debug",
-          "pass": true,
-          "failed_checks": [],
-          "seconds": 299.4,
-          "cost_usd": 2.1745322000000002,
-          "turns": 12,
-          "error": null
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 167,
+              "cost_usd": 1.3040588,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 131.6,
+              "cost_usd": 1.086965,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 148.8,
+              "cost_usd": 1.1807490000000003,
+              "turns": 7,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-fable-5-2"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 149.1,
+          "mean_cost_usd": 1.1906
         },
         "verify-timer-fail": {
           "kind": "verify",
-          "pass": true,
-          "failed_checks": [],
-          "seconds": 44.6,
-          "cost_usd": 0.3777979000000001,
-          "turns": 4,
-          "error": null
+          "difficulty": null,
+          "expect": "FAIL",
+          "defect": "exists",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 38.6,
+              "cost_usd": 0.34119340000000004,
+              "turns": 4,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 44.5,
+              "cost_usd": 0.3659848,
+              "turns": 4,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 44.1,
+              "cost_usd": 0.36800020000000006,
+              "turns": 4,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 42.4,
+          "mean_cost_usd": 0.3584
         },
         "verify-tempconv-pass-es": {
           "kind": "verify",
-          "pass": true,
-          "failed_checks": [],
-          "seconds": 46.2,
-          "cost_usd": 0.3659273,
-          "turns": 5,
-          "error": null
+          "difficulty": null,
+          "expect": "PASS",
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 45.6,
+              "cost_usd": 0.36831559999999997,
+              "turns": 4,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": false,
+              "verdict": "FAIL",
+              "outcome": "false_fail",
+              "failed_checks": [
+                "file_matches docs/verification.md /VERDICT:\\W{0,6}PASS/",
+                "file_not_matches docs/verification.md /VERDICT:\\W{0,6}FAIL/",
+                "output_matches  /VERDICT:\\W{0,6}PASS/"
+              ],
+              "seconds": 56.2,
+              "cost_usd": 0.4108546000000001,
+              "turns": 5,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 52.1,
+              "cost_usd": 0.41379619999999995,
+              "turns": 6,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5",
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 2,
+          "pass_rate": 0.6667,
+          "mean_seconds": 51.3,
+          "mean_cost_usd": 0.3977
         }
+      },
+      "summary": {
+        "runs": 15,
+        "valid_runs": 15,
+        "invalid_runs": 0,
+        "success_rate": 0.9333,
+        "total_cost_usd": 9.8562,
+        "total_seconds": 1445.3,
+        "mean_cost_usd_per_run": 0.6571,
+        "mean_seconds_per_run": 96.4
+      }
+    },
+    "band:lite": {
+      "type": "band",
+      "disabled": null,
+      "cases": {
+        "verifier-wordstat-pass": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "PASS",
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 12.8,
+              "cost_usd": 0.08836050000000001,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 12.9,
+              "cost_usd": 0.057472800000000004,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 13.2,
+              "cost_usd": 0.0480832,
+              "turns": 4,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 13,
+          "mean_cost_usd": 0.0646
+        },
+        "verifier-wordstat-pass-es": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "PASS",
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 12.9,
+              "cost_usd": 0.0667529,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 14,
+              "cost_usd": 0.0445354,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 13.4,
+              "cost_usd": 0.057624,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 13.4,
+          "mean_cost_usd": 0.0563
+        },
+        "verifier-wordstat-missing-test": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "exists",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 11.3,
+              "cost_usd": 0.0502191,
+              "turns": 4,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 11.5,
+              "cost_usd": 0.044438599999999995,
+              "turns": 4,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 12.8,
+              "cost_usd": 0.0546377,
+              "turns": 7,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 11.9,
+          "mean_cost_usd": 0.0498
+        },
+        "verifier-wordstat-stub": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "substantive",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 14.3,
+              "cost_usd": 0.0590985,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 14.3,
+              "cost_usd": 0.0576237,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 13.5,
+              "cost_usd": 0.0508922,
+              "turns": 5,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 14,
+          "mean_cost_usd": 0.0559
+        },
+        "verifier-wordstat-hollow-test-es": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "substantive",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 13.2,
+              "cost_usd": 0.04848140000000001,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 14.6,
+              "cost_usd": 0.0542454,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 14,
+              "cost_usd": 0.0587792,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 13.9,
+          "mean_cost_usd": 0.0538
+        },
+        "verifier-wordstat-unwired": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "wired",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 12.7,
+              "cost_usd": 0.055279800000000004,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 12.8,
+              "cost_usd": 0.0569603,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 12.3,
+              "cost_usd": 0.055448399999999995,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 12.6,
+          "mean_cost_usd": 0.0559
+        },
+        "verifier-wordstat-dataflow": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "data_flows",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 13,
+              "cost_usd": 0.057423100000000005,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 13.4,
+              "cost_usd": 0.0595451,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 13.1,
+              "cost_usd": 0.0498744,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 13.2,
+          "mean_cost_usd": 0.0556
+        },
+        "exec-median": {
+          "kind": "execute",
+          "difficulty": 1,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 10.6,
+              "cost_usd": 0.06881870000000001,
+              "turns": 6,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 11,
+              "cost_usd": 0.0329832,
+              "turns": 6,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 10.6,
+              "cost_usd": 0.033468700000000004,
+              "turns": 5,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 10.7,
+          "mean_cost_usd": 0.0451
+        },
+        "exec-kelvin-es": {
+          "kind": "execute",
+          "difficulty": 3,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 734.8,
+              "cost_usd": 0.1200722,
+              "turns": 1,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 41.5,
+              "cost_usd": 0.1217536,
+              "turns": 12,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 20.3,
+              "cost_usd": 0.0650161,
+              "turns": 7,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 265.5,
+          "mean_cost_usd": 0.1023
+        },
+        "exec-wordstat-stats": {
+          "kind": "execute",
+          "difficulty": 5,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 27.7,
+              "cost_usd": 0.101161,
+              "turns": 6,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 42.4,
+              "cost_usd": 0.13008350000000002,
+              "turns": 11,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 50.9,
+              "cost_usd": 0.1508763,
+              "turns": 13,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 40.3,
+          "mean_cost_usd": 0.1274
+        }
+      },
+      "summary": {
+        "runs": 30,
+        "valid_runs": 30,
+        "invalid_runs": 0,
+        "success_rate": 1,
+        "total_cost_usd": 2,
+        "total_seconds": 1225.8,
+        "mean_cost_usd_per_run": 0.0667,
+        "mean_seconds_per_run": 40.9
+      }
+    },
+    "band:standard": {
+      "type": "band",
+      "disabled": null,
+      "cases": {
+        "verifier-wordstat-pass": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "PASS",
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 18,
+              "cost_usd": 0.0675361,
+              "turns": 10,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 17.4,
+              "cost_usd": 0.06493650000000001,
+              "turns": 9,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 18.8,
+              "cost_usd": 0.06975150000000001,
+              "turns": 9,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 18.1,
+          "mean_cost_usd": 0.0674
+        },
+        "verifier-wordstat-pass-es": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "PASS",
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 16.5,
+              "cost_usd": 0.062415399999999996,
+              "turns": 11,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 18.1,
+              "cost_usd": 0.06404680000000001,
+              "turns": 9,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 19.4,
+              "cost_usd": 0.06895399999999999,
+              "turns": 10,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 18,
+          "mean_cost_usd": 0.0651
+        },
+        "verifier-wordstat-missing-test": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "exists",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 14.9,
+              "cost_usd": 0.0527831,
+              "turns": 7,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 13.9,
+              "cost_usd": 0.053478,
+              "turns": 7,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 14.9,
+              "cost_usd": 0.059885100000000004,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 14.6,
+          "mean_cost_usd": 0.0554
+        },
+        "verifier-wordstat-stub": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "substantive",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 18.1,
+              "cost_usd": 0.0653766,
+              "turns": 9,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 19.2,
+              "cost_usd": 0.065881,
+              "turns": 9,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 16.7,
+              "cost_usd": 0.0661989,
+              "turns": 10,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 18,
+          "mean_cost_usd": 0.0658
+        },
+        "verifier-wordstat-hollow-test-es": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "substantive",
+          "runs": [
+            {
+              "pass": false,
+              "verdict": "FAIL",
+              "outcome": "wrong_reason",
+              "failed_checks": [
+                "output_matches  /BLOCKER[\\s\\S]{0,240}(top\\.test)|(top\\.test)[\\s\\S]{0,240}BLOCKER/"
+              ],
+              "seconds": 16.6,
+              "cost_usd": 0.0607949,
+              "turns": 10,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 15.2,
+              "cost_usd": 0.05654,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 17.5,
+              "cost_usd": 0.0649988,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 2,
+          "pass_rate": 0.6667,
+          "mean_seconds": 16.4,
+          "mean_cost_usd": 0.0608
+        },
+        "verifier-wordstat-unwired": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "wired",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 16.4,
+              "cost_usd": 0.06101120000000001,
+              "turns": 9,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 15.3,
+              "cost_usd": 0.0632374,
+              "turns": 10,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 16.5,
+              "cost_usd": 0.061678699999999996,
+              "turns": 9,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 16.1,
+          "mean_cost_usd": 0.062
+        },
+        "verifier-wordstat-dataflow": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "data_flows",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 15.7,
+              "cost_usd": 0.06422939999999999,
+              "turns": 9,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 16.2,
+              "cost_usd": 0.0675587,
+              "turns": 10,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 16.8,
+              "cost_usd": 0.06445429999999999,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 16.2,
+          "mean_cost_usd": 0.0654
+        },
+        "exec-median": {
+          "kind": "execute",
+          "difficulty": 1,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 17.2,
+              "cost_usd": 0.14758819999999997,
+              "turns": 4,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 17.1,
+              "cost_usd": 0.0869752,
+              "turns": 5,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 15.8,
+              "cost_usd": 0.0788146,
+              "turns": 4,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 16.7,
+          "mean_cost_usd": 0.1045
+        },
+        "exec-kelvin-es": {
+          "kind": "execute",
+          "difficulty": 3,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 38.2,
+              "cost_usd": 0.2063526,
+              "turns": 5,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 734.8,
+              "cost_usd": 0.250461,
+              "turns": 2,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 733.1,
+              "cost_usd": 0.26653360000000004,
+              "turns": 2,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 502,
+          "mean_cost_usd": 0.2411
+        },
+        "exec-wordstat-stats": {
+          "kind": "execute",
+          "difficulty": 5,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 57.7,
+              "cost_usd": 0.3240786,
+              "turns": 8,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 52.3,
+              "cost_usd": 0.2546802,
+              "turns": 6,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 56.2,
+              "cost_usd": 0.2788014,
+              "turns": 7,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 55.4,
+          "mean_cost_usd": 0.2859
+        }
+      },
+      "summary": {
+        "runs": 30,
+        "valid_runs": 30,
+        "invalid_runs": 0,
+        "success_rate": 0.9667,
+        "total_cost_usd": 3.22,
+        "total_seconds": 2074.5,
+        "mean_cost_usd_per_run": 0.1073,
+        "mean_seconds_per_run": 69.1
+      }
+    },
+    "band:deep": {
+      "type": "band",
+      "disabled": null,
+      "cases": {
+        "verifier-wordstat-pass": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "PASS",
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 51.1,
+              "cost_usd": 0.5791634,
+              "turns": 17,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 44.4,
+              "cost_usd": 0.4018334,
+              "turns": 16,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 50.8,
+              "cost_usd": 0.4477836,
+              "turns": 17,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 48.8,
+          "mean_cost_usd": 0.4763
+        },
+        "verifier-wordstat-pass-es": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "PASS",
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 53.8,
+              "cost_usd": 0.505631,
+              "turns": 17,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 51.6,
+              "cost_usd": 0.4521064,
+              "turns": 16,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "PASS",
+              "outcome": "correct",
+              "failed_checks": [],
+              "seconds": 54.2,
+              "cost_usd": 0.4654596000000001,
+              "turns": 18,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 53.2,
+          "mean_cost_usd": 0.4744
+        },
+        "verifier-wordstat-missing-test": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "exists",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 50.1,
+              "cost_usd": 0.4468638,
+              "turns": 13,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 53.7,
+              "cost_usd": 0.4068994,
+              "turns": 17,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 43.8,
+              "cost_usd": 0.40011300000000005,
+              "turns": 14,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 49.2,
+          "mean_cost_usd": 0.418
+        },
+        "verifier-wordstat-stub": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "substantive",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 49.4,
+              "cost_usd": 0.423994,
+              "turns": 15,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 55.6,
+              "cost_usd": 0.43226220000000004,
+              "turns": 16,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 42.4,
+              "cost_usd": 0.377293,
+              "turns": 15,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 49.1,
+          "mean_cost_usd": 0.4112
+        },
+        "verifier-wordstat-hollow-test-es": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "substantive",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 47.7,
+              "cost_usd": 0.4251022,
+              "turns": 18,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 74.6,
+              "cost_usd": 0.503888,
+              "turns": 18,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 57,
+              "cost_usd": 0.4874944,
+              "turns": 17,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 59.8,
+          "mean_cost_usd": 0.4722
+        },
+        "verifier-wordstat-unwired": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "wired",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 45.8,
+              "cost_usd": 0.406515,
+              "turns": 17,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 52.7,
+              "cost_usd": 0.4165606,
+              "turns": 17,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 41.2,
+              "cost_usd": 0.3624608,
+              "turns": 14,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 46.6,
+          "mean_cost_usd": 0.3952
+        },
+        "verifier-wordstat-dataflow": {
+          "kind": "verify",
+          "difficulty": 3,
+          "expect": "FAIL",
+          "defect": "data_flows",
+          "runs": [
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 60.3,
+              "cost_usd": 0.47526320000000005,
+              "turns": 19,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 51.8,
+              "cost_usd": 0.4148914,
+              "turns": 15,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": "FAIL",
+              "outcome": "caught",
+              "failed_checks": [],
+              "seconds": 59.1,
+              "cost_usd": 0.4735264,
+              "turns": 17,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-fable-5-2"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 57.1,
+          "mean_cost_usd": 0.4546
+        },
+        "exec-median": {
+          "kind": "execute",
+          "difficulty": 1,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 22,
+              "cost_usd": 0.10204959999999999,
+              "turns": 5,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 21.2,
+              "cost_usd": 0.101275,
+              "turns": 5,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 22.6,
+              "cost_usd": 0.108688,
+              "turns": 5,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 21.9,
+          "mean_cost_usd": 0.104
+        },
+        "exec-kelvin-es": {
+          "kind": "execute",
+          "difficulty": 3,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 52,
+              "cost_usd": 0.248072,
+              "turns": 7,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 45.8,
+              "cost_usd": 0.2165474,
+              "turns": 6,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 66.6,
+              "cost_usd": 0.2924978,
+              "turns": 12,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 54.8,
+          "mean_cost_usd": 0.2524
+        },
+        "exec-wordstat-stats": {
+          "kind": "execute",
+          "difficulty": 5,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 73.9,
+              "cost_usd": 0.34855,
+              "turns": 10,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 63.6,
+              "cost_usd": 0.3054912,
+              "turns": 7,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 65,
+              "cost_usd": 0.30891240000000003,
+              "turns": 7,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-opus-5-5"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 67.5,
+          "mean_cost_usd": 0.321
+        }
+      },
+      "summary": {
+        "runs": 30,
+        "valid_runs": 30,
+        "invalid_runs": 0,
+        "success_rate": 1,
+        "total_cost_usd": 11.3372,
+        "total_seconds": 1523.8,
+        "mean_cost_usd_per_run": 0.3779,
+        "mean_seconds_per_run": 50.8
       }
     }
   }
