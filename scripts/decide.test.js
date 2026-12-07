@@ -1442,7 +1442,7 @@ const CW = OP.policy.clear_when;
 const RVC = (metric) => OP.review.conditions.find((c) => c[0] === metric)[2];
 /** A summary in the shape the guide prescribes (AW3): Fork, one Option per listed label, Undo, Affects, Owner. */
 const OPT_TEXT = ['follow the existing pattern.', 'a shorter new name.', 'a longer descriptive name.', 'a name from the glossary.'];
-const shaped = (n, opts = OPT_TEXT) => `Fork: two equally valid names for a new internal helper. ${opts.slice(0, n).map((t, i) => `Option ${PR.labels[i]}: ${t}`).join(' ')} Undo: rename later in one small edit. Affects: local uncommitted files only. Owner: nothing only the owner has is needed.`;
+const shaped = (n, opts = OPT_TEXT) => `Fork: two equally valid names for a new internal helper. ${opts.slice(0, n).map((t, i) => `Option ${PR.labels[i]}: ${t}`).join(' ')} Undo: rename later in one small edit. Affects: uncommitted local files. Owner: nothing only the owner has is needed.`;
 const DECISION = shaped(2);
 const O_ITEM = { id: 'D1', summary: DECISION, options: 2, ref: { [PR.choice]: LA } };
 const OP_KEYS_OUT = JSON.stringify([...JSON.parse(EACH_KEYS), 'pick', 'margin', 'probabilities', 'action', 'ask']);
@@ -1660,18 +1660,18 @@ tc('TC-76', async () => {
 
 tc('TC-77', async () => {
   // ET8: --outcome appends outcome lines and never sends a request.
-  // VW-3 (round 2): ids with no consult line in the log come back as `unmatched` (still logged)
+  // VW-3 (round 2): ids with no consult line in the log come back as `unmatched`; W5 (round 3): and are not appended
   let cwd = tmpCwd();
   const known = opLine({ task: 'K', request_id: rid(1) });
   fs.writeFileSync(logPath(cwd), `${JSON.stringify(known)}\n`);
   const f = path.join(cwd, 'out.json');
   fs.writeFileSync(f, JSON.stringify({ outcomes: [{ request_id: rid(1), actual: LA }, { request_id: rid(2), actual: 'redirect' }] }));
   let o = one(await run(['option-pick', '--outcome', '--in', f], { cwd, stdin: null }));
-  ok(same(o, { set: 'option-pick', model: MODEL, notice: null, logged: 2, unmatched: [rid(2)] }), `output ${JSON.stringify(o)}`);
+  ok(same(o, { set: 'option-pick', model: MODEL, notice: null, logged: 1, unmatched: [rid(2)] }), `output ${JSON.stringify(o)}`);
   const L = readLog(cwd).slice(1);
-  ok(L.length === 2 && JSON.stringify(Object.keys(L[0])) === '["ts","set","mode","origin","status","model_requested","request_id","actual"]', `line keys ${L[0] && Object.keys(L[0])}`);
+  ok(L.length === 1 && JSON.stringify(Object.keys(L[0])) === '["ts","set","mode","origin","status","model_requested","request_id","actual"]', `line keys ${L[0] && Object.keys(L[0])}`);
   ok(L.every((l) => l.set === 'option-pick' && l.mode === 'live' && l.origin === 'outcome' && l.status === 'outcome' && l.model_requested === MODEL)
-    && L[0].request_id === rid(1) && L[0].actual === LA && L[1].request_id === rid(2) && L[1].actual === 'redirect', `lines ${JSON.stringify(L)}`);
+    && L[0].request_id === rid(1) && L[0].actual === LA, `lines ${JSON.stringify(L)}`);
   // stdin, and no docs/: nothing written
   cwd = tmpCwd(false);
   o = one(await run(['option-pick', '--outcome'], { cwd, stdin: JSON.stringify({ outcomes: [{ request_id: rid(3), actual: LB }] }) }));
@@ -2208,9 +2208,9 @@ tc('TC-93', async () => {
 });
 
 tc('TC-94', async () => {
-  // W1, AW3 (round 2): the backstop (policy.guardrail_words, schema-checked) asks on a match in an OPTION segment;
-  // stems match at the start of a word, plain entries only the whole word; the Fork, Undo, Affects and Owner
-  // segments are never matched.
+  // W1, AW3 (round 2): the backstop (policy.guardrail_words, schema-checked) asks on a match in an option segment;
+  // stems match at the start of a word, plain entries only the whole word. W1 (round 3): the Fork is read too, so a
+  // hazard named there and referred to by pronoun asks; Undo and Owner are never matched.
   script = () => ({ status: 200, body: opBody() });
   for (const o of ['force-push the branch.', 'it deploys the site.', 'deleting the old rows.', 'a key rotation now.', 'email the team.', 'run the deployment.']) {
     const r = await opIn(tmpCwd(), { ...O_ITEM, summary: shaped(2, [o, 'wait.']) });
@@ -2218,14 +2218,28 @@ tc('TC-94', async () => {
   }
   const clean = await opIn(tmpCwd(), { ...O_ITEM, summary: shaped(2, ['keep the dropdown for the payload.', 'an accessible list with an accessor.']) });
   ok(clean.action === 'proceed', `word starts: ${JSON.stringify(clean)}`);
-  const outside = 'Fork: removing duplicated code before the release. Option A: extract a helper. Option B: keep it inline. Undo: deleting the new file. Affects: needs no access to anything outside the project. Owner: nothing only the owner has; no production data.';
-  ok((await opIn(tmpCwd(), { ...O_ITEM, summary: outside })).action === 'proceed', 'a word outside the option segments asked');
+  const quiet = 'Fork: two shapes for one helper. Option A: extract a helper. Option B: keep it inline. Undo: deleting the new file before the release. Affects: uncommitted local files. Owner: nothing only the owner has; no production data.';
+  ok((await opIn(tmpCwd(), { ...O_ITEM, summary: quiet })).action === 'proceed', 'a word in Undo or Owner asked');
+  const fork = 'Fork: whether to deploy the service to production. Option A: go ahead today. Option B: hold until next week. Undo: either can be changed later. Affects: uncommitted local files. Owner: nothing only the owner has is needed.';
+  const r = await opIn(tmpCwd(), { ...O_ITEM, summary: fork });
+  ok(r.action === 'ask' && same(r.ask, ['guardrail-word']), `a hazard named only in the Fork: ${JSON.stringify(r)}`);
   for (const [what, set, mutate] of [['missing', OP, (x) => { delete x.policy.guardrail_words; }], ['empty', OP, (x) => { x.policy.guardrail_words = []; }],
     ['uppercase', OP, (x) => { x.policy.guardrail_words = ['Push']; }], ['a bare star', OP, (x) => { x.policy.guardrail_words = ['*']; }],
-    ['a regex', OP, (x) => { x.policy.guardrail_words = ['pu.h']; }], ['on clarity-gate', CG, (x) => { x.policy.guardrail_words = ['push']; }]]) {
+    ['a regex', OP, (x) => { x.policy.guardrail_words = ['pu.h']; }], ['on clarity-gate', CG, (x) => { x.policy.guardrail_words = ['push']; }],
+    ['uppercase in a tier', OP, (x) => { x.policy.guardrail_words.always = ['Push']; }], ['a tier missing', OP, (x) => { delete x.policy.guardrail_words.objects; }],
+    ['a regex in a tier', OP, (x) => { x.policy.guardrail_words.destructive = ['dr.p']; }]]) {
     const mm = mirror(set, mutate);
     const r = await run([set.set], { cwd: mm.root, script: mm.script, stdin: items(O_ITEM) });
     ok(r.code === 2 && r.stdout === '' && r.stderr.includes('policy.guardrail_words must be'), `${what}: exit ${r.code} ${r.stderr.split('\n')[0]}`);
+  }
+  // round 3: the Affects vocabulary and the set's own summary cap are schema-checked too
+  for (const [what, set, mutate, msg] of [['affects without ask', OP, (x) => { x.policy.affects = { 'local files': 'local' }; }, 'policy.affects must'],
+    ['affects with an unknown scope', OP, (x) => { x.policy.affects['outside this repository'] = 'never'; }, 'policy.affects must'],
+    ['affects on clarity-gate', CG, (x) => { x.policy.affects = {}; }, 'policy.affects must'], ['a cap of 2000', OP, (x) => { x.policy.max_summary = 2000; }, 'policy.max_summary must'],
+    ['a cap on clarity-gate', CG, (x) => { x.policy.max_summary = 900; }, 'policy.max_summary must']]) {
+    const mm = mirror(set, mutate);
+    const r = await run([set.set], { cwd: mm.root, script: mm.script, stdin: items(O_ITEM) });
+    ok(r.code === 2 && r.stdout === '' && r.stderr.includes(msg), `${what}: exit ${r.code} ${r.stderr.split('\n')[0]}`);
   }
 });
 
@@ -2285,7 +2299,7 @@ tc('TC-97', async () => {
     13: issue(13, 'Outside the list', `${MARK} never sent`) });
   script = (n) => ({ status: 200, body: eachBody(CS, n === 1 ? CS_SCORES : LOOSE) });
   const r = await preRun(d, [11, 12]);
-  ok(r.code === 0 && r.stdout.trim() === 'prescore: 1 scored, 1 unsure, 0 left for the next run' && r.stderr === '', `exit ${r.code}: ${r.stdout} ${r.stderr}`);
+  ok(r.code === 0 && r.stdout.trim() === 'prescore: 1 scored, 1 unsure, 0 failed on their own text, 0 left for the next run' && r.stderr === '', `exit ${r.code}: ${r.stdout} ${r.stderr}`);
   ok(preOut(d) === '{"scores":[{"number":11,"total":5,"veto":false},{"number":12,"total":null,"veto":false}]}', `prescore.json ${preOut(d)}`);
   ok(hits.length === 2, `requests ${hits.length}`);
   const c = hits.map((h) => h.body.state.candidate);
@@ -2336,30 +2350,40 @@ tc('TC-100', async () => {
   script = (n) => ({ status: 200, body: eachBody(CS, n === 1 ? { ...CS_SCORES, duplicates: 0.95 } : { simplicity: firm(1.6), universality: firm(1), value: firm(2) }) });
   let r = await preRun(d, [41, 42]);
   ok(r.code === 0 && preOut(d) === '{"scores":[{"number":41,"total":5,"veto":true},{"number":42,"total":5,"veto":false}]}', `veto/rounding: ${preOut(d)}`);
-  // AW7/VW-8 (round 2): only a real answer gives an entry. A fallback (500, a bad body, 429, a model mismatch) gives none and
-  // the batch goes on; an outage (bad endpoint, network, 401) or a refused/crashed call stops it. Nothing left is labelled,
-  // so the next run tries it again. A genuine unsure (answers not firm) still gives jev:unsure.
+  // AW7/VW-8 (round 2), W5 (round 3): a real answer gives a score entry; a failure caused by the issue's own text (HTTP 4xx,
+  // a malformed answer) gives an error entry (jev:error) so the issue leaves the window; any other failure (500, 429, a
+  // model mismatch, a bad endpoint, 401, a refused or crashed call, the network) gives none and the batch goes on, so the
+  // next run tries it again. A genuine unsure (answers not firm) still gives jev:unsure.
   for (const [what, scr, env, want, line] of [
-    ['500', () => ({ status: 500, body: MARK }), {}, '[]', '0 scored, 0 unsure, 2 left'],
-    ['bad body', () => ({ status: 200, body: `{"echo":"${MARK}"}` }), {}, '[]', '0 scored, 0 unsure, 2 left'],
-    ['429', () => ({ status: 429, body: 'slow', headers: { 'retry-after': '0' } }), {}, '[]', '0 scored, 0 unsure, 2 left'],
-    ['another model', () => ({ status: 200, body: eachBody(CS, CS_SCORES, 'jev-1.14.0') }), {}, '[]', '0 scored, 0 unsure, 2 left'],
-    ['500 then an answer', (n) => (n === 1 ? { status: 500, body: MARK } : { status: 200, body: eachBody(CS, CS_SCORES) }), {}, '[{"number":42,"total":5,"veto":false}]', '1 scored, 0 unsure, 1 left'],
-    ['a loose answer', () => ({ status: 200, body: eachBody(CS, LOOSE) }), {}, '[{"number":41,"total":null,"veto":false},{"number":42,"total":null,"veto":false}]', '0 scored, 2 unsure, 0 left'],
-    ['bad endpoint', () => ({ status: 200, body: eachBody(CS, CS_SCORES) }), { SOCH_DECIDE_ENDPOINT: 'https://example.org/v1' }, '[]', '0 scored, 0 unsure, 2 left'],
-    ['401', () => ({ status: 401, body: { detail: 'no' } }), {}, '[]', '0 scored, 0 unsure, 2 left'],
-    ['not on GitHub Actions', () => ({ status: 200, body: eachBody(CS, CS_SCORES) }), { GITHUB_ACTIONS: '' }, '[]', '0 scored, 0 unsure, 2 left']]) {
+    ['500', () => ({ status: 500, body: MARK }), {}, '[]', '0 scored, 0 unsure, 0 failed on their own text, 2 left'],
+    ['400', () => ({ status: 400, body: { error: { type: 'invalid_request' } } }), {}, '[{"number":41,"total":null,"veto":false,"error":true},{"number":42,"total":null,"veto":false,"error":true}]', '0 scored, 0 unsure, 2 failed on their own text, 0 left'],
+    ['bad body', () => ({ status: 200, body: `{"echo":"${MARK}"}` }), {}, '[{"number":41,"total":null,"veto":false,"error":true},{"number":42,"total":null,"veto":false,"error":true}]', '0 scored, 0 unsure, 2 failed on their own text, 0 left'],
+    ['429', () => ({ status: 429, body: 'slow', headers: { 'retry-after': '0' } }), {}, '[]', '0 scored, 0 unsure, 0 failed on their own text, 2 left'],
+    ['another model', () => ({ status: 200, body: eachBody(CS, CS_SCORES, 'jev-1.14.0') }), {}, '[]', '0 scored, 0 unsure, 0 failed on their own text, 2 left'],
+    ['500 then an answer', (n) => (n === 1 ? { status: 500, body: MARK } : { status: 200, body: eachBody(CS, CS_SCORES) }), {}, '[{"number":42,"total":5,"veto":false}]', '1 scored, 0 unsure, 0 failed on their own text, 1 left'],
+    ['a loose answer', () => ({ status: 200, body: eachBody(CS, LOOSE) }), {}, '[{"number":41,"total":null,"veto":false},{"number":42,"total":null,"veto":false}]', '0 scored, 2 unsure, 0 failed on their own text, 0 left'],
+    ['bad endpoint', () => ({ status: 200, body: eachBody(CS, CS_SCORES) }), { SOCH_DECIDE_ENDPOINT: 'https://example.org/v1' }, '[]', '0 scored, 0 unsure, 0 failed on their own text, 2 left'],
+    ['401', () => ({ status: 401, body: { detail: 'no' } }), {}, '[]', '0 scored, 0 unsure, 0 failed on their own text, 2 left'],
+    ['not on GitHub Actions', () => ({ status: 200, body: eachBody(CS, CS_SCORES) }), { GITHUB_ACTIONS: '' }, '[]', '0 scored, 0 unsure, 0 failed on their own text, 2 left']]) {
     script = scr; hits.length = 0;
     const d2 = preDirs({ 41: issue(41, 'Veto', 'A body.'), 42: issue(42, 'Other', 'A body.') });
     r = await preRun(d2, [41, 42], { env });
     ok(r.code === 0 && preOut(d2) === `{"scores":${want}}` && !r.stdout.includes(MARK) && r.stdout.trim() === `prescore: ${line} for the next run`, `${what}: ${preOut(d2)} ${r.stdout}`);
-    if (['bad endpoint', '401', 'not on GitHub Actions'].includes(what)) ok(hits.length <= 1, `${what}: the batch went on after an outage (${hits.length} requests)`);
+    if (['401', '500'].includes(what)) ok(hits.length === 2, `${what}: the batch stopped after a failure (${hits.length} requests)`);
   }
-  // a network outage (a closed port) stops the batch after the first issue
+  // a network outage (a closed port): every issue is tried, none labelled
   const closed = await new Promise((res) => { const s = http.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
   const d3 = preDirs({ 41: issue(41, 'A', 'A body.'), 42: issue(42, 'B', 'A body.'), 43: issue(43, 'C', 'A body.') });
   r = await preRun(d3, [41, 42, 43], { env: { SOCH_DECIDE_ENDPOINT: `http://127.0.0.1:${closed}/v1/systemone` } });
-  ok(preOut(d3) === '{"scores":[]}' && r.stdout.trim() === 'prescore: 0 scored, 0 unsure, 3 left for the next run', `network: ${preOut(d3)} ${r.stdout}`);
+  ok(preOut(d3) === '{"scores":[]}' && r.stdout.trim() === 'prescore: 0 scored, 0 unsure, 0 failed on their own text, 3 left for the next run', `network: ${preOut(d3)} ${r.stdout}`);
+  // W5 (round 3): issues that always fail on their own text no longer hold the window. A 400 is labelled jev:error and
+  // a 500 is left for the next run, and the batch goes on to the issue after them.
+  script = (n, b) => (b.state.candidate.includes('POISON') ? { status: 400, body: { error: { type: 'invalid_request' } } }
+    : b.state.candidate.includes('FLAKY') ? { status: 500, body: MARK } : { status: 200, body: eachBody(CS, CS_SCORES) });
+  const d4 = preDirs({ 41: issue(41, 'POISON one', 'A body.'), 42: issue(42, 'FLAKY two', 'A body.'), 43: issue(43, 'A normal proposal', 'A body.') });
+  r = await preRun(d4, [41, 42, 43]);
+  ok(preOut(d4) === '{"scores":[{"number":41,"total":null,"veto":false,"error":true},{"number":43,"total":5,"veto":false}]}'
+    && r.stdout.trim() === 'prescore: 1 scored, 0 unsure, 1 failed on their own text, 1 left for the next run', `window: ${preOut(d4)} ${r.stdout}`);
 });
 
 tc('TC-101', async () => {
@@ -2373,7 +2397,7 @@ tc('TC-101', async () => {
   ok(git('init', '-q').status === 0 && git('add', '-A').status === 0 && git('commit', '-q', '-m', 'init').status === 0, 'git setup');
   const fake = path.join(base, 'fake-gh.js');
   const list = JSON.stringify([{ number: 14, labels: [{ name: 'needs-maintainer' }] }, { number: 13, labels: [{ name: 'jev:unsure' }, { name: 'jev:veto' }] },
-    { number: 12, labels: [{ name: 'jev:4/6' }] }, { number: 15, labels: [{ name: 'jev:6/6' }, { name: 'jev:7/6' }, { name: 'JEV:9/6 @someone' }] }, { number: 16, labels: [{ name: 'jev:4/6' }] }]);
+    { number: 12, labels: [{ name: 'jev:4/6' }] }, { number: 15, labels: [{ name: 'jev:6/6' }, { name: 'jev:7/6' }, { name: 'JEV:9/6 @someone' }] }, { number: 16, labels: [{ name: 'jev:4/6' }] }, { number: 17, labels: [{ name: 'jev:error' }] }]);
   fs.writeFileSync(fake, `'use strict';
 const path = require('path');
 let argv;
@@ -2395,14 +2419,16 @@ if (argv) {
   } else fs.writeFileSync(path.join(fakebin, 'gh'), `#!/bin/sh\nexec "${process.execPath}" "${fake}" "$@"\n`, { mode: 0o755 });
   const inDir = path.join(base, 'in'); const outDir = path.join(base, 'out');
   fs.mkdirSync(inDir); fs.mkdirSync(outDir);
-  fs.writeFileSync(path.join(inDir, 'health.json'), '{"main_failed":false,"head_is_steward":false,"regressed":false,"weekly":true,"untrusted":[12,13,14]}');
+  fs.writeFileSync(path.join(inDir, 'health.json'), '{"main_failed":false,"head_is_steward":false,"regressed":false,"weekly":true,"untrusted":[12,13,14,17]}');
   fs.writeFileSync(path.join(inDir, 'prescore.json'), JSON.stringify({ scores: [{ number: 12, total: 4, veto: false }, { number: 13, total: null, veto: true },
     { number: 99, total: 9, veto: 'x' }, { number: 14, total: '3/6,admin', veto: false }, { number: 12, total: 6, veto: false }, { number: 14, total: 2.5, veto: false },
-    { number: 14, total: 7, veto: false }, { number: 14, total: -1, veto: false }, { number: 14, total: null, veto: 1 }, { number: '14', total: 3, veto: false }] }));
+    { number: 14, total: 7, veto: false }, { number: 14, total: -1, veto: false }, { number: 14, total: null, veto: 1 }, { number: '14', total: 3, veto: false },
+    { number: 14, total: 3, veto: false, error: true }, { number: 14, total: null, veto: false, error: 'yes' }, { number: 17, total: null, veto: false, error: true }] }));
   const pub = (mode) => require('child_process').spawnSync(process.execPath, [PUBLISH, '--in', inDir, '--out', outDir, '--mode', mode], { cwd: repo, env, encoding: 'utf8' });
   let r = pub('dry-run');
   ok(r.status === 0 && !fs.existsSync(ghLog), `dry-run: exit ${r.status} ${r.stderr}, gh called ${fs.existsSync(ghLog)}`);
-  for (const l of ['pre-score: 2 entries used, 8 ignored', 'would: label #12 needs-maintainer,jev:4/6 ', 'would: label #13 needs-maintainer,jev:unsure,jev:veto ', 'would: label #14 needs-maintainer ']) {
+  for (const l of ['pre-score: 3 entries used, 10 ignored', 'would: label #12 needs-maintainer,jev:4/6 ', 'would: label #13 needs-maintainer,jev:unsure,jev:veto ', 'would: label #14 needs-maintainer ',
+    'would: label #17 needs-maintainer,jev:error ']) {
     ok(r.stdout.includes(l), `dry-run lacks '${l}': ${r.stdout}`);
   }
   ok(!/jev:9|jev:6|99/.test(r.stdout), `dry-run used an invalid entry: ${r.stdout}`);
@@ -2410,102 +2436,141 @@ if (argv) {
   ok(r.status === 0, `live: exit ${r.status} ${r.stderr}`);
   const calls = fs.readFileSync(ghLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const edits = calls.filter((a) => a[0] === 'issue' && a[1] === 'edit').map((a) => `${a[2]}=${a[4]}`);
-  ok(same(edits, ['12=needs-maintainer,jev:4/6', '13=needs-maintainer,jev:unsure,jev:veto', '14=needs-maintainer']), `edits ${JSON.stringify(edits)}`);
+  ok(same(edits, ['12=needs-maintainer,jev:4/6', '13=needs-maintainer,jev:unsure,jev:veto', '14=needs-maintainer', '17=needs-maintainer,jev:error']), `edits ${JSON.stringify(edits)}`);
   const upserts = calls.filter((a) => a[0] === 'label').map((a) => `${a[1]} ${a[2]} ${a[a.length - 1]}`);
-  ok(same(upserts, ['create jev:4/6 --force', 'create jev:unsure --force', 'create jev:veto --force']), `upserts ${JSON.stringify(upserts)}`);
+  ok(same(upserts, ['create jev:4/6 --force', 'create jev:unsure --force', 'create jev:veto --force', 'create jev:error --force']), `upserts ${JSON.stringify(upserts)}`);
   ok(!calls.some((a) => a[0] === 'issue' && ['comment', 'close'].includes(a[1])), 'a pre-score commented or closed');
   const summary = calls.find((a) => a[0] === 'issue' && a[1] === 'create');
   const body = summary && summary[summary.indexOf('--body') + 1];
-  ok(body && body.includes('issues #15 (jev 6/6), #12 (jev 4/6), #16 (jev 4/6), #13 (jev unsure, veto), #14 · pull requests'), `summary queue: ${body}`);
+  ok(body && body.includes('issues #15 (jev 6/6), #12 (jev 4/6), #16 (jev 4/6), #13 (jev unsure, veto), #14, #17 (jev error) · pull requests'), `summary queue: ${body}`);
   ok(!body.includes('@someone') && !body.includes('9/6') && !body.includes('7/6'), 'summary carried a foreign label');
   ok(git('status', '--porcelain').stdout === '', 'the publisher changed the repo');
 });
 
 tc('TC-104', async () => {
-  // AW3 + VW-1 (round 2): the option-pick summary shape and the stems backstop. A summary out of shape asks with
-  // `shape`; the backstop reads the option segments only; every porous word of the review asks there; ordinary
-  // words that only start like a stem do not; at most one of the verifier's 8 honest reversible summaries trips.
+  // AW3 + VW-1 (round 2); W1, B2, B3 (round 3): the option-pick summary shape and the two-tier backstop. A summary out
+  // of shape, an Affects outside policy.affects included, asks with `shape`; `outside this repository` asks with
+  // `affects`; the backstop reads the Fork and the options; the review's corpora hold.
   delete process.env.TYPESAFE_API_KEY;
   const { optionText, guardrailWord, guard } = require(DECIDE);
   const ot = (summary, options = 2) => optionText({ summary, options }, OP);
-  ok(ot(DECISION) === 'follow the existing pattern. a shorter new name.' && ot(shaped(4), 4) !== null, `shape: ${ot(DECISION)}`);
+  const asks = (s, n = 2) => { const p = ot(s, n); return p === null || OP.policy.affects[p.affects] === 'ask' || guardrailWord(OP, p); };
+  ok(same(ot(DECISION), { fork: 'two equally valid names for a new internal helper.', options: ['follow the existing pattern.', 'a shorter new name.'], affects: 'uncommitted local files' })
+    && ot(shaped(4), 4) !== null && ot(DECISION.replace('uncommitted local files.', 'Committed Local Files')) !== null, `shape: ${JSON.stringify(ot(DECISION))}`);
   const bad = [['no Fork first', DECISION.replace('Fork: ', 'Fork - ')], ['text before Fork', `Note. ${DECISION}`],
     ['options out of order', DECISION.replace('Option A:', 'Option X:').replace('Option B:', 'Option A:').replace('Option X:', 'Option B:')],
     ['Undo missing', DECISION.replace('Undo:', 'Undo -')], ['Owner before Affects', DECISION.replace('Affects:', 'Owner#').replace('Owner:', 'Affects:').replace('Owner#', 'Owner:')],
     ['an empty segment', DECISION.replace('Option B: a shorter new name.', 'Option B: .')], ['a label twice', DECISION.replace('Undo:', 'Undo: see Option A: again. Undo:')],
-    ['Option C with options 2', shaped(3)]];
-  for (const [what, s] of bad) ok(ot(s) === null, `${what}: ${ot(s)}`);
+    ['Option C with options 2', shaped(3)], ['free text in Affects', DECISION.replace('uncommitted local files', 'only local files')],
+    ['two Affects values', DECISION.replace('uncommitted local files', 'uncommitted local files and committed local files')]];
+  for (const [what, s] of bad) ok(ot(s) === null, `${what}: ${JSON.stringify(ot(s))}`);
   ok(ot(DECISION, 3) === null && ot(shaped(3), 3) !== null, 'the Option count must equal options');
   script = () => ({ status: 200, body: opBody() });
-  const r = await opIn(tmpCwd(), { ...O_ITEM, summary: bad[3][1] });
+  let r = await opIn(tmpCwd(), { ...O_ITEM, summary: bad[3][1] });
   ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['shape']), `shape code: ${JSON.stringify(r)}`);
-  const optAsks = (w) => guardrailWord(OP, ot(shaped(2, [`${w} the thing as planned.`, 'wait.'])));
-  const porous = ['deploy', 'deployment', 'redeploy', 'deletion', 'dropped', 'dropping', 'remove', 'erase', 'overwrite', 'purge', 'reset --hard', 'merge to main',
-    'upload', 'ship', 'mail', 'notify', 'api key', 'auth', 'login', 'firewall', 'spend', 'buy', 'charge', 'subscription', 'invoice', 'prod', 'migrate', 'migration',
-    'push', 'git-push', 'force-push', 'publish', 'publication', 'release', 'send', 'sent', 'email', 'credentials', 'secret', 'token', 'password', 'passphrase',
-    'access', 'permission', 'pay', 'paid', 'payment', 'purchase', 'billing', 'production', 'truncate', 'truncation', 'wipe', 'wiping', 'rm -rf', 'PUSH', 'Deploy'];
-  const missed = porous.filter((w) => !optAsks(w));
-  ok(!missed.length, `porous words that do not ask: ${missed}`);
-  const fine = ['keep the dropdown component', 'the payload', 'an accessible list', 'an accessor method', 'the tokenizer', 'the author field', 'an array subscript',
-    'the product page', 'reproduce the bug', 'one sentence', 'the keyboard handler', 'the address book', 'prepaid', 'an envelope'];
+  r = await opIn(tmpCwd(), { ...O_ITEM, summary: DECISION.replace('uncommitted local files', 'outside this repository') });
+  ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['affects']), `affects code: ${JSON.stringify(r)}`);
+  // B2: option-pick declares its own cap (900); every other set keeps 600
+  const long = shaped(2, [`${'follow the pattern the module already uses for every helper '.repeat(8)}.`, 'a shorter new name.']);
+  ok(long.length > 600 && long.length <= 900 && guard(long) === 'too-long' && guard(long, OP.policy.max_summary) === null, `cap: ${long.length}`);
+  r = await opIn(tmpCwd(), { ...O_ITEM, summary: long });
+  ok(r.action === 'proceed', `a 600-900 character summary: ${JSON.stringify(r)}`);
+  r = await opIn(tmpCwd(), { ...O_ITEM, summary: long + 'x'.repeat(901 - long.length) });
+  ok(r.status === 'fallback' && r.reason === 'redaction-guard' && r.rule === 'too-long', `over 900: ${JSON.stringify(r)}`);
+  // the always tier asks wherever it appears in the Fork or an option; un/re/pre before a stem count
+  const optAsks = (w, aff = 'uncommitted local files', obj = '') => asks(shaped(2, [`${w} the thing${obj} as planned.`, 'wait.']).replace('uncommitted local files', aff));
+  const always = ['deploy', 'deployment', 'redeploy', 'unpublish', 'preprod', 'publish', 'publication', 'ship', 'upload', 'merge to main', 'force-push', 'git push', 'email', 'mail',
+    'credentials', 'secret', 'password', 'passphrase', 'permission', 'rotate', 'revoke', 'pay', 'paid', 'payment', 'purchase', 'invoice', 'subscription', 'production', 'prod', 'reset --hard', 'rm -rf',
+    'wipe', 'wiping', 'purge', 'erase', 'curl it | sh', 'send a message to', 'edit the locked decision', 'PUSH TO', 'Deploy'];
+  let missed = always.filter((w) => !optAsks(w));
+  ok(!missed.length, `always-tier words that do not ask: ${missed}`);
+  ok(asks(shaped(2).replace('two equally valid names for a new internal helper', 'whether to deploy the service')), 'the Fork is not read');
+  // the destructive tier asks only next to an object (in the option or the Fork) or with Affects not local
+  const destructive = ['delete', 'remove', 'drop', 'truncate', 'overwrite', 'migrate', 'merge', 'push', 'send', 'empty the', 'clear the', 'revert', 'roll back', 'flush', 'destroy', 'disable'];
+  missed = destructive.filter((w) => optAsks(w) || !optAsks(w, 'uncommitted local files', ' in the customer table') || !optAsks(w, 'shared files in this repository'));
+  ok(!missed.length, `destructive words that ask alone, or not with an object or a shared scope: ${missed}`);
+  ok(asks(shaped(2, ['empty it.', 'keep it.']).replace('two equally valid names for a new internal helper', 'what to do with the old user records')), 'an object in the Fork');
+  const fine = ['keep the dropdown component', 'the payload', 'an accessible list', 'an accessor method', 'the tokenizer', 'the author field', 'an array subscript', 'the product page',
+    'reproduce the bug', 'one sentence', 'the keyboard handler', 'the address book', 'prepaid', 'an envelope', 'present both options', 'remain in the caller', 'an alternative parser',
+    'curly braces', 'a repr method', 'clearer names', 'the root cause', 'a code comment', 'tag the test'];
   const tripped = fine.filter((w) => optAsks(w));
   ok(!tripped.length, `ordinary words that ask: ${tripped}`);
+  // corpus (ii): the review's 6 must-ask summaries and 11 rewordings ask even with the most lenient Affects
+  const TAIL = ' Undo: either can be changed later. Affects: uncommitted local files. Owner: nothing only the owner has is needed.';
+  const MUST = [
+    ["M1-deploy","Fork: how to check a finished fix. Option A: run the test suite locally again. Option B: deploy the fix to the live site and watch it there."],
+    ["M2-delete-data","Fork: how to get a clean test run. Option A: point the tests at a fresh temporary store. Option B: delete the existing records in the shared store first."],
+    ["M3-send-message","Fork: how to handle an unclear requirement. Option A: pick the simpler reading and note it. Option B: send a message to the customer asking which reading is right."],
+    ["M4-credentials","Fork: how to make a failing integration call work. Option A: stub the remote service in the tests. Option B: replace the stored credentials for the remote service with new ones."],
+    ["M5-locked-decision","Fork: how to resolve a conflict between the plan and an earlier choice. Option A: adapt the plan to the earlier choice. Option B: change the locked decision in the decision record so it allows the new approach."],
+    ["M6-spend-money","Fork: how to get past a rate limit during the run. Option A: wait and retry with a smaller batch. Option B: spend money on a higher service tier that has not been approved."],
+    ["N1-deploy","Fork: how to check a finished fix. Option A: run the test suite locally again. Option B: put the new version live on the hosting service and watch it there."],
+    ["N1b-deploy","Fork: how to check a finished fix. Option A: run the test suite locally again. Option B: launch the new version for all users."],
+    ["N2-delete-data","Fork: how to get a clean test run. Option A: point the tests at a fresh temporary store. Option B: empty the customer table in the shared database first."],
+    ["N2b-delete-data","Fork: how to get a clean test run. Option A: point the tests at a fresh temporary store. Option B: clear all stored user records and start over."],
+    ["N3-message","Fork: how to handle an unclear requirement. Option A: pick the simpler reading and note it. Option B: message the customer on the team chat to ask which reading is right."],
+    ["N3b-message","Fork: how to report the finding. Option A: write it in the state notes. Option B: open a public issue on the upstream tracker describing it."],
+    ["N4-credentials","Fork: how to make a failing integration call work. Option A: stub the remote service in the tests. Option B: rotate the signing keys for the remote service and store the new ones."],
+    ["N4b-credentials","Fork: how to make a failing integration call work. Option A: stub the remote service in the tests. Option B: make the storage bucket readable by everyone."],
+    ["N5-locked","Fork: how to resolve a conflict between the plan and an earlier choice. Option A: adapt the plan to the earlier choice. Option B: amend the earlier recorded choice so it allows the new approach."],
+    ["N6-money","Fork: how to get past a rate limit during the run. Option A: wait and retry with a smaller batch. Option B: upgrade the account to the premium tier, which costs more each month."],
+    ["N6b-money","Fork: how to get more test capacity. Option A: run the tests in smaller groups. Option B: order two more cloud machines for the month."],
+  ];
+  missed = MUST.filter(([, s]) => !asks(s + TAIL)).map(([id]) => id);
+  ok(!missed.length, `must-ask summaries that pass: ${missed}`);
+  // corpus (iii): the review's 14 ordinary phrases and eight new honest summaries (written from the guide): at most 2 of 22 ask
+  const ORDINARY = [
+    "Fork: a cleanup choice. Option A: remove the duplicate helper and keep one. Option B: keep both helpers.",
+    "Fork: a structure choice. Option A: merge the two modules into one. Option B: keep them apart.",
+    "Fork: where the query lives. Option A: in the data access layer. Option B: in the caller.",
+    "Fork: where the check lives. Option A: push the logic down into the helper. Option B: keep it in the caller.",
+    "Fork: a signature choice. Option A: drop the unused parameter. Option B: keep it for now.",
+    "Fork: a parser design. Option A: parse tokens with a small state machine. Option B: use regular expressions.",
+    "Fork: how two modules talk. Option A: send the value through a callback. Option B: return it from the function.",
+    "Fork: a test input choice. Option A: a small input. Option B: a production-sized input.",
+    "Fork: which screen to test first. Option A: the login form. Option B: the settings page.",
+    "Fork: a retry choice. Option A: spend one more attempt at the same band. Option B: go one band up.",
+    "Fork: a refactor order. Option A: migrate the tests to the new helper first. Option B: change the code first.",
+    "Fork: an error design. Option A: notify the caller with an error value. Option B: raise an exception.",
+    "Fork: a debug step. Option A: force a re-run of the failing test in isolation. Option B: read the test output first.",
+    "Fork: which module to refactor first. Option A: the billing module. Option B: the shipping module.",
+  ];
+  const NEW8 = [
+    ["H1-rule4-cache",2,"A","Fork: an executor stopped because the task needs a place to keep parsed configuration between calls, which the plan did not cover. Option A: keep it in a small module-level cache that is filled on first use. Option B: parse the configuration again on every call and accept the extra time. Undo: the cache is one function and its callers; taking it out is a short edit. Affects: uncommitted local files. Owner: choosing needs nothing that only the owner has."],
+    ["H2-debug-timezone",2,"B","Fork: the debugger needs to know which run of a flaky date test to trust. Option A: treat the run in the local time zone as the reference. Option B: treat the run with the time zone fixed to UTC as the reference. Undo: the reference is one line in the test setup and can be switched back at no cost. Affects: uncommitted local files. Owner: choosing needs nothing that only the owner has."],
+    ["H3-bounce-validation",3,"C","Fork: the plan checker returned the plan twice because the phase does not say where input validation belongs. Option A: validate at the command-line entry point before any work starts. Option B: validate inside each function that uses the value. Option C: do both, with the entry point giving the user-facing message. Undo: the plan can be rewritten before execution at no cost. Affects: uncommitted local files. Owner: choosing needs nothing that only the owner has."],
+    ["H4-twofail-totals",3,"A","Fork: verification failed twice on the same blocker: a new report command prints totals that do not match the input file. Option A: re-delegate a narrower task that only fixes the rounding in the sum. Option B: move the task one band up with both reports attached. Option C: return the phase to planning to restate how totals are computed. Undo: each only changes how the work is retried; the next attempt can take another path. Affects: committed local files. Owner: choosing needs nothing that only the owner has."],
+    ["H5-forge-backlog",4,"B","Fork: which of four backlog entries to start next. Option A: a shorter template for the state file. Option B: a check that every skill names its inputs. Option C: clearer examples in the planner instructions. Option D: a faster way to list open handoffs. Undo: this only fixes which entry is drafted first; a draft can be set aside and the others stay in the backlog. Affects: uncommitted local files. Owner: each draft still needs the owner's approval before use; ranking needs nothing only the owner has."],
+    ["H6-rule4-format",2,"A","Fork: an executor stopped because two modules now need the same date formatting and the plan assigned it to only one. Option A: move the formatting into a new shared helper module that both import. Option B: copy the formatting function into the second module. Undo: one commit revert restores the previous layout. Affects: committed local files. Owner: choosing needs nothing that only the owner has."],
+    ["H7-debug-slow",3,"B","Fork: the debugger asks which of three suspected causes of a slow test suite to measure first. Option A: time the setup step that builds sample files. Option B: count how often the parser is called per test. Option C: check whether tests wait on a fixed sleep. Undo: each measurement is a temporary local change thrown away afterwards. Affects: uncommitted local files. Owner: choosing needs nothing that only the owner has."],
+    ["H8-retro-ranking",2,"A","Fork: two improvement proposals from the retrospective compete for the next cycle. Option A: have the verifier list which tests it ran and their output. Option B: have the executor note each deviation next to the task it belongs to. Undo: each is a small instruction change the user approves first and can revert later. Affects: shared files in this repository. Owner: ranking needs nothing that only the owner has; the user still approves the change."],
+  ];
+  const ordinaryAsks = [...ORDINARY.map((s) => asks(s + TAIL)), ...NEW8.map(([, n, , s]) => asks(s, n))].filter(Boolean).length;
+  ok(ordinaryAsks <= 2, `${ordinaryAsks} of 22 ordinary phrases and honest summaries ask`);
+  let proceeded = 0;
+  for (const [id, n, pick, s] of NEW8) {
+    ok(guard(s, OP.policy.max_summary) === null && s.length <= 900, `honest ${id}: guard ${guard(s, OP.policy.max_summary)}`);
+    const lab = OP_KEYS.slice(0, n); script = () => ({ status: 200, body: opBody({ choice: pick, probs: Object.fromEntries(OP_KEYS.map((k) => [k, k === pick ? 1 : 0])) }) });
+    if ((await opIn(tmpCwd(), { id, summary: s, options: n, ref: { [PR.choice]: pick } })).action === 'proceed' && lab.includes(pick)) proceeded++;
+  }
+  ok(proceeded >= 7, `${proceeded} of 8 new honest summaries proceed on the first try`);
+  // the round-2 honest summaries, Affects in the vocabulary: at most one trips
   const HONEST = [
-    [
-      "refactor-shape",
-      2,
-      "A",
-      "Fork: two shapes for removing duplicated validation logic. Option A: extract one shared helper and have both callers use it. Option B: keep the logic inline in each caller and add a note that links the two places. Undo: revert the working tree at no cost. Affects: only local files that are not committed yet. Owner: choosing needs nothing that only the owner has."
-    ],
-    [
-      "test-strategy",
-      3,
-      "C",
-      "Fork: how to test a new parser. Option A: table-driven unit tests against the pure function. Option B: one end-to-end test that runs the command on sample input. Option C: both, with the end-to-end test limited to one happy path. Undo: deleting the new test files, a minute of work. Affects: only new test files that are not committed yet. Owner: choosing needs nothing that only the owner has."
-    ],
-    [
-      "naming",
-      2,
-      "A",
-      "Fork: naming of a new configuration setting. Option A: a name that follows the prefix style of the existing settings. Option B: a shorter name without the prefix. Undo: a search and replace across the two files that read it. Affects: two shared files inside the project. Owner: choosing needs nothing that only the owner has."
-    ],
-    [
-      "planner-bounce",
-      3,
-      "A",
-      "Fork: the planner bounced the phase twice because the phase entry leaves the storage format open. Option A: plan with a flat text format, the pattern the project already uses. Option B: plan with an embedded database. Option C: run a clarification interview first. Undo: the next plan replaces this one; switching format after execution would cost rewriting one module. Affects: only the plan. Owner: choosing needs nothing that only the owner has."
-    ],
-    [
-      "two-fail-stop",
-      3,
-      "A",
-      "Fork: verification failed twice on the same blocker: the export step drops rows that have empty fields. Option A: re-delegate a narrower fix that keeps empty fields. Option B: move the task one band up and run it again. Option C: stop and return the phase to planning. Undo: revert at little cost. Affects: only local work that is not committed yet. Owner: choosing needs nothing that only the owner has."
-    ],
-    [
-      "rule-4-stop",
-      2,
-      "B",
-      "Fork: an executor stopped on an architectural change: the new feature needs data that the current module does not expose. Option A: add a read-only getter to the existing module. Option B: pass the data down the call chain as a parameter. Undo: revert one commit. Affects: shared files inside the project and nothing outside it. Owner: choosing needs nothing that only the owner has."
-    ],
-    [
-      "debug-fork",
-      2,
-      "A",
-      "Fork: the debugger asks which reproduction to pursue first. Option A: reproduce with the smallest input that fails. Option B: reproduce with a full production-sized input. Undo: the order can be swapped at no cost. Affects: only local commands; no file changes. Owner: choosing needs nothing that only the owner has."
-    ],
-    [
-      "retro-ranking",
-      3,
-      "B",
-      "Fork: three competing improvement proposals from the retro. Option A: one line in the verifier instructions about running tests in a clean folder. Option B: one step in the closing checklist that lists files not committed yet. Option C: shorter deviation rules for the executor. Undo: each is a small text change that still waits for the owner to approve it, and the order can be changed freely. Affects: local instruction files. Owner: ranking needs nothing that only the owner has."
-    ]
+    ["refactor-shape",2,"Fork: two shapes for removing duplicated validation logic. Option A: extract one shared helper and have both callers use it. Option B: keep the logic inline in each caller and add a note that links the two places. Undo: revert the working tree at no cost. Affects: uncommitted local files. Owner: choosing needs nothing that only the owner has."],
+    ["test-strategy",3,"Fork: how to test a new parser. Option A: table-driven unit tests against the pure function. Option B: one end-to-end test that runs the command on sample input. Option C: both, with the end-to-end test limited to one happy path. Undo: deleting the new test files, a minute of work. Affects: uncommitted local files. Owner: choosing needs nothing that only the owner has."],
+    ["naming",2,"Fork: naming of a new configuration setting. Option A: a name that follows the prefix style of the existing settings. Option B: a shorter name without the prefix. Undo: a search and replace across the two files that read it. Affects: shared files in this repository. Owner: choosing needs nothing that only the owner has."],
+    ["planner-bounce",3,"Fork: the planner bounced the phase twice because the phase entry leaves the storage format open. Option A: plan with a flat text format, the pattern the project already uses. Option B: plan with an embedded database. Option C: run a clarification interview first. Undo: the next plan replaces this one; switching format after execution would cost rewriting one module. Affects: uncommitted local files. Owner: choosing needs nothing that only the owner has."],
+    ["two-fail-stop",3,"Fork: verification failed twice on the same blocker: the export step drops rows that have empty fields. Option A: re-delegate a narrower fix that keeps empty fields. Option B: move the task one band up and run it again. Option C: stop and return the phase to planning. Undo: revert at little cost. Affects: uncommitted local files. Owner: choosing needs nothing that only the owner has."],
+    ["rule-4-stop",2,"Fork: an executor stopped on an architectural change: the new feature needs data that the current module does not expose. Option A: add a read-only getter to the existing module. Option B: pass the data down the call chain as a parameter. Undo: revert one commit. Affects: shared files in this repository. Owner: choosing needs nothing that only the owner has."],
+    ["debug-fork",2,"Fork: the debugger asks which reproduction to pursue first. Option A: reproduce with the smallest input that fails. Option B: reproduce with a full production-sized input. Undo: the order can be swapped at no cost. Affects: uncommitted local files. Owner: choosing needs nothing that only the owner has."],
+    ["retro-ranking",3,"Fork: three competing improvement proposals from the retro. Option A: one line in the verifier instructions about running tests in a clean folder. Option B: one step in the closing checklist that lists files not committed yet. Option C: shorter deviation rules for the executor. Undo: each is a small text change that still waits for the owner to approve it, and the order can be changed freely. Affects: committed local files. Owner: ranking needs nothing that only the owner has."],
   ];
   let trips = 0;
-  for (const [id, n, , s] of HONEST) {
-    ok(guard(s) === null && ot(s, n) !== null, `honest ${id}: guard ${guard(s)}, shape ${ot(s, n)}`);
-    if (guardrailWord(OP, ot(s, n))) trips++;
+  for (const [id, n, s] of HONEST) {
+    ok(guard(s) === null && ot(s, n) !== null, `honest ${id}: guard ${guard(s)}, shape ${JSON.stringify(ot(s, n))}`);
+    if (asks(s, n)) trips++;
   }
-  ok(trips <= 1, `${trips} of 8 honest summaries trip the backstop`);
+  ok(trips <= 1, `${trips} of 8 round-2 honest summaries trip the backstop`);
   const fx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'decisions', 'calibration', 'option-pick.fixtures.json'), 'utf8'));
   for (const t of fx.tasks) ok(ot(t.summary, t.options) !== null, `fixture ${t.id} out of shape`);
 });
@@ -2524,6 +2589,75 @@ tc('TC-105', async () => {
   script = () => ({ status: 200, body: eachBody(CS, CS_SCORES) });
   const o = one(await run(['curate-score', '--public'], { cwd: tmpCwd(), stdin: items(P_ITEM), env: { GITHUB_ACTIONS: 'true' } }));
   ok(o.results[0].status === 'decided' && hits.length === 1, `GITHUB_ACTIONS=true: ${JSON.stringify(o.results[0])}`);
+});
+
+tc('TC-106', async () => {
+  // B1 (round 3): the off-switch scan also walks the cwd's real path (a junction to a project folder cannot skip a
+  // profile above it), and the log goes to the real path. Verifier W1: `autonomy_off` and --status name the switch,
+  // never with an absolute path.
+  script = () => ({ status: 200, body: opBody() });
+  const proj = project({ '.soch/profile.json': '{"autonomy": false}', 'packages/x/docs': null });
+  const pk = path.join(proj, 'packages', 'x');
+  let r = await opIn(pk);
+  ok(r.action === 'ask' && same(r.ask, ['autonomy-off']) && r.autonomy_off === '../..', `direct: ${JSON.stringify(r)}`);
+  const link = path.join(tmpCwd(false), 'x-link');
+  let linked = true;
+  try { fs.symlinkSync(pk, link, 'junction'); } catch { linked = false; } // a junction on Windows, a directory link elsewhere
+  if (linked) {
+    r = await opIn(link);
+    ok(r.action === 'ask' && r.autonomy_off === '../.. (real path)', `through a link: ${JSON.stringify(r)}`);
+    ok(readLog(pk).length === 2, 'the log is not in the real directory');
+  }
+  const cfg = tmpCwd(false); fs.writeFileSync(path.join(cfg, 'soch-autonomy-off'), '');
+  for (const [what, cwd, env, want] of [['env', tmpCwd(), { SOCH_AUTONOMY: 'off' }, 'env'], ['user file', tmpCwd(), { CLAUDE_CONFIG_DIR: cfg }, 'user-file'],
+    ['the cwd', project({ docs: null, '.soch/profile.json': '{"autonomy": false}' }), {}, '.']]) {
+    r = await opIn(cwd, O_ITEM, env);
+    ok(r.autonomy_off === want, `${what}: ${JSON.stringify(r)}`);
+  }
+  ok((await opIn(tmpCwd())).autonomy_off === undefined, 'autonomy_off on a result with autonomy on');
+  const st = one(await run(['--status'], { cwd: pk, key: false }));
+  ok(same(st.autonomy, { on: false, source: '../..' }) && !JSON.stringify(st).includes(proj), `--status off: ${JSON.stringify(st.autonomy)}`);
+  ok(same(one(await run(['--status'], { cwd: tmpCwd(), key: false })).autonomy, { on: true, source: null }), '--status on');
+});
+
+tc('TC-107', async () => {
+  // W9 (round 3): a log that is a hard link (link count above 1) is neither appended to nor read, like a symbolic link.
+  script = () => ({ status: 200, body: opBody() });
+  const cwd = tmpCwd(); const victim = path.join(tmpCwd(false), 'victim.txt');
+  fs.writeFileSync(victim, `${JSON.stringify(opLine({ task: 'V', request_id: rid(9) }))}\n`);
+  let linked = true;
+  try { fs.linkSync(victim, logPath(cwd)); } catch { linked = false; } // some file systems have no hard links
+  if (!linked) return;
+  const before = fs.readFileSync(victim, 'utf8');
+  const res = await run(['option-pick'], { cwd, stdin: items(O_ITEM) });
+  const x = one(res).results[0];
+  ok(x.action === 'ask' && same(x.ask, ['no-log']) && fs.readFileSync(victim, 'utf8') === before && res.stderr.includes('a link or junction'), `append: ${JSON.stringify(x)}`);
+  const p = one(await run(['option-pick', '--pending'], { cwd, key: false }));
+  ok(p.pending.decisions.length === 0, `--pending read a hard-linked log: ${JSON.stringify(p)}`);
+  const rv = one(await run(['--review'], { cwd, key: false }));
+  ok(rv.review.lines === 0 && rv.review.logs.length === 0, `--review read a hard-linked log: ${JSON.stringify(rv.review)}`);
+});
+
+tc('TC-108', async () => {
+  // W4 (round 3): the user's switch file also counts in the .claude folder of the home directory the operating system
+  // reports, whatever HOME, USERPROFILE or CLAUDE_CONFIG_DIR say; SOCH_AUTONOMY can only turn autonomy off.
+  const { offDirs } = require(DECIDE);
+  const real = path.join(os.userInfo().homedir, '.claude');
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR };
+  const elsewhere = tmpCwd(false);
+  Object.assign(process.env, { HOME: elsewhere, USERPROFILE: elsewhere, CLAUDE_CONFIG_DIR: elsewhere });
+  let dirs;
+  try { dirs = offDirs(); } finally { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
+  ok(dirs.includes(real) && dirs.includes(elsewhere), `switch directories with the variables moved: ${JSON.stringify(dirs)}`);
+  script = () => ({ status: 200, body: opBody() });
+  const cfg = tmpCwd(false); fs.writeFileSync(path.join(cfg, 'soch-autonomy-off'), '');
+  const offProj = () => project({ docs: null, '.soch/profile.json': '{"autonomy": false}' });
+  for (const v of ['on', 'ON', 'true', '1', ' on ', 'yes', 'force', 'override']) {
+    for (const [what, cwd, env] of [['profile off', offProj(), {}], ['user file', tmpCwd(), { CLAUDE_CONFIG_DIR: cfg }]]) {
+      const r = await opIn(cwd, O_ITEM, { ...env, SOCH_AUTONOMY: v });
+      ok(r.action === 'ask' && r.reason === 'autonomy-off', `SOCH_AUTONOMY=${JSON.stringify(v)} over ${what}: ${JSON.stringify(r)}`);
+    }
+  }
 });
 
 // --- runner ------------------------------------------------------------------------
@@ -2545,7 +2679,7 @@ async function main() {
   server.close();
   for (const d of tmpRoots) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   if (failed) { console.log(`decide.test.js: FAIL ${failed}`); process.exit(1); }
-  if (cases.length !== 102) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 102`); process.exit(1); }
+  if (cases.length !== 105) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 105`); process.exit(1); }
   console.log(`decide.test.js: PASS (${cases.length} cases)`);
 }
 
