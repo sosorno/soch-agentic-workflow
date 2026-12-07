@@ -8,7 +8,7 @@ name: steward
 #                               is refused (HTTP 400, 413, 422) gets jev:error and leaves the window; any other
 #                               failure (another 4xx, a malformed answer, a timeout...) gives no label and the issue
 #                               is tried again on the next run, holding its slot; when every call of a batch of 3
-#                               or more fails it is an outage and nothing is labelled
+#                               or more fails, none on the issue's own text, it is an outage and nothing is labelled
 #   sweep   read-only + model  weekly: runs the evaluation suite per model tier
 #   think    read-only + model  the model reads ONLY the trusted inputs, has no shell and no GitHub token;
 #                               it leaves a report and a patch
