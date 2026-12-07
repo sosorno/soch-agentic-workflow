@@ -684,7 +684,9 @@ function read019(rel) {
         // the security review (D-027): every guardrail category, the records with the request id, the env switch, the log rule, the backstop, later reversals
         'would push, publish, deploy, delete data, or send a message outside this session', 'touches security, credentials or access', 'changes a locked decision', 'spends money not already approved',
         '`D1 → proceed (jev <pick>, margin <margin>) <request_id>`', 'to reverse, say so (<request_id>)', 'para revertir, dilo (<request_id>)', '`SOCH_AUTONOMY=off`', 'cannot append → `ask`',
-        'policy.guardrail_words', 'permission settings', 'option-pick --pending', 'in any later session', 'that rate is a lower bound', 'sum_tolerance']) {
+        'policy.guardrail_words', 'permission settings', 'option-pick --pending', 'in any later session', 'that rate is a lower bound', 'sum_tolerance',
+        // round 2: a Jev proceed settles a two-FAIL or two-bounce stop at most once (VW-6)
+        'settles a two-FAIL or two-bounce stop once per task or phase, and the next such stop goes to the user']) {
         if (!db.includes(needle)) failures.push(`${GUIDE}: D-027 decisions block missing '${needle}'`);
       }
       const g = db.indexOf('Guardrail first, before any call');
