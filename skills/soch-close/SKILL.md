@@ -50,7 +50,7 @@ Present each as `✓` (pass) or `⚠` (found + what you did about it). Fix what'
 
 4. **Suggest — deferred, never a demand.** For friction seen twice or a clear opportunity, APPEND an entry to `docs/suggestions.md` (S-NNN: status `new`, type, trigger with evidence refs, one-paragraph sketch). These are deferred by design — `/soch-progress` will surface them as fragments and `/soch-forge` consumes them when there's slack; do NOT start building them now. If an entry already meets the core promotion criteria (simple + universal + real value on workflow/cost/quality/context-awareness), offer `/soch-harvest`.
 
-5. **Propose system changes — as diffs, for approval.** For each lesson whose rule belongs in the system: show a concrete diff to `CLAUDE.md`, a SKILL.md, or an agent definition. NEVER apply without the user's OK. On approval: apply, bump the version in `CHANGELOG.md` (patch for wording, minor for behavior), and log the change.
+5. **Propose system changes — as diffs, for approval.** For each lesson whose rule belongs in the system: show a concrete diff to `CLAUDE.md`, a SKILL.md, or an agent definition. NEVER apply without the user's OK. With Jev on and two to four competing proposals, rank them first with the Jev guide's `## Decisions (D-027)`; a diff still needs the user's OK. On approval: apply, bump the version in `CHANGELOG.md` (patch for wording, minor for behavior), and log the change.
 
 ## Verdict
 
@@ -64,7 +64,7 @@ Present each as `✓` (pass) or `⚠` (found + what you did about it). Fix what'
 
 When `## Retro` ran, add its outcome line and its lessons and proposals under the verdict, one line each.
 
-## Jev decision layer (D-019, D-022)
+## Jev decision layer (D-019, D-022, D-027)
 
 Optional: with Jev off, nothing here changes and nothing about Jev is printed (the reminder line belongs to /soch-cycle and /soch-fleet). The first time a step needs Jev, and at most once per run, run this exact command, verbatim, from the project root; the global copy is the only copy ever run:
 

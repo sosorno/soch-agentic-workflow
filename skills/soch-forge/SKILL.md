@@ -9,7 +9,7 @@ The meta-skill: it generates skills, agents, and loops — it does not do the un
 
 ## Sources
 
-Besides direct requests, check `docs/suggestions.md` for `new`/`iterating` entries — the deferred backlog fed by /soch-close is your work queue when the user has slack. When forging from an entry, iterate on its sketch with the user first if it's marked `iterating`, and set its status to `forged` when done.
+Besides direct requests, check `docs/suggestions.md` for `new`/`iterating` entries — the deferred backlog fed by /soch-close is your work queue when the user has slack. When forging from an entry, iterate on its sketch with the user first if it's marked `iterating`, and set its status to `forged` when done. With Jev on (`## Jev decision layer (D-019, D-027)`) and two to four candidate entries, the Jev guide's `## Decisions (D-027)` picks the one to forge.
 
 ## Before generating (the veto questions)
 
@@ -35,3 +35,13 @@ Every generated artifact MUST include a **verification section**: how to check i
 1. Run the verification you defined; show the evidence.
 2. Log to `docs/decisions.md` (what was created, why, model tier rationale) and `docs/learnings.md` (the need pattern that triggered it).
 3. If this artifact seems useful beyond this project, note it in `docs/suggestions.md` as a `core-candidate` for `/soch-harvest`.
+
+## Jev decision layer (D-019, D-027)
+
+Optional: with Jev off, nothing here changes and nothing about Jev is printed (the reminder line belongs to /soch-cycle and /soch-fleet). The first time a step needs Jev, and at most once per run, run this exact command, verbatim, from the project root; the global copy is the only copy ever run:
+
+```sh
+node -e 'const f=require(`fs`),p=require(`path`),o=require(`os`),w=process.platform===`win32`;const k=(x)=>{try{const r=p.resolve(f.realpathSync.native(x));return w?r.toLowerCase():r}catch{return null}};const T=[k(process.cwd())];try{T.push(k(require(`child_process`).execFileSync(`git`,[`rev-parse`,`--show-toplevel`],{stdio:[`ignore`,`pipe`,`ignore`]}).toString().trim()))}catch{}const R=T.filter(Boolean),inT=(x)=>R.some((r)=>x===r||x.startsWith(r.endsWith(p.sep)?r:r+p.sep));for(const d of [process.env.CLAUDE_CONFIG_DIR,p.join(o.homedir(),`.claude`)]){if(!d)continue;const r=k(d);if(r&&inT(r))continue;const s=p.join(d,`soch-decide`,`scripts`,`decide.js`),t=k(s);if(t&&!inT(t))console.log(f.realpathSync.native(s));break}'
+```
+
+Empty output or a script error → Jev is off, silently. Otherwise run `node "<printed path>" --status`; `"enabled": false` → off, silently; `"enabled": true` → on: read the Jev guide, the printed path with its trailing `scripts/decide.js` replaced by `decisions/jev.md` (no such file → off, silently), and follow the Jev guide's `## Rules for every call` and the section the step names. Print the first non-null `notice` from a call ONCE at the end of your report, right above the context gauge line when there is one — never more than one notice line per run.
