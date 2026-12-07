@@ -12,13 +12,15 @@
  *  6b. no shipped text names an item the installer's RETIRED list retired.
  *  7. D-020 portfolio + cross-project handoff wiring: templates exist, citations carry D-020,
  *     progress/close wiring strings present, and the ritual block is identical in kickoff and migrate.
- *  8. D-019/D-021/D-022 decision layer: decide.js pins MODEL (cited in decisions.md), is
+ *  8. D-019/D-021/D-022/D-027 decision layer: decide.js pins MODEL (cited in decisions.md), is
  *     zero-dependency, reads the key once and carries the no-key REMINDER verbatim;
  *     decisions/*.json sets are well-formed (generic: evaluate band/nouls/choice/each, state_key,
- *     Nouls/Choice/each policy shape, outcomes) and each carries a `review` block deep-equal to
- *     its pre-registered D-022 criteria; the D-021 sets (clarity-gate, verify-escalation,
- *     checkpoint-triage) match their fixed shape, with checkpoint-triage held in shadow; the D-022
- *     sets (handoff-triage, curate-score) match theirs; decisions/ holds exactly the six sets and
+ *     Nouls/Choice/each policy shape; no set carries the retired policy.outcomes and only
+ *     option-pick carries policy.proceed) and each carries a `review` block deep-equal to its
+ *     pre-registered D-022/D-027 criteria; the D-021 sets (clarity-gate, verify-escalation) match
+ *     their fixed shape; the D-022 sets (handoff-triage, curate-score) match theirs; option-pick
+ *     (D-027) is live with its fixed questions, clear_when, ref and proceed rule (labels, 0.40
+ *     margin); decisions/ holds exactly the six sets and
  *     the Jev guide (decisions/jev.md, D-025); the seven consumers (cycle, fleet, debug,
  *     orchestrator, progress, close, curate) cite D-019, carry the locate one-liner, their needles,
  *     the guide path and their one-line pointers; the four D-021 consumers cite D-021, progress,
@@ -27,7 +29,7 @@
  *     handoff-triage block, and its sections and the consumers' pointers resolve both ways; no
  *     agent or skill carries a block marker or a set call (single copy); the D-020 ritual block names no Jev; the
  *     orchestrator has Write, not Edit; the scope fence holds; the installer and package ship the
- *     layer; docs/decision-log.jsonl lines are well-formed (origin consult|calibration);
+ *     layer; docs/decision-log.jsonl lines are well-formed (origin consult|calibration|outcome);
  *     decide.test.js passes.
  *  9. D-023 local layer: forge writes to .soch/, harvest carries the mandatory redaction step and
  *     ships redact.js, the routing steps read the project profile, install.test.js and redact.test.js pass.
@@ -87,8 +89,6 @@ const D021_SETS = {
     questions: { results_missing: 'noul', scope_open: 'noul', done_unclear: 'noul', choice_open: 'noul' } },
   'verify-escalation': { state_key: 'failure', evaluate: 'choice', order: ['redelegate', 'escalate', 'checkpoint'], raise_only: true,
     questions: { next_step: 'choice' } },
-  'checkpoint-triage': { state_key: 'checkpoint', evaluate: 'nouls', order: ['auto', 'ask'], raise_only: false,
-    questions: { default_undoable: 'noul', owner_only: 'noul', guardrail: 'noul' } },
 };
 // D-022 — handoff triage, curate rubric consult, pre-registered review criteria
 const HANDOFF_CONSUMERS = ['skills/soch-progress/SKILL.md', 'skills/soch-close/SKILL.md'];
@@ -108,14 +108,22 @@ const D022_SETS = {
     clear_when: { already_provided: false, duplicates: false, weakens_contract: false },
     ref: ['simplicity', 'universality', 'value', 'already_provided', 'duplicates', 'weakens_contract'] },
 };
-// RV — the pre-registered review criteria (D-022); a change needs a new decision entry
+// D-027 — option-pick: the autonomy set (one Choice over the listed options, three Nouls about every
+// option, the proceed rule decide.js applies). It replaces checkpoint-triage.
+const D027_SETS = {
+  'option-pick': { state_key: 'decision', evaluate: 'each', mode: 'live',
+    questions: { pick: 'choice', all_undoable: 'noul', owner_only: 'noul', guardrail: 'noul' }, pick_keys: ['A', 'B', 'C', 'D', 'none'],
+    clear_when: { all_undoable: true, owner_only: false, guardrail: false }, ref: ['pick'],
+    proceed: { choice: 'pick', labels: ['A', 'B', 'C', 'D'], min_margin: 0.40 } },
+};
+// RV — the pre-registered review criteria; a change needs a new decision entry (D-022, D-027)
 const REVIEW_CRITERIA = {
   'task-routing': { basis: 'answered', min: 20, conditions: [['decided_share', '>=', 0.40], ['fallback_share', '<=', 0.20]] },
   'clarity-gate': { basis: 'answered', min: 10, conditions: [['raise_share', '<=', 0.25], ['decided_share', '>=', 0.50], ['fallback_share', '<=', 0.20]] },
   'verify-escalation': { basis: 'answered', min: 8, conditions: [['raise_share', '<=', 0.34], ['decided_share', '>=', 0.50], ['fallback_share', '<=', 0.20]] },
-  'checkpoint-triage': { basis: 'pairs', min: 30, conditions: [['would_auto', '>=', 15], ['auto_redirects', '==', 0], ['auto_miss_rate', '<=', 0.10], ['auto_hit_share', '>=', 0.20], ['fallback_share', '<=', 0.20]] },
   'handoff-triage': { basis: 'answered', min: 10, conditions: [['agreement', '>=', 0.80], ['decided_share', '>=', 0.50], ['fallback_share', '<=', 0.20]] },
   'curate-score': { basis: 'answered', min: 6, conditions: [['score_agreement', '>=', 0.60], ['noul_agreement', '>=', 0.90], ['fallback_share', '<=', 0.20]] },
+  'option-pick': { basis: 'answered', min: 20, conditions: [['override_rate', '<=', 0.10], ['agreement', '>=', 0.60], ['fallback_share', '<=', 0.20]] },
 };
 // order-sensitive deep equality for JSON values (key order ignored for objects)
 function deepEqual(a, b) {
@@ -485,12 +493,14 @@ function read019(rel) {
           for (const [k, v] of Object.entries(cw)) if (typeof v !== 'boolean') failures.push(`${rel}: policy.clear_when.${k} must be boolean`);
         }
       } else if (p.clear_when !== undefined) failures.push(`${rel}: an each set without Nouls must not have policy.clear_when`);
-      for (const k of ['order', 'raise_only', 'outcomes']) if (p[k] !== undefined) failures.push(`${rel}: an each set must not have policy.${k}`);
+      for (const k of ['order', 'raise_only']) if (p[k] !== undefined) failures.push(`${rel}: an each set must not have policy.${k}`);
       if (p.ref !== undefined && !(Array.isArray(p.ref) && p.ref.length && new Set(p.ref).size === p.ref.length && p.ref.every((id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(qs, id)))) failures.push(`${rel}: policy.ref must be a non-empty array of distinct question ids`);
     }
-    if (p.outcomes !== undefined && !(Array.isArray(p.outcomes) && p.outcomes.length && p.outcomes.every((o) => typeof o === 'string' && /^[a-z-]+$/.test(o)))) failures.push(`${rel}: policy.outcomes must be a non-empty array of ^[a-z-]+$`);
-    // 8e pre-registration (D-022): the review criteria are pinned
-    if (!REVIEW_CRITERIA[stem] || !deepEqual(set.review, REVIEW_CRITERIA[stem])) failures.push(`${rel}: review criteria differ from the pre-registered D-022 values (a change needs a new decision entry)`);
+    // 8e generic (D-027): call-time answers are retired (logged with --outcome); only option-pick may proceed
+    if (p.outcomes !== undefined) failures.push(`${rel}: policy.outcomes is retired (D-027)`);
+    if (p.proceed !== undefined && !D027_SETS[stem]) failures.push(`${rel}: only option-pick may carry policy.proceed (D-027)`);
+    // 8e pre-registration (D-022, D-027): the review criteria are pinned
+    if (!REVIEW_CRITERIA[stem] || !deepEqual(set.review, REVIEW_CRITERIA[stem])) failures.push(`${rel}: review criteria differ from the pre-registered D-022/D-027 values (a change needs a new decision entry)`);
     // 8e D-022: the two sets keep their fixed shape
     const want22 = D022_SETS[stem];
     if (want22) {
@@ -506,7 +516,7 @@ function read019(rel) {
         if (q.type === 'score' && !(Array.isArray(q.criteria) && q.criteria.length === 3)) failures.push(`${rel}: score '${id}' must have exactly 3 levels (D-022)`);
       }
     }
-    // 8e D-021: the three sets keep their fixed shape
+    // 8e D-021: the two sets keep their fixed shape
     const want21 = D021_SETS[stem];
     if (want21) {
       if (set.decision !== 'D-021') failures.push(`${rel}: 'decision' must be D-021`);
@@ -517,11 +527,22 @@ function read019(rel) {
       const gotQ = Object.entries(qs).map(([id, q]) => `${id}:${q.type}`).join(',');
       const wantQ = Object.entries(want21.questions).map(([id, t]) => `${id}:${t}`).join(',');
       if (gotQ !== wantQ) failures.push(`${rel}: questions [${gotQ}] != D-021 [${wantQ}]`);
-      if (stem === 'checkpoint-triage') {
-        if (p.mode !== 'shadow') failures.push(`${rel}: policy.mode is '${p.mode}' — checkpoint-triage must stay shadow until a decision entry flips it (D-021)`);
-        if (!(p.clear_when && p.clear_when.guardrail === false)) failures.push(`${rel}: policy.clear_when.guardrail must be false (D-021)`);
-        if (JSON.stringify(p.outcomes) !== JSON.stringify(['default', 'other', 'redirect'])) failures.push(`${rel}: policy.outcomes must be ["default","other","redirect"] (D-021)`);
-      }
+    }
+    // 8e D-027: option-pick keeps its fixed shape, live, with the proceed rule decide.js applies
+    const want27 = D027_SETS[stem];
+    if (want27) {
+      if (set.decision !== 'D-027') failures.push(`${rel}: 'decision' must be D-027`);
+      if (set.state_key !== want27.state_key) failures.push(`${rel}: state_key '${set.state_key}' != D-027 '${want27.state_key}'`);
+      if (p.evaluate !== want27.evaluate) failures.push(`${rel}: policy.evaluate '${p.evaluate}' != D-027 '${want27.evaluate}'`);
+      if (p.mode !== want27.mode) failures.push(`${rel}: policy.mode is '${p.mode}' — option-pick is live (D-027)`);
+      const gotQ = Object.entries(qs).map(([id, q]) => `${id}:${q.type}`).join(',');
+      const wantQ = Object.entries(want27.questions).map(([id, t]) => `${id}:${t}`).join(',');
+      if (gotQ !== wantQ) failures.push(`${rel}: questions [${gotQ}] != D-027 [${wantQ}]`);
+      const pickKeys = qs.pick && qs.pick.criteria && typeof qs.pick.criteria === 'object' ? Object.keys(qs.pick.criteria) : [];
+      if (JSON.stringify(pickKeys) !== JSON.stringify(want27.pick_keys)) failures.push(`${rel}: pick criteria keys [${pickKeys}] != D-027 [${want27.pick_keys}]`);
+      if (!deepEqual(p.clear_when, want27.clear_when)) failures.push(`${rel}: policy.clear_when ${JSON.stringify(p.clear_when)} != D-027 ${JSON.stringify(want27.clear_when)}`);
+      if (!deepEqual(p.ref, want27.ref)) failures.push(`${rel}: policy.ref ${JSON.stringify(p.ref)} != D-027 ${JSON.stringify(want27.ref)}`);
+      if (!deepEqual(p.proceed, want27.proceed)) failures.push(`${rel}: policy.proceed ${JSON.stringify(p.proceed)} != D-027 ${JSON.stringify(want27.proceed)}`);
     }
     if (stem === 'task-routing') {
       const got = Object.entries(qs).map(([id, q]) => `${id}:${q.type}`).sort().join(',');
@@ -536,11 +557,12 @@ function read019(rel) {
       }
     }
   }
-  // 8e D-022/D-025: the top level of decisions/ holds exactly the six sets (task-routing, D-021 ×3, D-022 ×2) and the Jev guide
+  // 8e D-022/D-025/D-027: the top level of decisions/ holds exactly the six sets (task-routing, D-021 ×2, D-022 ×2, D-027 ×1) and the Jev guide
   if (fs.existsSync(decisionsDir)) {
     const topFiles = fs.readdirSync(decisionsDir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort();
-    const wantFiles = [...['task-routing', ...Object.keys(D021_SETS), ...Object.keys(D022_SETS)].map((s) => `${s}.json`), 'jev.md'].sort();
-    for (const f of wantFiles) if (!topFiles.includes(f)) failures.push(`decisions/${f}: missing (${f.endsWith('.md') ? 'D-025' : 'D-022'})`);
+    const wantFiles = [...['task-routing', ...Object.keys(D021_SETS), ...Object.keys(D022_SETS), ...Object.keys(D027_SETS)].map((s) => `${s}.json`), 'jev.md'].sort();
+    const why = (f) => (f.endsWith('.md') ? 'D-025' : D027_SETS[f.replace(/\.json$/, '')] ? 'D-027' : 'D-022');
+    for (const f of wantFiles) if (!topFiles.includes(f)) failures.push(`decisions/${f}: missing (${why(f)})`);
     for (const f of topFiles) if (!wantFiles.includes(f)) failures.push(`decisions/${f}: unexpected file at the top level of decisions/ (only ${wantFiles.join(', ')})`);
   }
   // 8f consumers + scope fence (16b extends DECIDE_CONSUMERS)
@@ -701,7 +723,7 @@ function read019(rel) {
       const missing = ['ts', 'set', 'mode', 'model_requested', 'status'].filter((k) => !(k in o));
       if (missing.length) failures.push(`${logRel}: line ${i + 1} lacks ${missing.join(', ')}`);
       if (o.http_status === 200 && (o.model == null || o.request_id == null || o.usage == null)) failures.push(`${logRel}: line ${i + 1} is HTTP 200 but lacks model/request_id/usage`);
-      if ('origin' in o && !['consult', 'calibration'].includes(o.origin)) failures.push(`${logRel}: line ${i + 1} has origin '${o.origin}' (D-022: consult or calibration)`);
+      if ('origin' in o && !['consult', 'calibration', 'outcome'].includes(o.origin)) failures.push(`${logRel}: line ${i + 1} has origin '${o.origin}' (D-022, D-027: consult, calibration or outcome)`);
     });
   }
   // 8j scope — Jev is a development-workflow tool, never part of the apps built with soch (the maintainer, 2026-09-30)

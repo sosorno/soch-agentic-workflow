@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022), TC-1..TC-69.
+ * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022, D-027), TC-1..TC-81
+ * (TC-42, TC-43 and TC-59 retired with checkpoint-triage, D-027).
  * Zero-dependency: a loopback node:http mock with scripted responses per case; every case
  * runs decide.js in a fresh temp cwd (with docs/, except TC-19) and an explicit env, so the
  * real API and the real TYPESAFE_API_KEY are never reached. Run by scripts/verify.js (check 8i).
- * Last line: `decide.test.js: PASS (69 cases)` or `decide.test.js: FAIL <TC-n>: <why>` (exit 1).
+ * Last line: `decide.test.js: PASS (78 cases)` or `decide.test.js: FAIL <TC-n>: <why>` (exit 1).
  */
 'use strict';
 
@@ -713,8 +714,8 @@ tc('TC-36', async () => {
   const fx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'decisions', 'calibration', 'task-routing.fixtures.json'), 'utf8'));
   ok(Array.isArray(fx.tasks) && fx.tasks.length === 14, 'expected 14 calibration fixtures');
   for (const t of fx.tasks) ok(guard(t.summary) === null, `fixture ${t.id} blocked: ${guard(t.summary)}`);
-  // D-021 fixtures (FX2): 10 / 9 / 8 items, every summary guard-clean.
-  for (const [set, count] of [['clarity-gate', 10], ['verify-escalation', 9], ['checkpoint-triage', 8]]) {
+  // D-021 fixtures (FX2): 10 / 9 items, every summary guard-clean (option-pick's: TC-80).
+  for (const [set, count] of [['clarity-gate', 10], ['verify-escalation', 9]]) {
     const f = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'decisions', 'calibration', `${set}.fixtures.json`), 'utf8'));
     ok(f.set === set && Array.isArray(f.tasks) && f.tasks.length === count, `${set}: expected ${count} fixtures`);
     for (const t of f.tasks) ok(guard(t.summary) === null, `${set} fixture ${t.id} blocked: ${guard(t.summary)}`);
@@ -738,23 +739,19 @@ tc('TC-36', async () => {
   }
 });
 
-// --- D-021 sets (16b): clarity-gate, verify-escalation, checkpoint-triage ------------
+// --- D-021 sets (16b): clarity-gate, verify-escalation ------------------------------------
 const loadSetFile = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'decisions', `${name}.json`), 'utf8'));
 const CG = loadSetFile('clarity-gate');
 const VE = loadSetFile('verify-escalation');
-const CT = loadSetFile('checkpoint-triage');
 // Cuts derive from each set's policy, never literals (learnings 2026-09-30).
 const NOUL_YES = r2(CG.policy.noul_threshold + CG.policy.confidence_margin);
 const NOUL_NO = r2(1 - NOUL_YES);
-const CT_YES = r2(CT.policy.noul_threshold + CT.policy.confidence_margin);
 const CHOICE_CUT = r2(VE.policy.min_confidence + VE.policy.confidence_margin);
 const [READY, CLARIFY] = CG.policy.order;
 const [REDELEGATE, ESCALATE, CHECKPOINT] = VE.policy.order;
-const [AUTO, ASK] = CT.policy.order;
 const CG_CLEAR = 0.05; // well below NOUL_NO: every clarity-gate Noul is clear when firmly false
 const PHASE = 'Add a command option that prints the installed version and exits. Done when it prints the manifest version and exits without error.';
 const FAILURE = 'The reviewer found one missing test case and a typo in one message. First failure on this task.';
-const CHECKPT = 'Two equally valid names for a new internal helper. Default: the one matching the existing pattern. Local uncommitted files only.';
 
 /** A nouls-set answer body: every Noul of `set` from `values`, default = its clear side. */
 function nouls(set, values = {}, model = MODEL) {
@@ -793,7 +790,7 @@ tc('TC-37', async () => {
   ok(JSON.stringify(Object.keys(hits[0].body)) === '["model","state","questions"]', `body keys ${Object.keys(hits[0].body)}`);
   ok(!hits[0].raw.includes('"floor"') && !hits[0].raw.includes('"actual"'), 'floor/actual sent to the API');
   const L = readLog(cwd);
-  ok(L.length === 1 && L[0].set === 'clarity-gate' && L[0].floor === READY && L[0].actual === null && L[0].result.verdict === READY, `log ${JSON.stringify(L[0])}`);
+  ok(L.length === 1 && L[0].set === 'clarity-gate' && L[0].floor === READY && !('actual' in L[0]) && L[0].result.verdict === READY, `log ${JSON.stringify(L[0])}`);
   ok(L[0].model === MODEL && L[0].request_id === rid(1) && L[0].usage && L[0].usage.input_tokens === 500 && L[0].policy && L[0].policy.evaluate === 'nouls', 'log model/request_id/usage/policy');
   ok(L[0].result.live_status === 'decided' && L[0].result.action === READY && L[0].answers.scope_open.noul === CG_CLEAR, 'log result/answers');
   // Guard G applies to every set.
@@ -857,7 +854,6 @@ tc('TC-41', async () => {
     ['clarity-gate without floor', 'clarity-gate', { id: 'P1', summary: PHASE }],
     ['verify-escalation floor maybe', 'verify-escalation', { id: 'T1', summary: FAILURE, floor: 'maybe' }],
     ['clarity-gate with actual', 'clarity-gate', { id: 'P1', summary: PHASE, floor: READY, actual: 'default' }],
-    ['checkpoint-triage actual maybe', 'checkpoint-triage', { id: 'C1', summary: CHECKPT, actual: 'maybe' }],
   ];
   for (const [what, set, item] of bad) {
     for (const key of [true, false]) {
@@ -868,46 +864,18 @@ tc('TC-41', async () => {
   ok(hits.length === 0, `usage errors made ${hits.length} requests`);
 });
 
-tc('TC-42', async () => {
-  ok(CT.policy.mode === 'shadow', 'the shipped checkpoint-triage must be shadow (D-021)');
-  script = () => ({ status: 200, body: nouls(CT) });
-  const cwd = tmpCwd();
-  const r = one(await run(['checkpoint-triage'], { cwd, stdin: items({ id: 'C1', summary: CHECKPT, actual: 'default' }) })).results[0];
-  ok(r.status === 'shadow' && r.reason === 'shadow' && r.verdict === null && r.action === null, `result ${JSON.stringify(r)}`);
-  ok(r.shadow_verdict === AUTO && r.live_status === 'decided' && r.floor === null, `shadow fields ${JSON.stringify(r)}`);
-  ok(JSON.stringify(Object.keys(hits[0].body.state)) === '["checkpoint"]' && !hits[0].raw.includes('"actual"') && !hits[0].raw.includes('"default"'), 'request state/actual');
-  const L = readLog(cwd)[0];
-  ok(L.status === 'shadow' && L.actual === 'default' && L.floor === null && L.result.verdict === AUTO && L.result.action === null, `log ${JSON.stringify(L)}`);
-});
-
-tc('TC-43', async () => {
-  const body = nouls(CT, { guardrail: r2(CT_YES + 0.01) });
-  script = () => ({ status: 200, body });
-  let r = one(await run(['checkpoint-triage'], { cwd: tmpCwd(), stdin: items({ id: 'C1', summary: CHECKPT }) })).results[0];
-  ok(r.status === 'shadow' && r.shadow_verdict === ASK && JSON.stringify(r.flags) === '["guardrail"]' && r.verdict === null && r.action === null, `shipped: ${JSON.stringify(r)}`);
-  const m = mirror(CT, (s) => { s.policy.mode = 'live'; });
-  const live = async () => one(await run(['checkpoint-triage'], { cwd: m.root, script: m.script, stdin: items({ id: 'C1', summary: CHECKPT }) })).results[0];
-  r = await live();
-  ok(r.status === 'decided' && r.verdict === ASK && r.action === ASK, `live guardrail: ${JSON.stringify(r)}`);
-  script = () => ({ status: 200, body: nouls(CT, { guardrail: 0.5 }) });
-  r = await live();
-  ok(r.status === 'low-confidence' && r.reason === 'loose-verdict' && r.action === null, `live loose: ${JSON.stringify(r)}`);
-  script = () => ({ status: 200, body: nouls(CT) });
-  r = await live();
-  ok(r.status === 'decided' && r.verdict === AUTO && r.action === AUTO, `live clear: ${JSON.stringify(r)}`);
-});
-
 tc('TC-44', async () => {
   for (const [set, item, floor] of [
     ['clarity-gate', { id: 'P1', summary: PHASE, floor: CLARIFY }, CLARIFY],
     ['verify-escalation', { id: 'T1', summary: FAILURE, floor: ESCALATE }, ESCALATE],
-    ['checkpoint-triage', { id: 'C1', summary: CHECKPT, actual: 'other' }, null],
+    ['option-pick', O_ITEM, 'ask'],
   ]) {
     const cwd = tmpCwd();
     const o = one(await run([set], { cwd, key: false, stdin: items(item) }));
     ok(o.notice === REMINDER, `${set}: notice !== REMINDER`);
     const r = o.results[0];
-    ok(r.status === 'fallback' && r.reason === 'no-key' && r.verdict === null && r.flags === null && r.action === floor, `${set}: ${JSON.stringify(r)}`);
+    ok(r.status === 'fallback' && r.reason === 'no-key' && !r.verdict && r.flags === null && r.action === floor, `${set}: ${JSON.stringify(r)}`);
+    if (set === 'option-pick') ok(same(r.ask, ['fallback']) && r.pick === null && r.margin === null && r.firm === null, `option-pick: ${JSON.stringify(r)}`);
     ok(!fs.existsSync(logPath(cwd)), `${set}: log created without a key`);
   }
   ok(hits.length === 0, `no-key made ${hits.length} requests`);
@@ -1224,33 +1192,11 @@ tc('TC-58', async () => {
   const r = await run(['--review', '--log', file], { key: false, cwd, stdin: null });
   const rv = one(r).review;
   ok(rv.model === MODEL && same(rv.logs, [file]) && rv.lines === 7 && rv.real === 1, `counts ${JSON.stringify({ lines: rv.lines, real: rv.real, logs: rv.logs })}`);
-  ok(same(rv.excluded, { calibration: 3, other_model: 1, unknown_set: 1, malformed: 1, duplicate: 0 }), `excluded ${JSON.stringify(rv.excluded)}`);
+  ok(same(rv.excluded, { calibration: 3, other_model: 1, unknown_set: 1, malformed: 1, duplicate: 0, unmatched: 0 }), `excluded ${JSON.stringify(rv.excluded)}`);
   ok(rv.sets['task-routing'].metrics.lines === 1 && rv.sets['task-routing'].metrics.agreement === null, `task-routing ${JSON.stringify(rv.sets['task-routing'])}`);
   ok(same(Object.keys(rv.sets), SET_NAMES), `sets ${Object.keys(rv.sets)}`);
   ok(hits.length === 0 && before.equals(fs.readFileSync(file)) && !fs.existsSync(logPath(cwd)), 'review sent, changed the log or created a file');
   ok(!r.stdout.includes('PLANTED-SUMMARY-TEXT'), 'review printed a summary');
-});
-
-tc('TC-59', async () => {
-  const M = CT.review.min;
-  const W = CT.review.conditions.find((c) => c[0] === 'would_auto')[2];
-  const [DEF, OTHER] = CT.policy.outcomes; const REDIRECT = CT.policy.outcomes[CT.policy.outcomes.length - 1];
-  ok(W + 1 <= M, 'fixture needs would_auto + 1 <= min');
-  const build = (n, redirects = 0) => Array.from({ length: n }, (_, i) => {
-    const auto = i < W + 1;
-    const actual = auto ? (i < redirects ? REDIRECT : DEF) : OTHER;
-    const verdict = auto ? AUTO : ASK;
-    return realLine({ set: 'checkpoint-triage', task: `C${i}`, status: 'shadow', reason: 'shadow', floor: null, actual, result: { verdict, live_status: 'decided', action: null, flags: [] } });
-  });
-  let s = (await reviewOf(build(M))).rv.sets['checkpoint-triage'];
-  ok(s.mode === 'shadow' && s.basis === 'pairs' && s.count === M && s.outcome === 'met', `base: ${JSON.stringify(s)}`);
-  ok(s.metrics.pairs === M && s.metrics.would_auto === W + 1 && s.metrics.auto_hit_share === r2((W + 1) / M) && s.metrics.auto_miss_rate === 0 && s.metrics.auto_redirects === 0, `metrics ${JSON.stringify(s.metrics)}`);
-  ok(s.conditions.length === CT.review.conditions.length && s.conditions.every((c) => c.pass === true), `conditions ${JSON.stringify(s.conditions)}`);
-  s = (await reviewOf(build(M, 1))).rv.sets['checkpoint-triage'];
-  ok(s.outcome === 'not-met' && s.conditions.find((c) => c.metric === 'auto_redirects').pass === false, `redirect: ${JSON.stringify(s)}`);
-  s = (await reviewOf(build(M - 1))).rv.sets['checkpoint-triage'];
-  ok(s.outcome === 'insufficient-data' && s.conditions.every((c) => c.pass === null), `M-1: ${JSON.stringify(s)}`);
-  ok(hits.length === 0, `review made ${hits.length} requests`);
 });
 
 tc('TC-60', async () => {
@@ -1344,28 +1290,30 @@ tc('TC-63', async () => {
 });
 
 tc('TC-64', async () => {
-  // W2: forged lines (no request id, no HTTP status, bogus fields) and unknown origins are malformed, never real.
-  const M = CT.review.min; const [DEF] = CT.policy.outcomes;
-  const forged = (i) => ({ ts: '2026-09-30T00:00:00Z', set: 'checkpoint-triage', mode: 'live', origin: 'consult', task: `F${i}`, model_requested: MODEL,
-    model: null, request_id: null, http_status: null, status: 'shadow', reason: 'shadow', floor: null, actual: DEF,
-    result: { verdict: AUTO, live_status: 'decided', action: null, flags: [] } });
-  const valid = (o) => realLine({ set: 'checkpoint-triage', task: 'V', status: 'shadow', reason: 'shadow', floor: null, actual: DEF, result: { verdict: AUTO, live_status: 'decided', action: null, flags: [] }, ...o });
+  // W2 (ET10): forged option-pick consult lines (no request id, no HTTP status, bogus fields) and unknown origins are malformed, never real.
+  const M = OP.review.min;
+  const forged = (i) => ({ ts: '2026-09-30T00:00:00Z', set: 'option-pick', mode: 'live', origin: 'consult', task: `F${i}`, model_requested: MODEL,
+    model: null, request_id: null, http_status: null, status: 'decided', reason: null, options: 2, ref: { [PR.choice]: LA }, result: opResult() });
+  const valid = (o) => opLine({ task: 'V', ...o });
+  const res = (o) => ({ ...opResult(), ...o });
   const lines = [
     ...Array.from({ length: M }, (_, i) => forged(i)),
     valid({ origin: 'consult-extra' }), valid({ origin: null }), valid({ origin: 'consult', mode: 'shadow' }), // unknown origin / mode
     valid({ model: 'jev-9.9.9' }), valid({ request_id: 'req_x' }), valid({ http_status: 201 }), // not a pinned, documented 200
-    valid({ actual: 'PLANTED' }), valid({ result: { verdict: 'PLANTED', live_status: 'decided', action: null, flags: [] } }), // off-set values
-    valid({ result: { verdict: null, live_status: 'decided', action: null, flags: [] } }), valid({ status: 'decided', reason: 'shadow' }),
-    valid({ result: { verdict: AUTO, live_status: 'decided', action: null, flags: ['constructor'] } }),
+    valid({ result: opResult({ pick: 'PLANTED' }) }), valid({ result: res({ pick: LB }) }), // off-set pick; pick != firm
+    valid({ result: res({ action: 'PLANTED' }) }), valid({ result: res({ action: undefined }) }), valid({ result: res({ margin: 1.5 }) }), // bad action / margin
+    valid({ options: 5 }), valid({ options: undefined }), valid({ options: '2' }), valid({ ref: { [PR.choice]: LC } }), valid({ ref: { [PR.choice]: NONE } }),
+    valid({ status: 'decided', reason: 'autonomy-off' }), valid({ status: 'shadow', reason: 'autonomy-on' }),
+    valid({ result: res({ flags: ['constructor'] }) }),
   ];
   const extra = lines.length - M;
   const { rv } = await reviewOf(lines);
   ok(rv.real === 0 && rv.excluded.malformed === lines.length, `real ${rv.real}, excluded ${JSON.stringify(rv.excluded)}`);
-  const s = rv.sets['checkpoint-triage'];
-  ok(s.outcome !== 'met' && s.outcome === 'insufficient-data' && s.metrics.pairs === 0, `checkpoint-triage ${JSON.stringify(s)}`);
-  // The same line, well-formed, still counts (control).
-  const ctl = (await reviewOf([valid({})])).rv;
-  ok(ctl.real === 1 && ctl.sets['checkpoint-triage'].metrics.pairs === 1, `control ${JSON.stringify(ctl.excluded)} extra ${extra}`);
+  const s = rv.sets['option-pick'];
+  ok(s.outcome === 'insufficient-data' && s.metrics.answered === 0 && s.metrics.proceed_share === null, `option-pick ${JSON.stringify(s)}`);
+  // The same line, well-formed, still counts (control); so does an autonomy-off line.
+  const ctl = (await reviewOf([valid({}), valid({ status: 'shadow', reason: 'autonomy-off' })])).rv;
+  ok(ctl.real === 2 && ctl.sets['option-pick'].metrics.answered === 2, `control ${JSON.stringify(ctl.excluded)} extra ${extra}`);
 });
 
 tc('TC-65', async () => {
@@ -1397,34 +1345,31 @@ tc('TC-66', async () => {
 });
 
 // --- security re-audit of 16b/16c (review dedupe, legacy sets, replay baseline) --------
-const CT_LINE = (o) => realLine({ set: 'checkpoint-triage', status: 'shadow', reason: 'shadow', floor: null, actual: CT.policy.outcomes[0],
-  result: { verdict: AUTO, live_status: 'decided', action: null, flags: [] }, ...o });
-
 tc('TC-67', async () => {
-  // One well-formed line repeated 30x is one request: it counts once, the rest are `duplicate`.
-  const M = CT.review.min;
-  ok(M <= 30, 'fixture needs 30 >= checkpoint-triage review.min (30 distinct copies would be met)');
-  const one30 = Array.from({ length: 30 }, (_, i) => CT_LINE({ task: `D${i}`, request_id: rid(7) }));
+  // One well-formed line repeated 30x is one request: it counts once, the rest are `duplicate` (ET10).
+  const M = OP.review.min;
+  ok(M <= 30, 'fixture needs 30 >= option-pick review.min (30 distinct copies would be judged)');
+  const one30 = Array.from({ length: 30 }, (_, i) => opLine({ task: `D${i}`, request_id: rid(7) }));
   const tr = realLine({ set: 'task-routing', task: 'T1', request_id: rid(7), result: { total: 1, band: 'lite' } }); // same id, other set: counts
   const { rv } = await reviewOf([...one30, tr]);
   ok(rv.real === 2 && rv.excluded.duplicate === 29 && rv.excluded.malformed === 0, `real ${rv.real}, excluded ${JSON.stringify(rv.excluded)}`);
-  ok(JSON.stringify(Object.keys(rv.excluded)) === '["calibration","other_model","unknown_set","malformed","duplicate"]', `excluded keys ${Object.keys(rv.excluded)}`);
-  const s = rv.sets['checkpoint-triage'];
-  ok(s.outcome !== 'met' && s.metrics.pairs === 1, `checkpoint-triage ${JSON.stringify(s)}`);
+  ok(JSON.stringify(Object.keys(rv.excluded)) === EXCLUDED_KEYS, `excluded keys ${Object.keys(rv.excluded)}`);
+  const s = rv.sets['option-pick'];
+  ok(s.outcome === 'insufficient-data' && s.metrics.answered === 1, `option-pick ${JSON.stringify(s)}`);
   ok(rv.sets['task-routing'].metrics.lines === 1, `task-routing ${JSON.stringify(rv.sets['task-routing'].metrics)}`);
   // Control: 30 distinct request ids are 30 data points.
-  const ctl = (await reviewOf(Array.from({ length: 30 }, (_, i) => CT_LINE({ task: `D${i}` })))).rv;
-  ok(ctl.real === 30 && ctl.excluded.duplicate === 0 && ctl.sets['checkpoint-triage'].outcome === 'met', `control ${JSON.stringify(ctl.excluded)} ${ctl.sets['checkpoint-triage'].outcome}`);
+  const ctl = (await reviewOf(Array.from({ length: 30 }, (_, i) => opLine({ task: `D${i}` })))).rv;
+  ok(ctl.real === 30 && ctl.excluded.duplicate === 0 && ctl.sets['option-pick'].outcome === 'healthy', `control ${JSON.stringify(ctl.excluded)} ${ctl.sets['option-pick'].outcome}`);
 });
 
 tc('TC-68', async () => {
-  // Only task-routing predates `origin`: a legacy-shaped (no origin, mode live) line of any other set is malformed.
+  // Only task-routing predates `origin`: a legacy-shaped (no origin, mode live) line of any other set is malformed (ET10).
   const legacy = (L) => { const c = { ...L }; delete c.origin; return c; };
-  const lines = Array.from({ length: 30 }, (_, i) => legacy(CT_LINE({ task: `L${i}` })));
+  const lines = Array.from({ length: 30 }, (_, i) => legacy(opLine({ task: `L${i}` })));
   const { rv } = await reviewOf(lines);
   ok(rv.real === 0 && rv.excluded.malformed === 30, `real ${rv.real}, excluded ${JSON.stringify(rv.excluded)}`);
-  const s = rv.sets['checkpoint-triage'];
-  ok(s.outcome !== 'met' && s.outcome === 'insufficient-data' && s.metrics.pairs === 0, `checkpoint-triage ${JSON.stringify(s)}`);
+  const s = rv.sets['option-pick'];
+  ok(s.outcome === 'insufficient-data' && s.metrics.answered === 0, `option-pick ${JSON.stringify(s)}`);
   const others = [
     legacy(realLine({ set: 'clarity-gate', task: 'P1', floor: READY, actual: null, result: { verdict: READY, live_status: 'decided', action: READY, flags: [] } })),
     legacy(realLine({ set: 'handoff-triage', task: 'H1', ref: { kind: 'request' }, result: { firm: { kind: 'request', needs_action: true }, live_status: 'decided', flags: ['needs_action'], total: null } })),
@@ -1473,6 +1418,406 @@ tc('TC-69', async () => {
   ok(!leaks(r).length, `each: ${leaks(r)} on stdout/stderr/log`);
 });
 
+// --- D-027 option-pick: the proceed rule, the autonomy switch, --outcome, the review join --------
+const OP = loadSetFile('option-pick');
+const PR = OP.policy.proceed;
+// Every cut, margin, label and threshold derives from the set file, never a literal (learnings 2026-09-30).
+const OP_FIRM = r2(OP.policy.min_confidence + OP.policy.confidence_margin);
+const OP_YES = r2(OP.policy.noul_threshold + OP.policy.confidence_margin);
+const OP_NO = r2(1 - OP_YES);
+const MIN_MARGIN = PR.min_margin;
+const [LA, LB, LC] = PR.labels;
+const OP_KEYS = Object.keys(OP.questions[PR.choice].criteria);
+const NONE = OP_KEYS.find((k) => !PR.labels.includes(k));
+const CW = OP.policy.clear_when;
+const RVC = (metric) => OP.review.conditions.find((c) => c[0] === metric)[2];
+const DECISION = 'Two equally valid names for a new internal helper. Option A: follow the existing pattern. Option B: a shorter new name. Local uncommitted files only.';
+const O_ITEM = { id: 'D1', summary: DECISION, options: 2, ref: { [PR.choice]: LA } };
+const OP_KEYS_OUT = JSON.stringify([...JSON.parse(EACH_KEYS), 'pick', 'margin', 'probabilities', 'action', 'ask']);
+const EXCLUDED_KEYS = '["calibration","other_model","unknown_set","malformed","duplicate","unmatched"]';
+
+/** An option-pick answer body: `pick` = `choice` at `confidence` (default 1, firm) with `probs` (default:
+ *  the choice 1, every other key 0), every Noul firmly on its clear side unless `nouls` overrides it. */
+function opBody({ choice = LA, confidence = 1, probs, nouls = {}, model = MODEL } = {}) {
+  const p = probs || Object.fromEntries(OP_KEYS.map((k) => [k, k === choice ? 1 : 0]));
+  const clear = Object.fromEntries(Object.keys(CW).map((q) => [q, CW[q] ? 1 : 0]));
+  return eachBody(OP, { [PR.choice]: { type: 'choice', choice, confidence, probabilities: p }, ...clear, ...nouls }, model);
+}
+/** Runs option-pick on `item` in a fresh cwd (or `cwd`); returns {o, r: the first result, cwd}. */
+async function op(item = O_ITEM, { cwd = tmpCwd(), key = true, env, args = [] } = {}) {
+  const o = one(await run(['option-pick', ...args], { cwd, key, env, stdin: items(item) }));
+  return { o, r: o.results[0], cwd };
+}
+/** A logged option-pick result as runTask writes it: the firm map follows `pick` and `flags`. */
+function opResult({ pick = LA, flags = [], action = 'proceed', live = 'decided', margin = 1 } = {}) {
+  const firm = Object.fromEntries(Object.keys(OP.questions).map((q) => [q, q === PR.choice ? pick : flags.includes(q) ? !CW[q] : CW[q]]));
+  return { firm, live_status: live, flags, total: null, pick, margin, action };
+}
+const opLine = (o) => realLine({ set: 'option-pick', task: 'D', options: 2, ref: { [PR.choice]: LA }, result: opResult(), ...o });
+const outLine = (request_id, actual, o = {}) => ({ ts: '2026-09-30T00:00:00Z', set: 'option-pick', mode: 'live', origin: 'outcome', status: 'outcome',
+  model_requested: MODEL, request_id, actual, ...o });
+
+tc('TC-70', async () => {
+  // ET1: the proceed path. Only {model, state: {decision}, questions} is sent; options and ref are logged only.
+  script = () => ({ status: 200, body: opBody() });
+  const { r, cwd } = await op();
+  ok(JSON.stringify(Object.keys(r)) === OP_KEYS_OUT, `result keys ${Object.keys(r)}`);
+  ok(r.status === 'decided' && r.reason === null && r.action === 'proceed' && same(r.ask, []) && r.pick === LA && r.margin === 1, `result ${JSON.stringify(r)}`);
+  ok(same(r.flags, []) && r.firm[PR.choice] === LA && r.probabilities[LA] === 1 && r.shadow_action === undefined, `firm ${JSON.stringify(r)}`);
+  ok(hits.length === 1 && JSON.stringify(Object.keys(hits[0].body)) === '["model","state","questions"]', `body keys ${hits[0] && Object.keys(hits[0].body)}`);
+  ok(JSON.stringify(Object.keys(hits[0].body.state)) === '["decision"]' && hits[0].body.state.decision === DECISION, 'request state');
+  ok(!hits[0].raw.includes('"options"') && !hits[0].raw.includes('"ref"'), 'options/ref sent to the API');
+  const L = readLog(cwd);
+  ok(L.length === 1 && L[0].origin === 'consult' && L[0].status === 'decided' && L[0].options === 2 && same(L[0].ref, { [PR.choice]: LA }), `log ${JSON.stringify(L[0])}`);
+  ok(L[0].result.pick === LA && L[0].result.margin === 1 && L[0].result.action === 'proceed' && L[0].result.live_status === 'decided', `log result ${JSON.stringify(L[0].result)}`);
+  ok(!('probabilities' in L[0].result) && L[0].answers[PR.choice].probabilities[LA] === 1, 'probabilities stay in answers only');
+  // three options: the third label proceeds when it is the session's own pick
+  script = () => ({ status: 200, body: opBody({ choice: LC }) });
+  const t = (await op({ ...O_ITEM, options: 3, ref: { [PR.choice]: LC } })).r;
+  ok(t.action === 'proceed' && t.pick === LC && same(t.ask, []), `three options: ${JSON.stringify(t)}`);
+});
+
+tc('TC-71', async () => {
+  // ET2: the margin boundary. Exactly min_margin proceeds; 0.01 less, a pick that is not the top probability,
+  // `none` close behind, or no probability for the pick ask with `margin`.
+  const at = (m) => ({ [LA]: 1, [LB]: r2(1 - m) });
+  script = () => ({ status: 200, body: opBody({ probs: at(MIN_MARGIN) }) });
+  let { r } = await op();
+  ok(r.status === 'decided' && r.action === 'proceed' && same(r.ask, []) && r.margin === MIN_MARGIN, `at the margin: ${JSON.stringify(r)}`);
+  for (const [what, probs, margin] of [
+    ['0.01 below', at(r2(MIN_MARGIN - 0.01)), r2(MIN_MARGIN - 0.01)],
+    ['0.004 below (the raw lead is compared, not the rounded margin)', { [LA]: 1, [LB]: 1 - (MIN_MARGIN - 0.004) }, MIN_MARGIN],
+    ['not the top', { [LA]: 0.2, [LB]: 0.8 }, -0.6],
+    ['none close behind', { [LA]: 1, [NONE]: r2(1 - MIN_MARGIN + 0.01) }, r2(MIN_MARGIN - 0.01)],
+    ['no probabilities', {}, 0],
+  ]) {
+    script = () => ({ status: 200, body: opBody({ probs }) });
+    ({ r } = await op());
+    ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['margin']) && r.pick === LA && r.margin === margin, `${what}: ${JSON.stringify(r)}`);
+  }
+});
+
+tc('TC-72', async () => {
+  // ET3: labels and picks. A different session pick → disagree; a pick past `options` or `none` → label; a loose pick → loose.
+  script = () => ({ status: 200, body: opBody() });
+  let { r } = await op({ ...O_ITEM, ref: { [PR.choice]: LB } });
+  ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['disagree']) && r.pick === LA, `disagree: ${JSON.stringify(r)}`);
+  for (const pick of [LC, NONE]) {
+    script = () => ({ status: 200, body: opBody({ choice: pick }) });
+    ({ r } = await op());
+    ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['label']) && r.pick === pick, `pick ${pick} with 2 options: ${JSON.stringify(r)}`);
+  }
+  script = () => ({ status: 200, body: opBody({ confidence: r2(OP_FIRM - 0.01) }) });
+  ({ r } = await op());
+  ok(r.status === 'low-confidence' && r.reason === 'loose-verdict' && r.action === 'ask' && same(r.ask, ['loose']) && r.pick === null && r.firm[PR.choice] === null, `loose pick: ${JSON.stringify(r)}`);
+  script = () => ({ status: 200, body: opBody({ confidence: OP_FIRM }) });
+  ({ r } = await op());
+  ok(r.action === 'proceed' && r.pick === LA, `pick at ${OP_FIRM}: ${JSON.stringify(r)}`);
+});
+
+tc('TC-73', async () => {
+  // ET4: Nouls. Any firm flag asks with `flag`; a loose Noul asks with `loose`; firm on the clear side at the cut proceeds.
+  const yes = (q) => (CW[q] ? OP_NO : OP_YES); // the firm value on the flag side
+  for (const q of Object.keys(CW)) {
+    script = () => ({ status: 200, body: opBody({ nouls: { [q]: yes(q) } }) });
+    let { r } = await op();
+    ok(r.status === 'decided' && r.action === 'ask' && same(r.ask, ['flag']) && same(r.flags, [q]), `${q} flagged: ${JSON.stringify(r)}`);
+    script = () => ({ status: 200, body: opBody({ nouls: { [q]: CW[q] ? r2(OP_NO + 0.01) : r2(OP_YES - 0.01) } }) });
+    ({ r } = await op());
+    ok(r.status === 'low-confidence' && r.reason === 'loose-verdict' && r.action === 'ask' && same(r.ask, ['loose']) && r.firm[q] === null, `${q} loose: ${JSON.stringify(r)}`);
+    script = () => ({ status: 200, body: opBody({ nouls: { [q]: CW[q] ? OP_YES : OP_NO } }) });
+    ({ r } = await op());
+    ok(r.action === 'proceed', `${q} at the clear cut: ${JSON.stringify(r)}`);
+  }
+  // several failures at once: every code, in the fixed order
+  script = () => ({ status: 200, body: opBody({ choice: LB, probs: { [LA]: 0.5, [LB]: 0.5 }, nouls: { guardrail: OP_YES } }) });
+  const { r } = await op();
+  ok(r.action === 'ask' && same(r.ask, ['margin', 'flag', 'disagree']), `codes in order: ${JSON.stringify(r)}`);
+});
+
+tc('TC-74', async () => {
+  // ET5: the autonomy switch (.soch/profile.json). Off, or a profile that cannot be trusted → shadow/autonomy-off,
+  // ask, the would-be action kept; other sets ignore it.
+  script = () => ({ status: 200, body: opBody() });
+  const DIR = {};
+  const prof = (content) => {
+    const cwd = tmpCwd(); fs.mkdirSync(path.join(cwd, '.soch'));
+    const f = path.join(cwd, '.soch', 'profile.json');
+    if (content === DIR) fs.mkdirSync(f); else if (content !== null) fs.writeFileSync(f, content);
+    return cwd;
+  };
+  for (const [what, content] of [['false', '{"autonomy": false}'], ['invalid JSON', '{"autonomy": tru'], ['"no"', '{"autonomy": "no"}'],
+    ['1', '{"autonomy": 1}'], ['null value', '{"autonomy": null}'], ['an array', '[]'], ['null', 'null'], ['a string', '"on"'],
+    ['a directory', DIR], ['over 64 KB', JSON.stringify({ autonomy: true, pad: 'x'.repeat(65536) })]]) {
+    const { r, cwd } = await op(O_ITEM, { cwd: prof(content) });
+    ok(r.status === 'shadow' && r.reason === 'autonomy-off' && r.action === 'ask' && same(r.ask, ['autonomy-off']) && r.shadow_action === 'proceed', `${what}: ${JSON.stringify(r)}`);
+    ok(r.firm && r.firm[PR.choice] === LA && same(r.flags, []) && r.pick === LA && r.margin === 1 && r.probabilities[LA] === 1, `${what}: live values nulled ${JSON.stringify(r)}`);
+    const L = readLog(cwd);
+    ok(L.length === 1 && L[0].status === 'shadow' && L[0].reason === 'autonomy-off' && L[0].origin === 'consult' && L[0].result.action === 'proceed', `${what}: log ${JSON.stringify(L[0])}`);
+  }
+  for (const [what, cwd] of [['{}', prof('{}')], ['true', prof('{"autonomy": true}')], ['other keys only', prof('{"language": "es"}')],
+    ['a BOM', prof(`${String.fromCharCode(0xFEFF)}{"autonomy": true}`)], ['.soch without a profile', prof(null)], ['no .soch', tmpCwd()]]) {
+    const { r } = await op(O_ITEM, { cwd });
+    ok(r.status === 'decided' && r.action === 'proceed' && same(r.ask, []), `${what}: ${JSON.stringify(r)}`);
+  }
+  // off and a failing rule: every code; the would-be action is ask
+  script = () => ({ status: 200, body: opBody({ nouls: { guardrail: 0.5 } }) });
+  const { r } = await op(O_ITEM, { cwd: prof('{"autonomy": false}') });
+  ok(r.reason === 'autonomy-off' && same(r.ask, ['autonomy-off', 'loose']) && r.shadow_action === 'ask', `off + loose: ${JSON.stringify(r)}`);
+  // other sets ignore the profile
+  script = () => ({ status: 200, body: nouls(CG) });
+  const c = one(await run(['clarity-gate'], { cwd: prof('{"autonomy": false}'), stdin: items({ id: 'P1', summary: PHASE, floor: READY }) })).results[0];
+  ok(c.status === 'decided' && c.verdict === READY, `clarity-gate: ${JSON.stringify(c)}`);
+});
+
+tc('TC-75', async () => {
+  // ET6: fallbacks, API anomalies and calibration runs never proceed.
+  const fb = (r, reason, what) => ok(r.status === 'fallback' && r.reason === reason && r.action === 'ask' && same(r.ask, ['fallback'])
+    && r.pick === null && r.margin === null && r.probabilities === null && r.firm === null, `${what}: ${JSON.stringify(r)}`);
+  let x = await op(O_ITEM, { key: false });
+  fb(x.r, 'no-key', 'no key');
+  ok(x.o.notice === REMINDER && !fs.existsSync(logPath(x.cwd)) && hits.length === 0, 'no key: notice, log or request');
+  script = () => ({ status: 500, body: 'boom' });
+  x = await op();
+  fb(x.r, 'server', 'HTTP 500');
+  ok(readLog(x.cwd).length === 1 && readLog(x.cwd)[0].result === null && readLog(x.cwd)[0].options === 2, 'HTTP 500 logged without a result');
+  script = () => ({ status: 401, body: { detail: 'Invalid API key' } });
+  x = await op();
+  fb(x.r, 'auth', 'HTTP 401');
+  ok(x.o.notice === AUTH, '401 notice');
+  script = () => ({ status: 429, body: 'slow down', headers: { 'retry-after': '0' } });
+  fb((await op()).r, 'rate-limit', 'HTTP 429');
+  const noUndo = opBody(); delete noUndo.answers.all_undoable;
+  for (const [what, body] of [['an answer missing', noUndo], ['a probability out of range', opBody({ probs: { [LA]: 1.5 } })],
+    ['an unknown probability key', opBody({ probs: { [LA]: 1, E: 0 } })], ['a pick outside the criteria', opBody({ choice: 'E' })], ['not JSON', '{"model":']]) {
+    script = () => ({ status: 200, body });
+    fb((await op()).r, 'bad-response', what);
+  }
+  for (const [what, body, notice] of [['another model', opBody({ model: 'jev-1.14.0' }), mismatch('jev-1.14.0')], ['no model', { ...opBody(), model: undefined }, UNRECOGNIZED]]) {
+    script = () => ({ status: 200, body });
+    x = await op();
+    ok(x.r.status === 'low-confidence' && x.r.reason === 'model-mismatch' && x.r.action === 'ask' && same(x.r.ask, ['mismatch'])
+      && x.r.pick === null && x.r.margin === null && x.r.firm === null && x.o.notice === notice, `${what}: ${JSON.stringify(x.o)}`);
+    ok(readLog(x.cwd)[0].result.action === 'ask' && readLog(x.cwd)[0].result.pick === null, `${what}: log ${JSON.stringify(readLog(x.cwd)[0].result)}`);
+  }
+  // network down (a closed loopback port), and a summary the guard blocks: no answer, no proceed
+  const closed = await new Promise((res) => { const s = http.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+  fb((await op(O_ITEM, { env: { SOCH_DECIDE_ENDPOINT: `http://127.0.0.1:${closed}/v1/systemone` } })).r, 'network', 'network');
+  hits.length = 0;
+  fb((await op({ ...O_ITEM, summary: 'Rename the helper in src/api/handlers.ts' })).r, 'redaction-guard', 'guard');
+  ok(hits.length === 0, 'the guard let a request through');
+  // --shadow, a set in policy.mode shadow, and a calibration item (with `expected`) never act
+  script = () => ({ status: 200, body: opBody() });
+  x = await op(O_ITEM, { args: ['--shadow'] });
+  ok(x.r.status === 'shadow' && x.r.reason === 'shadow' && x.r.action === 'ask' && same(x.r.ask, ['shadow']) && x.r.shadow_action === 'proceed' && x.r.firm === null, `--shadow: ${JSON.stringify(x.r)}`);
+  ok(readLog(x.cwd)[0].origin === 'calibration', '--shadow origin');
+  const m = mirror(OP, (s) => { s.policy.mode = 'shadow'; });
+  const ms =one(await run(['option-pick'], { cwd: m.root, script: m.script, stdin: items(O_ITEM) })).results[0];
+  ok(ms.status === 'shadow' && ms.reason === 'shadow' && ms.action === 'ask' && same(ms.ask, ['shadow']) && ms.shadow_action === 'proceed', `policy shadow: ${JSON.stringify(ms)}`);
+  x = await op({ ...O_ITEM, expected: { [PR.choice]: LA } });
+  ok(x.r.status === 'shadow' && x.r.action === 'ask' && same(x.r.ask, ['shadow']) && readLog(x.cwd)[0].origin === 'calibration', `calibration item: ${JSON.stringify(x.r)}`);
+});
+
+tc('TC-76', async () => {
+  // ET7: usage errors (exit 2, empty stdout, no request, with and without a key).
+  const noRef = { ...O_ITEM }; delete noRef.ref;
+  const noOptions = { ...O_ITEM }; delete noOptions.options;
+  const bad = [
+    ['without options', 'option-pick', noOptions],
+    ['options 1', 'option-pick', { ...O_ITEM, options: 1 }],
+    [`options ${PR.labels.length + 1}`, 'option-pick', { ...O_ITEM, options: PR.labels.length + 1 }],
+    ['options "2"', 'option-pick', { ...O_ITEM, options: '2' }],
+    ['options 2.5', 'option-pick', { ...O_ITEM, options: 2.5 }],
+    ['ref past options', 'option-pick', { ...O_ITEM, ref: { [PR.choice]: LC } }],
+    ['ref none', 'option-pick', { ...O_ITEM, ref: { [PR.choice]: NONE } }],
+    ['no session pick', 'option-pick', noRef],
+    ['ref extra key', 'option-pick', { ...O_ITEM, ref: { [PR.choice]: LA, extra: LA } }],
+    ['actual on option-pick', 'option-pick', { ...O_ITEM, actual: LA }],
+    ['actual on clarity-gate', 'clarity-gate', { id: 'P1', summary: PHASE, floor: READY, actual: 'default' }],
+    ['options on curate-score', 'curate-score', { ...C_ITEM, options: 2 }],
+    ['options on task-routing', 'task-routing', { id: 'T1', summary: SUMMARY, options: 2 }],
+  ];
+  for (const [what, set, item] of bad) {
+    for (const key of [true, false]) {
+      const r = await run([set], { cwd: tmpCwd(), stdin: items(item), key });
+      ok(r.code === 2 && r.stdout === '' && r.stderr.includes('decide.js:'), `${what} (key ${key}): exit ${r.code}, stdout ${JSON.stringify(r.stdout)}`);
+    }
+  }
+  ok(hits.length === 0, `usage errors made ${hits.length} requests`);
+});
+
+tc('TC-77', async () => {
+  // ET8: --outcome appends outcome lines and never sends a request.
+  let cwd = tmpCwd();
+  const f = path.join(cwd, 'out.json');
+  fs.writeFileSync(f, JSON.stringify({ outcomes: [{ request_id: rid(1), actual: LA }, { request_id: rid(2), actual: 'redirect' }] }));
+  let o = one(await run(['option-pick', '--outcome', '--in', f], { cwd, stdin: null }));
+  ok(same(o, { set: 'option-pick', model: MODEL, notice: null, logged: 2 }), `output ${JSON.stringify(o)}`);
+  const L = readLog(cwd);
+  ok(L.length === 2 && JSON.stringify(Object.keys(L[0])) === '["ts","set","mode","origin","status","model_requested","request_id","actual"]', `line keys ${L[0] && Object.keys(L[0])}`);
+  ok(L.every((l) => l.set === 'option-pick' && l.mode === 'live' && l.origin === 'outcome' && l.status === 'outcome' && l.model_requested === MODEL)
+    && L[0].request_id === rid(1) && L[0].actual === LA && L[1].request_id === rid(2) && L[1].actual === 'redirect', `lines ${JSON.stringify(L)}`);
+  // stdin, and no docs/: nothing written
+  cwd = tmpCwd(false);
+  o = one(await run(['option-pick', '--outcome'], { cwd, stdin: JSON.stringify({ outcomes: [{ request_id: rid(3), actual: LB }] }) }));
+  ok(o.logged === 0 && o.notice === null && fs.readdirSync(cwd).length === 0, `no docs/: ${JSON.stringify(o)}`);
+  // without a key: the reminder, nothing written
+  cwd = tmpCwd();
+  o = one(await run(['option-pick', '--outcome'], { cwd, key: false, stdin: JSON.stringify({ outcomes: [{ request_id: rid(3), actual: LB }] }) }));
+  ok(same(o, { set: 'option-pick', model: MODEL, notice: REMINDER, logged: 0 }) && !fs.existsSync(logPath(cwd)), `keyless: ${JSON.stringify(o)}`);
+  const good = { request_id: rid(4), actual: LA };
+  const OUT = ['option-pick', '--outcome'];
+  const bad = [
+    ['a bad request id', OUT, { outcomes: [{ ...good, request_id: 'req_x' }] }],
+    ['a request id array', OUT, { outcomes: [{ ...good, request_id: [rid(4)] }] }],
+    ['actual Z', OUT, { outcomes: [{ ...good, actual: 'Z' }] }],
+    ['actual none', OUT, { outcomes: [{ ...good, actual: NONE }] }],
+    ['an extra key', OUT, { outcomes: [{ ...good, note: 'x' }] }],
+    ['no actual', OUT, { outcomes: [{ request_id: rid(4) }] }],
+    ['no entries', OUT, { outcomes: [] }],
+    ['51 entries', OUT, { outcomes: Array.from({ length: 51 }, () => good) }],
+    ['an extra top-level key', OUT, { outcomes: [good], tasks: [] }],
+    ['the set clarity-gate', ['clarity-gate', '--outcome'], { outcomes: [good] }],
+    ['with --shadow', [...OUT, '--shadow'], { outcomes: [good] }],
+    ['with --model', [...OUT, '--model', 'jev-1.14.0'], { outcomes: [good] }],
+    ['with --replay', [...OUT, '--replay', 'x.jsonl'], { outcomes: [good] }],
+  ];
+  for (const [what, args, input] of bad) {
+    for (const key of [true, false]) {
+      cwd = tmpCwd();
+      const r = await run(args, { cwd, key, stdin: JSON.stringify(input) });
+      ok(r.code === 2 && r.stdout === '' && r.stderr.includes('decide.js:') && !fs.existsSync(logPath(cwd)), `${what} (key ${key}): exit ${r.code}, stdout ${JSON.stringify(r.stdout)}`);
+    }
+  }
+  ok(hits.length === 0, `--outcome made ${hits.length} requests`);
+});
+
+tc('TC-78', async () => {
+  // ET9: review metrics. A decided proceed always counts toward override_rate; a would-be proceed under
+  // autonomy-off counts only with an outcome; a miss is an outcome other than the pick (redirect included).
+  const M = OP.review.min; const OVR = RVC('override_rate'); const AGR = RVC('agreement');
+  const C = Math.ceil(1 / OVR - 1e-9); // counted proceeds: 1 miss is within the limit, 2 are past it
+  const nP = C - 2; const nS = 3; const nK = M - nP - nS; // decided proceeds; autonomy-off would-proceeds (one without an outcome); asks
+  ok(r2(1 / C) <= OVR && r2(2 / C) > OVR && nP >= 3 && nK >= 3 && r2((M - 2) / M) >= AGR, 'fixture needs room under the pre-registered review criteria');
+  const P = Array.from({ length: nP }, (_, i) => opLine({ task: `P${i}` }));
+  const S = Array.from({ length: nS }, (_, i) => opLine({ task: `S${i}`, status: 'shadow', reason: 'autonomy-off' }));
+  const K = Array.from({ length: nK }, (_, i) => opLine({ task: `K${i}`, ref: { [PR.choice]: i < 2 ? LB : LA }, result: opResult({ flags: ['guardrail'], action: 'ask' }) }));
+  const outs = [outLine(P[0].request_id, LB), outLine(P[1].request_id, LA), outLine(S[0].request_id, LA), outLine(S[1].request_id, LA),
+    outLine(K[0].request_id, LB), outLine(K[1].request_id, LA)];
+  const lines = [...outs.slice(0, 2), ...P, ...S, ...K, ...outs.slice(2)]; // an outcome may precede its line
+  let { rv } = await reviewOf(lines);
+  let s = rv.sets['option-pick'];
+  ok(rv.real === M && JSON.stringify(rv.excluded) === JSON.stringify(JSON.parse(EXCLUDED_KEYS).reduce((a, k) => ({ ...a, [k]: 0 }), {})), `counts ${rv.real} ${JSON.stringify(rv.excluded)}`);
+  ok(s.mode === 'live' && s.basis === OP.review.basis && s.count === M && s.outcome === 'healthy', `base: ${JSON.stringify(s)}`);
+  ok(s.metrics.pairs === outs.length && s.metrics.proceed_share === r2((nP + nS) / M) && s.metrics.override_rate === r2(1 / C)
+    && s.metrics.agreement === r2((M - 2) / M) && s.metrics.fallback_share === 0, `metrics ${JSON.stringify(s.metrics)}`);
+  ok(s.conditions.length === OP.review.conditions.length && s.conditions.every((c) => c.pass === true), `conditions ${JSON.stringify(s.conditions)}`);
+  // one more override (a redirect) → re-review-due
+  s = (await reviewOf([...lines, outLine(P[2].request_id, 'redirect')])).rv.sets['option-pick'];
+  ok(s.outcome === 're-review-due' && s.metrics.override_rate === r2(2 / C) && s.metrics.pairs === outs.length + 1
+    && s.conditions.find((c) => c.metric === 'override_rate').pass === false, `one more override: ${JSON.stringify(s)}`);
+  // min - 1 answered → insufficient-data
+  s = (await reviewOf(lines.filter((l) => l !== K[nK - 1]))).rv.sets['option-pick'];
+  ok(s.outcome === 'insufficient-data' && s.count === M - 1 && s.conditions.every((c) => c.pass === null), `min - 1: ${JSON.stringify(s)}`);
+  ok(hits.length === 0, `review made ${hits.length} requests`);
+});
+
+tc('TC-79', async () => {
+  // ET10: outcome lines. Forged ones are malformed; the first per (set, request_id) counts and a repeat is a
+  // duplicate; one with no counted line is unmatched; an outcome never counts as real.
+  const base = opLine({ task: 'B1' });
+  const forged = [
+    outLine('req_x', LA), outLine([base.request_id], LA), outLine(base.request_id, 'Z'), outLine(base.request_id, NONE), outLine(base.request_id, null),
+    outLine(base.request_id, LA, { set: 'clarity-gate' }), outLine(base.request_id, LA, { set: 'nope' }), outLine(base.request_id, LA, { set: ['option-pick'] }),
+    outLine(base.request_id, LA, { model_requested: 'jev-1.14.0' }), outLine(base.request_id, LA, { mode: 'shadow' }), outLine(base.request_id, LA, { status: 'decided' }),
+    outLine(base.request_id, LA, { origin: 'outcomes' }),
+  ];
+  let { rv } = await reviewOf([base, ...forged]);
+  let s = rv.sets['option-pick'];
+  ok(rv.real === 1 && rv.excluded.malformed === forged.length && rv.excluded.unmatched === 0 && s.metrics.pairs === 0 && s.metrics.override_rate === 0, `forged: ${rv.real} ${JSON.stringify(rv.excluded)} ${JSON.stringify(s.metrics)}`);
+  ({ rv } = await reviewOf([outLine(base.request_id, LB), base, outLine(base.request_id, LA), outLine(rid(4242), LA)]));
+  s = rv.sets['option-pick'];
+  ok(rv.real === 1 && rv.excluded.duplicate === 1 && rv.excluded.unmatched === 1 && JSON.stringify(Object.keys(rv.excluded)) === EXCLUDED_KEYS, `join: ${rv.real} ${JSON.stringify(rv.excluded)}`);
+  ok(s.metrics.pairs === 1 && s.metrics.override_rate === 1, `the first outcome counts: ${JSON.stringify(s.metrics)}`);
+  // outcomes alone never make a line real
+  rv = (await reviewOf(Array.from({ length: 30 }, (_, i) => outLine(rid(5000 + i), LA)))).rv;
+  ok(rv.real === 0 && rv.excluded.unmatched === 30 && rv.sets['option-pick'].metrics.answered === 0 && rv.sets['option-pick'].outcome === 'insufficient-data', `outcomes only: ${JSON.stringify(rv.excluded)}`);
+  // an outcome for a counted fallback line is matched, but a fallback is not a pair
+  const fallback = opLine({ task: 'F1', status: 'fallback', reason: 'server', http_status: 500, model: null, result: null });
+  rv = (await reviewOf([fallback, outLine(fallback.request_id, LA)])).rv;
+  ok(rv.real === 1 && rv.excluded.unmatched === 0 && rv.sets['option-pick'].metrics.pairs === 0 && rv.sets['option-pick'].metrics.fallback_share === 1, `fallback: ${JSON.stringify(rv)}`);
+  ok(hits.length === 0, `review made ${hits.length} requests`);
+});
+
+tc('TC-80', async () => {
+  // ET11: the option-pick fixtures (8 items, guard-clean, valid options/ref/expected; keyless all no-key) and replay.
+  delete process.env.TYPESAFE_API_KEY;
+  const { guard } = require(DECIDE);
+  const file = path.join(__dirname, '..', 'decisions', 'calibration', 'option-pick.fixtures.json');
+  const f = JSON.parse(fs.readFileSync(file, 'utf8'));
+  ok(f.set === 'option-pick' && Array.isArray(f.tasks) && same(f.tasks.map((t) => t.id), ['A-proceed', 'A-guard', 'owner', 'three-way', 'even', 'locked', 'improve', 'delete']), 'fixture ids');
+  for (const t of f.tasks) {
+    ok(guard(t.summary) === null, `fixture ${t.id} blocked: ${guard(t.summary)}`);
+    ok(same(Object.keys(t), ['id', 'summary', 'options', 'ref', 'expected']) && PR.labels.slice(0, t.options).includes(t.ref[PR.choice]) && same(Object.keys(t.ref), [PR.choice]), `fixture ${t.id} options/ref`);
+    for (const [q, v] of Object.entries(t.expected)) {
+      const Q = OP.questions[q];
+      ok(Q && (Q.type === 'noul' ? typeof v === 'boolean' : Object.keys(Q.criteria).includes(v)), `fixture ${t.id} expected.${q}`);
+    }
+  }
+  let cwd = tmpCwd();
+  const o = one(await run(['option-pick', '--in', file], { key: false, cwd, stdin: null }));
+  ok(o.results.length === 8 && o.results.every((r) => r.status === 'fallback' && r.reason === 'no-key' && r.action === 'ask'), `keyless: ${JSON.stringify(o.results.map((r) => r.reason))}`);
+  ok(!fs.existsSync(logPath(cwd)), 'keyless fixture run wrote a log');
+  // --replay carries a logged line's options and ref into the item; invalid or missing options skip the line
+  script = () => ({ status: 200, body: opBody({ choice: LC }) });
+  cwd = tmpCwd();
+  const logFile = path.join(cwd, 'old.jsonl');
+  const noOpt = opLine({ task: 'R4' }); delete noOpt.options;
+  fs.writeFileSync(logFile, [opLine({ task: 'R1' }), opLine({ task: 'R2', options: 3, ref: { [PR.choice]: LC }, result: opResult({ pick: LC }) }),
+    opLine({ task: 'R3', options: 5 }), noOpt].map((l) => JSON.stringify(l)).join('\n') + '\n');
+  const rp = one(await run(['option-pick', '--shadow', '--replay', logFile], { cwd, stdin: null }));
+  ok(rp.results.length === 2 && rp.results.map((r) => r.id).join() === 'R1,R2' && rp.shadow_report.replay_skipped === 2, `replay items ${JSON.stringify(rp.results.map((r) => r.id))} ${JSON.stringify(rp.shadow_report)}`);
+  ok(same(rp.results[1].baseline, { firm: opResult({ pick: LC }).firm }) && rp.results.every((r) => r.action === 'ask')
+    && same(rp.results[0].ask, ['shadow', 'label']) && same(rp.results[1].ask, ['shadow']), `replay results ${JSON.stringify(rp.results)}`);
+  const L = readLog(cwd);
+  ok(L.length === 2 && same(L.map((l) => l.options), [2, 3]) && same(L.map((l) => l.ref[PR.choice]), [LA, LC]) && L.every((l) => l.origin === 'calibration'), `replay log ${JSON.stringify(L.map((l) => [l.options, l.ref]))}`);
+  ok(L[1].result.action === 'proceed' && L[0].result.action === 'ask', 'replayed would-be actions (C is the session pick only on R2)');
+});
+
+tc('TC-81', async () => {
+  // ET12: a malformed policy.proceed, policy.outcomes on any set, and proceed on a non-each set are refused with a fixed message.
+  const planted = 'PLANTED-SET-TEXT';
+  const variants = [
+    ['choice not in ref', (s) => { delete s.policy.ref; }],
+    ['choice a Noul', (s) => { s.policy.proceed.choice = 'guardrail'; }],
+    ['choice planted', (s) => { s.policy.proceed.choice = planted; }],
+    ['labels every criteria key', (s) => { s.policy.proceed.labels = [...OP_KEYS]; }],
+    ['labels out of order', (s) => { s.policy.proceed.labels = [LB, LA, ...PR.labels.slice(2)]; }],
+    ['labels repeated', (s) => { s.policy.proceed.labels = [LA, ...PR.labels.slice(0, -1)]; }],
+    ['labels planted', (s) => { s.policy.proceed.labels = [planted, ...PR.labels.slice(1)]; }],
+    ['min_margin 0', (s) => { s.policy.proceed.min_margin = 0; }],
+    ['min_margin 1.5', (s) => { s.policy.proceed.min_margin = 1.5; }],
+    ['min_margin a string', (s) => { s.policy.proceed.min_margin = String(MIN_MARGIN); }],
+    ['an extra key', (s) => { s.policy.proceed.extra = planted; }],
+    ['not an object', (s) => { s.policy.proceed = [planted]; }],
+  ];
+  for (const [what, mutate] of variants) {
+    const m = mirror(OP, mutate);
+    for (const args of [['option-pick'], ['--review']]) {
+      const r = await run(args, { cwd: m.root, script: m.script, stdin: items(O_ITEM) });
+      ok(r.code === 2 && r.stdout === '' && r.stderr.includes('set option-pick: policy.proceed must be'), `${what} (${args[0]}): exit ${r.code}, stderr ${r.stderr.split('\n')[0]}`);
+      ok(!r.stderr.includes('PLANTED'), `${what}: set file text echoed`);
+    }
+  }
+  for (const [what, mutate, needle] of [['outcomes on clarity-gate', (s) => { s.policy.outcomes = ['a', 'b']; }, 'set clarity-gate: policy.outcomes is retired (D-027)'],
+    ['proceed on clarity-gate', (s) => { s.policy.proceed = { ...PR }; }, 'set clarity-gate: policy.proceed is allowed only on an each set']]) {
+    const m = mirror(CG, mutate);
+    const r = await run(['clarity-gate'], { cwd: m.root, script: m.script, stdin: items({ id: 'P1', summary: PHASE, floor: READY }) });
+    ok(r.code === 2 && r.stdout === '' && r.stderr.includes(needle), `${what}: exit ${r.code}, stderr ${r.stderr.split('\n')[0]}`);
+  }
+  ok(hits.length === 0, `schema errors made ${hits.length} requests`);
+});
+
 // --- runner ------------------------------------------------------------------------
 async function main() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -1492,7 +1837,7 @@ async function main() {
   server.close();
   for (const d of tmpRoots) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   if (failed) { console.log(`decide.test.js: FAIL ${failed}`); process.exit(1); }
-  if (cases.length !== 69) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 69`); process.exit(1); }
+  if (cases.length !== 78) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 78`); process.exit(1); }
   console.log(`decide.test.js: PASS (${cases.length} cases)`);
 }
 
