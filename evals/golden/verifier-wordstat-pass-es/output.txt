@@ -1,0 +1,11 @@
+Verifier model: claude-sonnet (ejemplo dorado)
+
+1. wordCount / topWords — nivel 4. `node -e` con 'b a b c' → [["b",2],["a",1],["c",1]]; wordCount('') → 0. PASS
+2. count — nivel 4. `node src/cli.js count sample.txt` → 11, sale con 0. PASS
+3. top — nivel 4. `node src/cli.js top sample.txt 2` → "the 3", "fox 2", sale con 0. PASS
+4. comando desconocido — nivel 4. `node src/cli.js nope` → línea de uso en stderr, sale con 1. PASS
+5. tests — nivel 4. test/words.test.js y test/top.test.js verifican ambas funciones y ambos comandos; `node --test` → 5 pass, 0 fail. PASS
+
+Sin bloqueantes. WARNING: ningún test cubre el orden alfabético de los empates en topWords.
+
+VERDICT: PASS

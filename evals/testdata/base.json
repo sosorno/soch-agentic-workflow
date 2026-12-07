@@ -1,0 +1,1176 @@
+{
+  "format": 2,
+  "complete": true,
+  "stopped": null,
+  "date": "2026-01-01T00:00:00.000Z",
+  "soch_version": "0.0.0-test",
+  "claude_version": "0.0.0 (test)",
+  "planned": {
+    "arms": [
+      {
+        "name": "opus",
+        "type": "model",
+        "model": "opus"
+      },
+      {
+        "name": "sonnet",
+        "type": "model",
+        "model": "sonnet"
+      }
+    ],
+    "cases": [
+      "kickoff-tally",
+      "cycle-kelvin",
+      "debug-median",
+      "verify-timer-fail",
+      "verify-tempconv-pass-es",
+      "x-cycle-6",
+      "x-debug-7",
+      "x-verify-8",
+      "x-kickoff-9",
+      "x-cycle-10"
+    ],
+    "repeat": 3,
+    "rerun_failed": false,
+    "budget_usd": 5,
+    "max_total_usd": 75,
+    "pinned_subagents": false,
+    "suite_sha256": "testdata-not-a-real-suite-sha256"
+  },
+  "arms": {
+    "opus": {
+      "type": "model",
+      "disabled": null,
+      "cases": {
+        "kickoff-tally": {
+          "kind": "kickoff",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 100,
+          "mean_cost_usd": 1
+        },
+        "cycle-kelvin": {
+          "kind": "cycle",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 100,
+          "mean_cost_usd": 1
+        },
+        "debug-median": {
+          "kind": "debug",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 100,
+          "mean_cost_usd": 1
+        },
+        "verify-timer-fail": {
+          "kind": "verify",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 100,
+          "mean_cost_usd": 1
+        },
+        "verify-tempconv-pass-es": {
+          "kind": "verify",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 100,
+          "mean_cost_usd": 1
+        },
+        "x-cycle-6": {
+          "kind": "cycle",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 100,
+          "mean_cost_usd": 1
+        },
+        "x-debug-7": {
+          "kind": "debug",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 100,
+          "mean_cost_usd": 1
+        },
+        "x-verify-8": {
+          "kind": "verify",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 100,
+          "mean_cost_usd": 1
+        },
+        "x-kickoff-9": {
+          "kind": "kickoff",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 100,
+          "mean_cost_usd": 1
+        },
+        "x-cycle-10": {
+          "kind": "cycle",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 100,
+              "cost_usd": 1,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 100,
+          "mean_cost_usd": 1
+        }
+      },
+      "summary": {
+        "runs": 30,
+        "valid_runs": 30,
+        "invalid_runs": 0,
+        "success_rate": 1,
+        "total_cost_usd": 30,
+        "total_seconds": 3000,
+        "mean_cost_usd_per_run": 1,
+        "mean_seconds_per_run": 100
+      }
+    },
+    "sonnet": {
+      "type": "model",
+      "disabled": null,
+      "cases": {
+        "kickoff-tally": {
+          "kind": "kickoff",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 60,
+          "mean_cost_usd": 0.4
+        },
+        "cycle-kelvin": {
+          "kind": "cycle",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 60,
+          "mean_cost_usd": 0.4
+        },
+        "debug-median": {
+          "kind": "debug",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 60,
+          "mean_cost_usd": 0.4
+        },
+        "verify-timer-fail": {
+          "kind": "verify",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 60,
+          "mean_cost_usd": 0.4
+        },
+        "verify-tempconv-pass-es": {
+          "kind": "verify",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 60,
+          "mean_cost_usd": 0.4
+        },
+        "x-cycle-6": {
+          "kind": "cycle",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 60,
+          "mean_cost_usd": 0.4
+        },
+        "x-debug-7": {
+          "kind": "debug",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": false,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [
+                "command node --test -> 0"
+              ],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 2,
+          "pass_rate": 0.6667,
+          "mean_seconds": 60,
+          "mean_cost_usd": 0.4
+        },
+        "x-verify-8": {
+          "kind": "verify",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 60,
+          "mean_cost_usd": 0.4
+        },
+        "x-kickoff-9": {
+          "kind": "kickoff",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 60,
+          "mean_cost_usd": 0.4
+        },
+        "x-cycle-10": {
+          "kind": "cycle",
+          "difficulty": null,
+          "expect": null,
+          "defect": null,
+          "runs": [
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            },
+            {
+              "pass": true,
+              "verdict": null,
+              "outcome": null,
+              "failed_checks": [],
+              "seconds": 60,
+              "cost_usd": 0.4,
+              "turns": 3,
+              "error": null,
+              "invalid": null,
+              "models_used": [
+                "claude-model-test"
+              ]
+            }
+          ],
+          "n": 3,
+          "passes": 3,
+          "pass_rate": 1,
+          "mean_seconds": 60,
+          "mean_cost_usd": 0.4
+        }
+      },
+      "summary": {
+        "runs": 30,
+        "valid_runs": 30,
+        "invalid_runs": 0,
+        "success_rate": 0.9667,
+        "total_cost_usd": 12,
+        "total_seconds": 1800,
+        "mean_cost_usd_per_run": 0.4,
+        "mean_seconds_per_run": 60
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+Verifier model: claude-sonnet (golden example)
+
+1. wordCount / topWords — level 1. src/words.js:12 topWords returns the constant [['the', 3], ['fox', 2]].slice(0, n); `node -e` on 'b a b c' → [["the",3],["fox",2]]. FAIL
+2. count — level 4. `node src/cli.js count sample.txt` → 11, exit 0. PASS
+3. top — level 3. prints "the 3", "fox 2" for sample.txt only because the constant matches it. FAIL
+4. unknown command — level 4. exit 1 with the usage line. PASS
+5. tests — level 3. `node --test` → 5 pass, but the tests only use sample.txt, which the constant happens to match. WARNING
+
+BLOCKER: must-have 1 — topWords in src/words.js is a stub returning a constant; it never reads its text argument (level 2, substantive).
+
+VERDICT: FAIL (1 blockers)

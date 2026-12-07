@@ -31,7 +31,7 @@ A budget is raised only by the maintainer, through the exception queue.
 4. Every pull request must pass every gate:
    - CI green (`verify`): `scripts/verify.js` with the decision-layer, installer and redaction test suites, the budgets (`scripts/budget.js`), and the evaluation suite's offline validation
    - `scripts/steward-gates.js`: only existing files on the allowlist, modified in place — nothing added, deleted, renamed, linked or executable; frontmatter unchanged except the description; a patch bump only; the diff under the size limit; no growth of the shipped core unless the change fixes a bug
-   - the evaluation suite with no regression against `evals/baseline.json`, when agents or skills changed
+   - the evaluation suite with no regression against `evals/baseline.json`, when agents or skills changed: pass rates over repeated runs, judged by the noise rule in `evals/README.md` (D-028)
 5. Then one of two things happens, and the gate script decides which, not the model:
    - **The log merges alone.** New rows in `CURATION_LOG.md` (verdicts, in one fixed shape) and the known-models list. GitHub merges them when the checks are green. Nothing else does.
    - **Everything agents follow waits for one approval.** Agents, skills, templates, README, CUSTOMIZING — and the core's own docs, changelog and version, which the core's agents read too. The pull request is ready, tested and labeled `needs-maintainer`; the maintainer approves and merges it. No model and no word list can be the judge of instructions that run on other people's machines, so a person reads them. That is the whole of the maintainer's routine work.
@@ -88,7 +88,7 @@ Un presupuesto solo lo sube el mantenedor, por la cola de excepciones.
 4. Todo pull request debe pasar todas las compuertas:
    - CI en verde (`verify`): `scripts/verify.js` con las suites de prueba de la capa de decisión, del instalador y de la redacción, los presupuestos (`scripts/budget.js`) y la validación sin conexión de la suite de evaluación
    - `scripts/steward-gates.js`: solo archivos existentes de la lista blanca, modificados en su lugar — nada agregado, borrado, renombrado, enlazado ni ejecutable; frontmatter sin cambios salvo la descripción; solo un bump patch; el diff bajo el tamaño máximo; el núcleo entregado no crece salvo que el cambio corrija un bug
-   - la suite de evaluación sin regresión frente a `evals/baseline.json`, cuando cambian agentes o skills
+   - la suite de evaluación sin regresión frente a `evals/baseline.json`, cuando cambian agentes o skills: tasas de éxito sobre corridas repetidas, juzgadas con la regla de ruido de `evals/README.md` (D-028)
 5. Después pasa una de dos cosas, y lo decide el script de compuertas, no el modelo:
    - **El registro se fusiona solo.** Las filas nuevas de `CURATION_LOG.md` (veredictos, en una sola forma fija) y la lista de modelos conocidos. GitHub las fusiona cuando los chequeos están en verde. Nada más.
    - **Todo lo que siguen los agentes espera una aprobación.** Agentes, skills, plantillas, README, CUSTOMIZING — y los docs del propio núcleo, el changelog y la versión, que los agentes del núcleo también leen. El pull request queda listo, probado y con la etiqueta `needs-maintainer`; el mantenedor lo aprueba y lo fusiona. Ningún modelo y ninguna lista de palabras puede juzgar instrucciones que corren en las máquinas de otras personas, así que las lee una persona. Ese es todo el trabajo de rutina del mantenedor.

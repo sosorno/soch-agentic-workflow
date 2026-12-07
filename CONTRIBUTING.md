@@ -59,7 +59,7 @@ Every pull request must pass every gate in `scripts/steward-gates.js`. Only new 
 - **No growth without a reason** — the shipped core does not grow, unless the commit message carries a `Bug: <what it fixes>` line.
 - **The repo's own checks** — `scripts/verify.js` (which also runs the decision-layer and installer test suites) and `evals/run.js --validate`.
 
-In CI (`.github/workflows/gates.yml`) the gate script and the budgets are copies taken from `main`, so a pull request cannot loosen its own gates. When agents or skills change, the evaluation suite then runs and is compared with `evals/baseline.json`.
+In CI (`.github/workflows/gates.yml`) the gate script and the budgets are copies taken from `main`, so a pull request cannot loosen its own gates. When agents or skills change, the evaluation suite then runs and is compared with `evals/baseline.json`. Each case runs once and a case that fails is re-run to three runs; a change is blocked when the noise rule in `evals/README.md` finds a regression or the run is inconclusive (D-028), never by one unlucky run.
 
 Some changes never merge automatically. They go to the maintainer's queue (`needs-maintainer`):
 
@@ -158,7 +158,7 @@ Todo pull request debe pasar todas las compuertas de `scripts/steward-gates.js`.
 - **Sin crecer sin razón** — el núcleo entregado no crece, salvo que el mensaje de commit lleve una línea `Bug: <qué corrige>`.
 - **Los chequeos propios del repo** — `scripts/verify.js` (que también corre las suites de prueba de la capa de decisión y del instalador) y `evals/run.js --validate`.
 
-En CI (`.github/workflows/gates.yml`) el script de compuertas y los presupuestos son copias tomadas de `main`, así un pull request no puede aflojar sus propias compuertas. Cuando cambian agentes o skills, corre después la suite de evaluación y se compara con `evals/baseline.json`.
+En CI (`.github/workflows/gates.yml`) el script de compuertas y los presupuestos son copias tomadas de `main`, así un pull request no puede aflojar sus propias compuertas. Cuando cambian agentes o skills, corre después la suite de evaluación y se compara con `evals/baseline.json`. Cada caso corre una vez y un caso que falla se repite hasta tres corridas; un cambio se bloquea cuando la regla de ruido de `evals/README.md` encuentra una regresión o la corrida no es concluyente (D-028), nunca por una corrida desafortunada.
 
 Algunos cambios nunca se fusionan solos. Van a la cola del mantenedor (`needs-maintainer`):
 

@@ -126,7 +126,7 @@ jobs:
     needs: collect
     if: needs.collect.outputs.run == 'yes' && needs.collect.outputs.weekly == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     permissions:
       contents: read
     steps:
@@ -142,9 +142,13 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           mkdir -p sweep
-          node evals/run.js --run --models sonnet,opus --budget 5 --out "$RUNNER_TEMP/routed.json"
-          if node evals/run.js --compare "$RUNNER_TEMP/routed.json"; then echo false > sweep/regressed; else echo true > sweep/regressed; fi
-          node evals/run.js --run --models haiku,sonnet,opus,fable --pin-subagents --budget 5 --out "$RUNNER_TEMP/tiers.json"
+          # an early stop leaves an incomplete file, which only makes the comparison inconclusive
+          node evals/run.js --run --gate --out "$RUNNER_TEMP/routed.json" || echo "the gate run ended early (exit $?)"
+          # D-028: only a regression (exit 1) sets regressed, which reverts; inconclusive (4) never does
+          code=0; node evals/run.js --compare "$RUNNER_TEMP/routed.json" || code=$?
+          if [ "$code" = "1" ]; then echo true > sweep/regressed; else echo false > sweep/regressed; fi
+          if [ "$code" != "0" ] && [ "$code" != "1" ]; then echo "evaluation inconclusive (compare exit $code)" >> "$GITHUB_STEP_SUMMARY"; fi
+          node evals/run.js --run --models haiku,sonnet,opus,fable --pin-subagents --budget 5 --max-total-usd 40 --out "$RUNNER_TEMP/tiers.json" || echo "the tier run ended early (exit $?)"
           node evals/run.js --tiers "$RUNNER_TEMP/tiers.json" > sweep/tiers.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
