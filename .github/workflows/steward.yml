@@ -3,7 +3,8 @@ name: steward
 # soch-steward: the autonomous curator of the core (docs/constitution.md, D-024).
 #
 #   collect  read-only          picks the trusted candidates (filed by the repository owner) and the health of main
-#   sweep    read-only + model  weekly: runs the evaluation suite per model tier
+#   prescore read-only, no model   scores new external candidates with Jev (D-027); numbers out, labels via publish
+#   sweep   read-only + model  weekly: runs the evaluation suite per model tier
 #   think    read-only + model  the model reads ONLY the trusted inputs, has no shell and no GitHub token;
 #                               it leaves a report and a patch
 #   report   read-only          dry-run: validates, applies the patch locally, runs the gates, prints the plan
@@ -44,6 +45,7 @@ jobs:
       mode: ${{ steps.plan.outputs.mode }}
       run: ${{ steps.plan.outputs.run }}
       weekly: ${{ steps.plan.outputs.weekly }}
+      untrusted: ${{ steps.plan.outputs.untrusted }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -77,12 +79,48 @@ jobs:
           if [ "$mode" != "off" ]; then
             if [ "$n" != "0" ] || [ "$weekly" = "true" ] || [ "$failed" = "true" ] || [ "$untrusted" != "[]" ]; then run=yes; fi
           fi
-          { echo "mode=$mode"; echo "run=$run"; echo "weekly=$weekly"; } >> "$GITHUB_OUTPUT"
+          { echo "mode=$mode"; echo "run=$run"; echo "weekly=$weekly"; echo "untrusted=$(node -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).filter((n)=>Number.isInteger(n)&&n>0)))' "$untrusted")"; } >> "$GITHUB_OUTPUT"
           echo "mode=$mode candidates=$n main_ci=$main_ci weekly=$weekly run=$run" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: steward-in
           path: in/
+
+  prescore:
+    needs: collect
+    if: needs.collect.outputs.run == 'yes' && needs.collect.outputs.untrusted != '[]' && needs.collect.outputs.untrusted != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: jev
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+      - name: Fetch the new external candidates (public text, to files only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNTRUSTED: ${{ needs.collect.outputs.untrusted }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/issues" "$RUNNER_TEMP/prescore"
+          for n in $(node -e 'console.log(JSON.parse(process.env.UNTRUSTED).filter((x)=>Number.isInteger(x)&&x>0).slice(0,20).join(" "))'); do
+            gh issue view "$n" --json number,title,body > "$RUNNER_TEMP/issues/$n.json" || rm -f "$RUNNER_TEMP/issues/$n.json"
+          done
+      - name: Pre-score with Jev — no model, numbers out
+        env:
+          UNTRUSTED: ${{ needs.collect.outputs.untrusted }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+        run: node scripts/steward-prescore.js --issues-dir "$RUNNER_TEMP/issues" --numbers "$UNTRUSTED" --out "$RUNNER_TEMP/prescore"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: steward-prescore
+          path: ${{ runner.temp }}/prescore/prescore.json
+          if-no-files-found: ignore
 
   sweep:
     needs: collect
@@ -129,7 +167,13 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          path: ${{ runner.temp }}/art
+          name: steward-in
+          path: ${{ runner.temp }}/art/steward-in
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.sweep.result == 'success'
+        with:
+          name: steward-sweep
+          path: ${{ runner.temp }}/art/steward-sweep
       - name: Lay out the inputs
         run: |
           mkdir -p .steward/in .steward/out
@@ -167,7 +211,7 @@ jobs:
           path: ${{ runner.temp }}/out/
 
   report:
-    needs: [collect, think]
+    needs: [collect, think, prescore]
     if: always() && needs.collect.outputs.run == 'yes' && needs.collect.outputs.mode == 'dry-run'
     runs-on: ubuntu-latest
     permissions:
@@ -188,11 +232,12 @@ jobs:
           set -o pipefail
           [ -f "$RUNNER_TEMP/art/steward-sweep/regressed" ] && node -e 'const f=process.argv[1],h=JSON.parse(require("fs").readFileSync(f));h.regressed=require("fs").readFileSync(process.argv[2],"utf8").trim()==="true";require("fs").writeFileSync(f,JSON.stringify(h))' "$RUNNER_TEMP/art/steward-in/health.json" "$RUNNER_TEMP/art/steward-sweep/regressed" || true
           [ -f "$RUNNER_TEMP/art/steward-sweep/tiers.txt" ] && cp "$RUNNER_TEMP/art/steward-sweep/tiers.txt" "$RUNNER_TEMP/art/steward-in/" || true
+          [ -f "$RUNNER_TEMP/art/steward-prescore/prescore.json" ] && cp "$RUNNER_TEMP/art/steward-prescore/prescore.json" "$RUNNER_TEMP/art/steward-in/" || true
           mkdir -p "$RUNNER_TEMP/art/steward-out"
           node scripts/steward-publish.js --in "$RUNNER_TEMP/art/steward-in" --out "$RUNNER_TEMP/art/steward-out" --mode dry-run | tee -a "$GITHUB_STEP_SUMMARY"
 
   publish:
-    needs: [collect, think]
+    needs: [collect, think, prescore]
     if: always() && needs.collect.outputs.run == 'yes' && needs.collect.outputs.mode == 'live'
     runs-on: ubuntu-latest
     permissions:
@@ -218,5 +263,6 @@ jobs:
           set -o pipefail
           [ -f "$RUNNER_TEMP/art/steward-sweep/regressed" ] && node -e 'const f=process.argv[1],h=JSON.parse(require("fs").readFileSync(f));h.regressed=require("fs").readFileSync(process.argv[2],"utf8").trim()==="true";require("fs").writeFileSync(f,JSON.stringify(h))' "$RUNNER_TEMP/art/steward-in/health.json" "$RUNNER_TEMP/art/steward-sweep/regressed" || true
           [ -f "$RUNNER_TEMP/art/steward-sweep/tiers.txt" ] && cp "$RUNNER_TEMP/art/steward-sweep/tiers.txt" "$RUNNER_TEMP/art/steward-in/" || true
+          [ -f "$RUNNER_TEMP/art/steward-prescore/prescore.json" ] && cp "$RUNNER_TEMP/art/steward-prescore/prescore.json" "$RUNNER_TEMP/art/steward-in/" || true
           mkdir -p "$RUNNER_TEMP/art/steward-out"
           node scripts/steward-publish.js --in "$RUNNER_TEMP/art/steward-in" --out "$RUNNER_TEMP/art/steward-out" --mode live | tee -a "$GITHUB_STEP_SUMMARY"

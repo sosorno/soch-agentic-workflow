@@ -100,6 +100,7 @@ How soch uses it:
 - **Task routing (D-019).** `/soch-cycle` and `/soch-fleet` ask Jev for a first-pass difficulty score per task. A confident verdict picks the executor and verifier; an unsure one leaves scoring to the session. The session may raise the band, never lower it.
 - **Judgment checks (D-021).** Raise-only second opinions on the cycle's clarity gate and its verification failure ladder: Jev can add a `/soch-clarify` or an escalation, never skip or lower one.
 - **Triage, rubric and review (D-022).** In a portfolio, `/soch-progress` and `/soch-close` ask Jev which open cross-project handoffs need action (listed first, marked `(jev)`). Jev never hides a row, advances a handoff or writes the ledger. `/soch-curate` shows Jev's rubric scores next to its own; a lower Jev score must be addressed, and Jev never accepts or rejects a candidate: the constitution and the merge gates do (D-024). `decide.js --review` checks the logged real verdicts of each question set against criteria registered before the data.
+- **Community queue (D-027).** On this repository only: candidate issues from other people get a Jev pre-score label (for example `jev:4/6`) that orders the maintainer's queue. Jev never accepts or rejects; every such issue keeps `needs-maintainer`, and its text never reaches a model that can act.
 
 What always stays with you:
 
@@ -257,6 +258,7 @@ Cómo lo usa soch:
 - **Ruteo de tareas (D-019).** `/soch-cycle` y `/soch-fleet` le piden a Jev un puntaje de dificultad como primera pasada por tarea. Un veredicto confiable elige ejecutor y verificador; uno inseguro deja el puntaje a la sesión. La sesión puede subir la banda, nunca bajarla.
 - **Chequeos de juicio (D-021).** Segundas opiniones que solo suben la cautela en la compuerta de claridad del ciclo y en su escalera de fallas de verificación: Jev puede agregar un `/soch-clarify` o una escalada, nunca saltarlos ni bajarlos.
 - **Triaje, rúbrica y revisión (D-022).** En un portafolio, `/soch-progress` y `/soch-close` le preguntan a Jev qué handoffs abiertos entre proyectos requieren acción (van primero, marcados `(jev)`). Jev nunca oculta una fila, nunca avanza un handoff ni escribe el libro. `/soch-curate` muestra los puntajes de rúbrica de Jev junto a los propios; un puntaje menor de Jev debe atenderse, y Jev nunca acepta ni rechaza un candidato: eso lo hacen la constitución y las compuertas de merge (D-024). `decide.js --review` compara los veredictos reales registrados de cada conjunto de preguntas con criterios registrados antes de los datos.
+- **Cola de la comunidad (D-027).** Solo en este repositorio: los issues candidatos de otras personas reciben una etiqueta de puntaje previo de Jev (por ejemplo `jev:4/6`) que ordena la cola del mantenedor. Jev nunca acepta ni rechaza; todo issue así conserva `needs-maintainer`, y su texto nunca llega a un modelo que pueda actuar.
 
 Lo que siempre queda contigo:
 

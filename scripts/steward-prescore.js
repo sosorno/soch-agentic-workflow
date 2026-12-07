@@ -1,0 +1,146 @@
+#!/usr/bin/env node
+/**
+ * steward-prescore.js — the community pre-score (D-027). Runs only in steward.yml's `prescore` job:
+ * no model, a read-only token, and TYPESAFE_API_KEY in this one step.
+ *
+ *   node scripts/steward-prescore.js --issues-dir <dir> --numbers '<json array>' --out <dir>
+ *
+ *   <dir>/<n>.json      {number, title, body} as `gh issue view <n> --json number,title,body` wrote it:
+ *                       public, UNTRUSTED text (issues filed by anyone but the maintainer)
+ *   <out>/prescore.json {"scores":[{"number":<int>,"total":<int 0-6>|null,"veto":<bool>}]}, sorted by number
+ *
+ * The issue text goes from those files to one temporary input file and to `decide.js curate-score
+ * --public --in <file>` (normalized, capped, never logged), run from an empty temporary directory.
+ * Nothing else ever holds it: this script never prints, logs or writes issue text, never prints
+ * decide.js's output, and writes only numbers and booleans to prescore.json. It decides nothing:
+ * the publisher turns the numbers into a label that orders the maintainer's queue.
+ * Exit 0 on every runtime path (prescore.json is always written when <out> is writable); exit 2 on
+ * usage errors. Node built-ins only.
+ */
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const DECIDE = path.join(__dirname, 'decide.js');
+const USAGE = "usage: node scripts/steward-prescore.js --issues-dir <dir> --numbers '<json array>' --out <dir>";
+const MAX_ISSUES = 20;
+const MAX_FILE = 1024 * 1024;
+const VETOES = ['already_provided', 'duplicates', 'weakens_contract'];
+const SCORES = ['simplicity', 'universality', 'value'];
+
+function usage(why) {
+  process.stderr.write(`steward-prescore: ${why}\n${USAGE}\n`);
+  process.exitCode = 2;
+}
+
+function parseArgs(argv) {
+  const o = {};
+  const flags = { '--issues-dir': 'dir', '--numbers': 'numbers', '--out': 'out' };
+  for (let i = 0; i < argv.length; i += 2) {
+    const k = flags[argv[i]];
+    if (!k || o[k] !== undefined || i + 1 >= argv.length) return null;
+    o[k] = argv[i + 1];
+  }
+  if (!o.dir || !o.out || o.numbers === undefined) return null;
+  let list;
+  try { list = JSON.parse(o.numbers); } catch { return null; }
+  if (!Array.isArray(list)) return null;
+  o.numbers = [...new Set(list.filter((n) => Number.isInteger(n) && n > 0 && n < 1e9))].slice(0, MAX_ISSUES);
+  return o;
+}
+
+/** <dir>/<n>.json → a summary string, or null (missing, not a regular file, too big, wrong shape). */
+function readIssue(dir, n) {
+  const file = path.join(dir, `${n}.json`);
+  try {
+    const st = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (!st || !st.isFile() || st.size > MAX_FILE) return null;
+    let t = fs.readFileSync(file, 'utf8');
+    if (t.charCodeAt(0) === 0xfeff) t = t.slice(1);
+    const j = JSON.parse(t);
+    if (!j || typeof j !== 'object' || j.number !== n || typeof j.title !== 'string') return null;
+    if (j.body !== null && j.body !== undefined && typeof j.body !== 'string') return null;
+    return `Title: ${j.title}\n\n${j.body || ''}`;
+  } catch { return null; }
+}
+
+/** One decide.js result → {total, veto}; anything off the expected shape is unsure, never a guess. */
+function mapResult(r) {
+  const firm = r && r.firm && typeof r.firm === 'object' ? r.firm : null;
+  const scoresFirm = firm && SCORES.every((q) => typeof firm[q] === 'number' && Number.isFinite(firm[q]) && firm[q] >= 0 && firm[q] <= 2);
+  // Jev's firm scores are expected values (two decimals); the label needs a whole number.
+  const t = scoresFirm && typeof r.total === 'number' && Number.isFinite(r.total) ? Math.round(r.total) : null;
+  const total = Number.isInteger(t) && t >= 0 && t <= 6 ? t : null;
+  const veto = Array.isArray(r && r.flags) && r.flags.some((f) => VETOES.includes(f));
+  return { total, veto };
+}
+
+function write(out, scores) {
+  const body = JSON.stringify({ scores: scores.sort((a, b) => a.number - b.number).map((s) => ({ number: s.number, total: s.total, veto: s.veto })) });
+  try {
+    fs.mkdirSync(out, { recursive: true });
+    const file = path.join(out, 'prescore.json');
+    const st = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (st && !st.isFile()) { console.log('prescore: <out>/prescore.json is not a regular file, nothing written'); return false; }
+    fs.writeFileSync(file, `${body}\n`);
+    return true;
+  } catch { console.log('prescore: could not write <out>/prescore.json'); return false; }
+}
+
+let OUT = null;
+function main() {
+  const o = parseArgs(process.argv.slice(2));
+  if (!o) return usage('bad arguments');
+  OUT = o.out;
+  if (!String(process.env.TYPESAFE_API_KEY || '').trim()) {
+    write(o.out, []);
+    console.log('prescore: no key, nothing scored');
+    return;
+  }
+  const tasks = [];
+  for (const n of o.numbers) {
+    const summary = readIssue(o.dir, n);
+    if (summary !== null) tasks.push({ id: `I${n}`, summary });
+  }
+  if (!tasks.length) { write(o.out, []); console.log('prescore: 0 scored, 0 unsure'); return; }
+  const sent = new Set(tasks.map((t) => Number(t.id.slice(1))));
+  const byNumber = new Map([...sent].map((n) => [n, { number: n, total: null, veto: false }]));
+  const inDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prescore-in-'));
+  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prescore-run-'));
+  try {
+    const file = path.join(inDir, 'tasks.json');
+    fs.writeFileSync(file, JSON.stringify({ tasks }));
+    const r = spawnSync(process.execPath, [DECIDE, 'curate-score', '--public', '--in', file],
+      { cwd: runDir, env: process.env, encoding: 'utf8', timeout: 120000, maxBuffer: 1024 * 1024 });
+    let res = null;
+    try {
+      const lines = String(r.stdout || '').split(/\r?\n/).filter((l) => l.trim());
+      const j = JSON.parse(lines[lines.length - 1]);
+      if (j && j.set === 'curate-score' && Array.isArray(j.results)) res = j.results;
+    } catch { res = null; }
+    const seen = new Set();
+    for (const x of res || []) {
+      const m = x && typeof x.id === 'string' ? /^I(\d{1,9})$/.exec(x.id) : null;
+      const n = m ? Number(m[1]) : null;
+      if (n === null || !sent.has(n) || seen.has(n)) continue;
+      seen.add(n);
+      byNumber.set(n, { number: n, ...mapResult(x) });
+    }
+  } finally {
+    for (const d of [inDir, runDir]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
+  }
+  const scores = [...byNumber.values()];
+  write(o.out, scores);
+  const k = scores.filter((s) => s.total !== null).length;
+  console.log(`prescore: ${k} scored, ${scores.length - k} unsure`);
+}
+
+try { main(); } catch {
+  // never the error's message: it could quote an input
+  if (OUT !== null) write(OUT, []);
+  console.log('prescore: internal error, nothing scored');
+  process.exitCode = 0;
+}

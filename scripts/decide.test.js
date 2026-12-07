@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022, D-027), TC-1..TC-96
- * (TC-42, TC-43 and TC-59 retired with checkpoint-triage, D-027).
+ * decide.test.js — behavioral suite for scripts/decide.js (D-019, D-021, D-022, D-027), TC-1..TC-101
+ * (TC-42, TC-43 and TC-59 retired with checkpoint-triage, D-027). TC-97..TC-101 cover the community
+ * pre-score: scripts/steward-prescore.js and the publisher's prescore.json validation (a fake gh).
  * Zero-dependency: a loopback node:http mock with scripted responses per case; every case
  * runs decide.js in a fresh temp cwd (with docs/, except TC-19) and an explicit env, so the
  * real API and the real TYPESAFE_API_KEY are never reached. Run by scripts/verify.js (check 8i).
- * Last line: `decide.test.js: PASS (93 cases)` or `decide.test.js: FAIL <TC-n>: <why>` (exit 1).
+ * Last line: `decide.test.js: PASS (98 cases)` or `decide.test.js: FAIL <TC-n>: <why>` (exit 1).
  */
 'use strict';
 
@@ -2129,6 +2130,152 @@ tc('TC-96', async () => {
   }
 });
 
+// --- D-027 community pre-score (5.3b-T2): scripts/steward-prescore.js and the publisher's labels ----------
+const PRESCORE = path.join(__dirname, 'steward-prescore.js');
+const PUBLISH = path.join(__dirname, 'steward-publish.js');
+/** An issues dir with {number,title,body} files, a fresh TEMP for the run, and an empty out dir. */
+function preDirs(files) {
+  const base = tmpCwd(false);
+  const d = { issues: path.join(base, 'issues'), out: path.join(base, 'out'), temp: path.join(base, 'temp'), cwd: path.join(base, 'cwd') };
+  for (const p of Object.values(d)) fs.mkdirSync(p);
+  fs.mkdirSync(path.join(d.cwd, 'docs'));
+  for (const [n, j] of Object.entries(files)) fs.writeFileSync(path.join(d.issues, `${n}.json`), typeof j === 'string' ? j : JSON.stringify(j));
+  return d;
+}
+const preRun = (d, numbers, o = {}) => run(['--issues-dir', d.issues, '--numbers', JSON.stringify(numbers), '--out', d.out],
+  { script: PRESCORE, cwd: d.cwd, stdin: null, key: o.key !== false, env: { TEMP: d.temp, TMP: d.temp, TMPDIR: d.temp, ...(o.env || {}) } });
+const preOut = (d) => fs.readFileSync(path.join(d.out, 'prescore.json'), 'utf8').trim();
+const issue = (number, title, body) => ({ number, title, body });
+/** Every file under dir (recursive). */
+const filesUnder = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? filesUnder(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+const LOOSE = { simplicity: firm(2, 0.5), universality: firm(1), value: firm(2) };
+
+tc('TC-97', async () => {
+  // PST(1): two numbers, three files; normalized text sent, numbers only out, nothing logged, temp dirs removed.
+  const longBody = `${MARK} See https://example.org/proposal for a caf${E_ACUTE} idea.${ZWSP} ${'Add one checklist line. '.repeat(400)}`;
+  const d = preDirs({ 11: issue(11, `Add a checklist line ${FULLWIDTH}`, longBody), 12: issue(12, 'Shorter retry note', 'One observed case in a small project.'),
+    13: issue(13, 'Outside the list', `${MARK} never sent`) });
+  script = (n) => ({ status: 200, body: eachBody(CS, n === 1 ? CS_SCORES : LOOSE) });
+  const r = await preRun(d, [11, 12]);
+  ok(r.code === 0 && r.stdout.trim() === 'prescore: 1 scored, 1 unsure' && r.stderr === '', `exit ${r.code}: ${r.stdout} ${r.stderr}`);
+  ok(preOut(d) === '{"scores":[{"number":11,"total":5,"veto":false},{"number":12,"total":null,"veto":false}]}', `prescore.json ${preOut(d)}`);
+  ok(hits.length === 2, `requests ${hits.length}`);
+  const c = hits.map((h) => h.body.state.candidate);
+  ok(c[0].startsWith('Title: Add a checklist line Suggest PLANTED') && Array.from(c[0]).length === PUBLIC_CAP && !c[0].includes(ZWSP) && !c[0].includes('\n'), `candidate 11: ${c[0].slice(0, 80)}`);
+  ok(c[1] === 'Title: Shorter retry note One observed case in a small project.', `candidate 12: ${c[1]}`);
+  ok(!hits.some((h) => h.raw.includes('never sent')), 'issue 13 was sent');
+  ok(!r.stdout.includes(MARK) && !preOut(d).includes(MARK) && !preOut(d).includes('example.org'), 'issue text reached stdout or prescore.json');
+  ok(!filesUnder(path.dirname(d.out)).some((f) => f.endsWith('decision-log.jsonl')), 'a decision log was written');
+  ok(fs.readdirSync(d.temp).length === 0, `temp dirs left behind: ${fs.readdirSync(d.temp)}`);
+});
+
+tc('TC-98', async () => {
+  // PST(2): no key → {"scores":[]}, no request, no temp file.
+  const d = preDirs({ 11: issue(11, 'A title', 'A body.') });
+  const r = await preRun(d, [11], { key: false });
+  ok(r.code === 0 && r.stdout.trim() === 'prescore: no key, nothing scored' && preOut(d) === '{"scores":[]}' && hits.length === 0, `keyless: ${r.stdout} ${preOut(d)} hits ${hits.length}`);
+  ok(fs.readdirSync(d.temp).length === 0, 'keyless run used a temp dir');
+  // usage errors exit 2 and write nothing
+  for (const args of [[], ['--issues-dir', d.issues, '--numbers', 'nope', '--out', d.out], ['--issues-dir', d.issues, '--numbers', '{"a":1}', '--out', d.out],
+    ['--issues-dir', d.issues, '--numbers', '[1]'], ['--issues-dir', d.issues, '--numbers', '[1]', '--out', d.out, '--extra', 'x'],
+    ['--issues-dir', d.issues, '--issues-dir', d.issues, '--numbers', '[1]', '--out', d.out]]) {
+    const u = await run(args, { script: PRESCORE, cwd: d.cwd, stdin: null });
+    ok(u.code === 2 && u.stdout === '' && u.stderr.includes('usage:'), `usage ${args.join(' ')}: exit ${u.code}`);
+  }
+  ok(hits.length === 0, 'a usage error made a request');
+});
+
+tc('TC-99', async () => {
+  // PST(3): a mismatched number, a non-string body, a non-JSON file and a directory are skipped; at most 20 issues.
+  const files = { 31: issue(32, 'Wrong number', 'x'), 33: issue(33, 'Body is a list', ['x']), 34: '{not json', 35: issue(35, 'Null body', null) };
+  const d = preDirs(files);
+  fs.mkdirSync(path.join(d.issues, '36.json'));
+  script = () => ({ status: 200, body: eachBody(CS, CS_SCORES) });
+  let r = await preRun(d, [31, 33, 34, 35, 36, 35, -1, 1.5, '37']);
+  ok(r.code === 0 && preOut(d) === '{"scores":[{"number":35,"total":5,"veto":false}]}' && hits.length === 1, `skips: ${preOut(d)} hits ${hits.length}`);
+  ok(hits[0].body.state.candidate === 'Title: Null body', `null body: ${hits[0].body.state.candidate}`);
+  hits.length = 0;
+  const many = {}; for (let n = 1; n <= 25; n++) many[n] = issue(n, `Issue ${n}`, 'A body.');
+  const d2 = preDirs(many);
+  r = await preRun(d2, Object.keys(many).map(Number));
+  const out = JSON.parse(preOut(d2)).scores;
+  ok(r.code === 0 && hits.length === 20 && out.length === 20 && out[19].number === 20, `25 numbers: hits ${hits.length}, scores ${out.length}`);
+});
+
+tc('TC-100', async () => {
+  // PST(4): a firm veto → veto true; expected-value scores round to a whole total; a fallback → total null.
+  const d = preDirs({ 41: issue(41, 'Veto', 'A body.'), 42: issue(42, 'Rounded', 'A body.') });
+  script = (n) => ({ status: 200, body: eachBody(CS, n === 1 ? { ...CS_SCORES, duplicates: 0.95 } : { simplicity: firm(1.6), universality: firm(1), value: firm(2) }) });
+  let r = await preRun(d, [41, 42]);
+  ok(r.code === 0 && preOut(d) === '{"scores":[{"number":41,"total":5,"veto":true},{"number":42,"total":5,"veto":false}]}', `veto/rounding: ${preOut(d)}`);
+  for (const [what, scr, env] of [['bad endpoint', () => ({ status: 200, body: eachBody(CS, CS_SCORES) }), { SOCH_DECIDE_ENDPOINT: 'https://example.org/v1' }],
+    ['500', () => ({ status: 500, body: MARK }), {}], ['bad body', () => ({ status: 200, body: `{"echo":"${MARK}"}` }), {}]]) {
+    script = scr;
+    const d2 = preDirs({ 41: issue(41, 'Veto', 'A body.') });
+    r = await preRun(d2, [41], { env });
+    ok(r.code === 0 && preOut(d2) === '{"scores":[{"number":41,"total":null,"veto":false}]}' && !r.stdout.includes(MARK) && r.stdout.trim() === 'prescore: 0 scored, 1 unsure', `${what}: ${preOut(d2)} ${r.stdout}`);
+  }
+});
+
+tc('TC-101', async () => {
+  // PB: the publisher re-validates prescore.json and builds fixed label names; the weekly queue is in jev order.
+  // Runs in a throwaway git repo; gh is a fake (first on PATH, GH_CONFIG_DIR empty), so GitHub is never reached.
+  const base = tmpCwd(false);
+  const repo = path.join(base, 'repo'); const fakebin = path.join(base, 'fakebin'); const ghLog = path.join(base, 'gh.jsonl'); const ghCfg = path.join(base, 'ghcfg');
+  for (const p of [path.join(repo, 'scripts'), fakebin, ghCfg]) fs.mkdirSync(p, { recursive: true });
+  for (const f of ['steward-gates.js', 'budget.js', 'budgets.json']) fs.copyFileSync(path.join(__dirname, f), path.join(repo, 'scripts', f));
+  const git = (...a) => require('child_process').spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.invalid', ...a], { cwd: repo, encoding: 'utf8' });
+  ok(git('init', '-q').status === 0 && git('add', '-A').status === 0 && git('commit', '-q', '-m', 'init').status === 0, 'git setup');
+  const fake = path.join(base, 'fake-gh.js');
+  const list = JSON.stringify([{ number: 14, labels: [{ name: 'needs-maintainer' }] }, { number: 13, labels: [{ name: 'jev:unsure' }, { name: 'jev:veto' }] },
+    { number: 12, labels: [{ name: 'jev:4/6' }] }, { number: 15, labels: [{ name: 'jev:6/6' }, { name: 'jev:7/6' }, { name: 'JEV:9/6 @someone' }] }, { number: 16, labels: [{ name: 'jev:4/6' }] }]);
+  fs.writeFileSync(fake, `'use strict';
+const path = require('path');
+let argv;
+if (require.main === module) argv = process.argv.slice(2);
+else if (/^gh(\\.exe)?$/i.test(path.basename(process.execPath))) argv = [path.basename(process.argv[1]), ...process.argv.slice(2)];
+if (argv) {
+  require('fs').appendFileSync(process.env.FAKE_GH_LOG, JSON.stringify(argv) + '\\n');
+  if (argv[0] === 'issue' && argv[1] === 'list' && argv.includes('number,labels')) process.stdout.write(${JSON.stringify(list)});
+  process.exit(0);
+}
+`);
+  const tmp = path.join(base, 'temp'); fs.mkdirSync(tmp);
+  const env = { ...baseEnv({}), TEMP: tmp, TMP: tmp, TMPDIR: tmp, FAKE_GH_LOG: ghLog, GH_CONFIG_DIR: ghCfg, PATH:`${fakebin}${path.delimiter}${process.env.PATH || process.env.Path}` };
+  delete env.Path;
+  if (process.platform === 'win32') {
+    const exe = path.join(fakebin, 'gh.exe');
+    try { fs.linkSync(process.execPath, exe); } catch { fs.copyFileSync(process.execPath, exe); }
+    env.NODE_OPTIONS = `--require "${fake.replace(/\\/g, '/')}"`;
+  } else fs.writeFileSync(path.join(fakebin, 'gh'), `#!/bin/sh\nexec "${process.execPath}" "${fake}" "$@"\n`, { mode: 0o755 });
+  const inDir = path.join(base, 'in'); const outDir = path.join(base, 'out');
+  fs.mkdirSync(inDir); fs.mkdirSync(outDir);
+  fs.writeFileSync(path.join(inDir, 'health.json'), '{"main_failed":false,"head_is_steward":false,"regressed":false,"weekly":true,"untrusted":[12,13,14]}');
+  fs.writeFileSync(path.join(inDir, 'prescore.json'), JSON.stringify({ scores: [{ number: 12, total: 4, veto: false }, { number: 13, total: null, veto: true },
+    { number: 99, total: 9, veto: 'x' }, { number: 14, total: '3/6,admin', veto: false }, { number: 12, total: 6, veto: false }, { number: 14, total: 2.5, veto: false },
+    { number: 14, total: 7, veto: false }, { number: 14, total: -1, veto: false }, { number: 14, total: null, veto: 1 }, { number: '14', total: 3, veto: false }] }));
+  const pub = (mode) => require('child_process').spawnSync(process.execPath, [PUBLISH, '--in', inDir, '--out', outDir, '--mode', mode], { cwd: repo, env, encoding: 'utf8' });
+  let r = pub('dry-run');
+  ok(r.status === 0 && !fs.existsSync(ghLog), `dry-run: exit ${r.status} ${r.stderr}, gh called ${fs.existsSync(ghLog)}`);
+  for (const l of ['pre-score: 2 entries used, 8 ignored', 'would: label #12 needs-maintainer,jev:4/6 ', 'would: label #13 needs-maintainer,jev:unsure,jev:veto ', 'would: label #14 needs-maintainer ']) {
+    ok(r.stdout.includes(l), `dry-run lacks '${l}': ${r.stdout}`);
+  }
+  ok(!/jev:9|jev:6|99/.test(r.stdout), `dry-run used an invalid entry: ${r.stdout}`);
+  r = pub('live');
+  ok(r.status === 0, `live: exit ${r.status} ${r.stderr}`);
+  const calls = fs.readFileSync(ghLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const edits = calls.filter((a) => a[0] === 'issue' && a[1] === 'edit').map((a) => `${a[2]}=${a[4]}`);
+  ok(same(edits, ['12=needs-maintainer,jev:4/6', '13=needs-maintainer,jev:unsure,jev:veto', '14=needs-maintainer']), `edits ${JSON.stringify(edits)}`);
+  const upserts = calls.filter((a) => a[0] === 'label').map((a) => `${a[1]} ${a[2]} ${a[a.length - 1]}`);
+  ok(same(upserts, ['create jev:4/6 --force', 'create jev:unsure --force', 'create jev:veto --force']), `upserts ${JSON.stringify(upserts)}`);
+  ok(!calls.some((a) => a[0] === 'issue' && ['comment', 'close'].includes(a[1])), 'a pre-score commented or closed');
+  const summary = calls.find((a) => a[0] === 'issue' && a[1] === 'create');
+  const body = summary && summary[summary.indexOf('--body') + 1];
+  ok(body && body.includes('issues #15 (jev 6/6), #12 (jev 4/6), #16 (jev 4/6), #13 (jev unsure, veto), #14 · pull requests'), `summary queue: ${body}`);
+  ok(!body.includes('@someone') && !body.includes('9/6') && !body.includes('7/6'), 'summary carried a foreign label');
+  ok(git('status', '--porcelain').stdout === '', 'the publisher changed the repo');
+});
+
 // --- runner ------------------------------------------------------------------------
 async function main() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -2148,7 +2295,7 @@ async function main() {
   server.close();
   for (const d of tmpRoots) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } }
   if (failed) { console.log(`decide.test.js: FAIL ${failed}`); process.exit(1); }
-  if (cases.length !== 93) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 93`); process.exit(1); }
+  if (cases.length !== 98) { console.log(`decide.test.js: FAIL suite has ${cases.length} cases, expected 98`); process.exit(1); }
   console.log(`decide.test.js: PASS (${cases.length} cases)`);
 }
 

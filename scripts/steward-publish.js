@@ -9,6 +9,11 @@
  *   <in>/candidates.json  [{number,title,body}]   trusted candidates (filed by the repository owner)
  *   <in>/health.json      {main_failed, head_is_steward, regressed, weekly, untrusted:[numbers]}
  *   <in>/tiers.txt        optional — output of evals/run.js --tiers
+ *   <in>/prescore.json    optional — {scores:[{number, total: 0-6|null, veto: bool}]} from the prescore job
+ *                         (D-027). Re-validated here: an entry counts only for a number in health.untrusted,
+ *                         and becomes fixed label names (jev:<n>/6, jev:unsure, jev:veto) next to
+ *                         needs-maintainer. A pre-score only labels and orders the queue; it never comments,
+ *                         closes or accepts.
  *   <out>/report.json     {decisions:[{issue,verdict,reason,scores:{simplicity,universality,value},vetoes:[],
  *                          needs_maintainer}], change:{issue,slug,subject,reason,bug}|null, notes}
  *   <out>/change.patch    optional — the model's edits
@@ -125,8 +130,28 @@ function ship(branch, subject, body) {
   return { verdict };
 }
 
-// 1. candidates from other accounts are set aside; the model never saw them
-for (const n of (health.untrusted || []).map(Number).filter(Number.isInteger)) gh(['issue', 'edit', String(n), '--add-label', 'needs-maintainer'], `label #${n} needs-maintainer (not filed by the maintainer)`);
+// 1. candidates from other accounts are set aside; the model never saw them. A Jev pre-score (D-027) only
+//    adds a label that orders the queue: label names are built from validated integers alone.
+const untrusted = [...new Set((Array.isArray(health.untrusted) ? health.untrusted : []).filter((n) => Number.isInteger(n) && n > 0))];
+const prescore = readJson(path.join(IN, 'prescore.json'), { scores: [] });
+const pre = new Map();
+let ignored = 0;
+for (const s of prescore && Array.isArray(prescore.scores) ? prescore.scores.slice(0, 100) : []) {
+  const okEntry = s && typeof s === 'object' && Number.isInteger(s.number) && untrusted.includes(s.number) && !pre.has(s.number)
+    && (s.total === null || (Number.isInteger(s.total) && s.total >= 0 && s.total <= 6)) && typeof s.veto === 'boolean';
+  if (okEntry) pre.set(s.number, { total: s.total, veto: s.veto }); else ignored++;
+}
+if (pre.size || ignored) say(`pre-score: ${pre.size} entries used, ${ignored} ignored`);
+const upserted = new Set();
+for (const n of untrusted) {
+  const p = pre.get(n);
+  const labels = ['needs-maintainer', ...(p ? [p.total === null ? 'jev:unsure' : `jev:${p.total}/6`, ...(p.veto ? ['jev:veto'] : [])] : [])];
+  for (const l of labels.slice(1).filter((x) => !upserted.has(x))) {
+    upserted.add(l);
+    gh(['label', 'create', l, '--color', 'c5def5', '--description', 'Jev pre-score (D-027): orders the queue, never a verdict', '--force'], `upsert label ${l}`);
+  }
+  gh(['issue', 'edit', String(n), '--add-label', labels.join(',')], `label #${n} ${labels.join(',')} (not filed by the maintainer)`);
+}
 
 // 2. health: a failing main or a regressed suite right after a steward merge is reverted; the cycle stops there
 const headSubject = must('git', ['log', '-1', '--format=%s']);
@@ -226,12 +251,33 @@ for (const d of decisions) {
 }
 writeSummary();
 
-// 6. weekly summary: numbers only, never third-party text
+// 6. weekly summary: numbers only, never third-party text. The issue queue is in Jev pre-score order (D-027):
+//    score descending, then unsure, then unscored; ties by number. Only our own label names are read.
+function jevQueue(json) {
+  let items = [];
+  try { items = JSON.parse(json || '[]'); } catch { items = []; }
+  const rows = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    if (!it || !Number.isInteger(it.number) || it.number <= 0) continue;
+    const names = (Array.isArray(it.labels) ? it.labels : []).map((l) => (l && typeof l.name === 'string' ? l.name : ''));
+    const scores = names.map((x) => /^jev:([0-6])\/6$/.exec(x)).filter(Boolean).map((m) => Number(m[1]));
+    const score = scores.length ? Math.max(...scores) : null;
+    const unsure = score === null && names.includes('jev:unsure');
+    rows.push({ n: it.number, score, unsure, veto: names.includes('jev:veto') });
+  }
+  const rank = (r) => (r.score !== null ? 10 - r.score : r.unsure ? 20 : 30);
+  rows.sort((a, b) => rank(a) - rank(b) || a.n - b.n);
+  return rows.map((r) => {
+    const tags = [r.score !== null ? `jev ${r.score}/6` : r.unsure ? 'jev unsure' : null, r.veto ? 'veto' : null].filter(Boolean);
+    return tags.length ? `#${r.n} (${tags.join(', ')})` : `#${r.n}`;
+  }).join(', ');
+}
+
 function writeSummary() {
   if (!health.weekly) return;
   const tiers = fs.existsSync(path.join(IN, 'tiers.txt')) ? fs.readFileSync(path.join(IN, 'tiers.txt'), 'utf8').slice(0, 3000).replace(/[^\x20-\x7e\n]/g, '').replace(/`/g, "'") : '';
   const list = (kind) => (LIVE ? must('gh', [kind, 'list', '--label', 'needs-maintainer', '--state', 'open', '--limit', '50', '--json', 'number', '--jq', '[.[].number] | map("#\\(.)") | join(", ")']) : '(listed in live mode)');
-  const [queue, prs] = [list('issue'), list('pr')];
+  const [queue, prs] = [LIVE ? jevQueue(must('gh', ['issue', 'list', '--label', 'needs-maintainer', '--state', 'open', '--limit', '50', '--json', 'number,labels'])) : list('issue'), list('pr')];
   const text = `## ${today}\n\n**EN** — Nothing is required from you except the exception queue.\n**ES** — No se requiere nada de ti salvo la cola de excepciones.\n\n- Decisions this run / Decisiones de esta corrida: ${decisions.length ? decisions.map((d) => `issue ${d.issue} ${d.verdict}`).join(', ') : 'none / ninguna'}\n- Budgets / Presupuestos: ${budgetLine()}\n- Exception queue / Cola de excepciones: issues ${queue || 'empty / vacía'} · pull requests ${prs || 'empty / vacía'}\n- Notes (model watch, routing) / Notas (modelos, ruteo): ${notes || 'none / ninguna'}\n- Full record / Registro completo: CURATION_LOG.md${tiers ? `\n\nModel tiers (evals --tiers):\n\n\`\`\`\n${tiers}\n\`\`\`` : ''}`;
   if (!LIVE) { say('  would: update the "Steward weekly summary" issue'); return; }
   const open = must('gh', ['issue', 'list', '--label', 'steward-summary', '--state', 'open', '--limit', '1', '--json', 'number', '--jq', '.[0].number // empty']);

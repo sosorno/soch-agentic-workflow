@@ -820,7 +820,37 @@ function read019(rel) {
   if (wf !== null) {
     if (!/^permissions: \{\}$/m.test(wf)) failures.push('.github/workflows/steward.yml: top-level permissions must be {} (each job declares its own)');
     if (/Bash\(|bypassPermissions|claude-code-action/.test(wf)) failures.push('.github/workflows/steward.yml: the model job must have no shell and no GitHub token (D-024)');
+    // D-027: the community pre-score — a read-only job with no model is the only holder of the Jev key, uploads
+    // numbers only, and the model job downloads only its own artifacts, by name.
+    const W = '.github/workflows/steward.yml'; const jobs = {}; let cur = null;
+    const jobsAt = wf.search(/^jobs:\s*$/m);
+    for (const line of (jobsAt < 0 ? '' : wf.slice(jobsAt)).split(/\r?\n/).slice(1)) {
+      const m = /^ {2}([a-z][a-z0-9-]*):\s*$/.exec(line);
+      if (m) { cur = m[1]; jobs[cur] = ''; } else if (cur) jobs[cur] += `${line}\n`;
+    }
+    const pre = jobs.prescore;
+    if (!pre) failures.push(`${W}: no prescore job (D-027)`);
+    else {
+      for (const n of ['environment: jev', 'scripts/steward-prescore.js']) if (!pre.includes(n)) failures.push(`${W}: the prescore job lacks '${n}' (D-027)`);
+      const perms = (/^ {4}permissions:[ \t]*\n((?: {6}\S.*\n)*)/m.exec(pre) || [])[1];
+      if (!perms || perms.trim().split('\n').map((l) => l.trim()).sort().join('; ') !== 'contents: read; issues: read') failures.push(`${W}: the prescore job's permissions must be exactly contents: read and issues: read (D-027)`);
+      for (const n of ['write', 'CLAUDE_CODE_OAUTH_TOKEN', 'claude -p', '@anthropic-ai/claude-code']) if (pre.includes(n)) failures.push(`${W}: the prescore job must not contain '${n}' (D-027)`);
+      const paths = [...pre.matchAll(/^\s+path:\s*(.*?)\s*$/gm)].map((m) => m[1]);
+      if (!paths.length || !paths.every((p) => p.endsWith('prescore/prescore.json'))) failures.push(`${W}: the prescore job may upload only prescore/prescore.json (D-027)`);
+      const keyStep = pre.split(/^ {6}- /m).filter((s) => s.includes('TYPESAFE_API_KEY'));
+      if (keyStep.length !== 1 || !keyStep[0].includes('scripts/steward-prescore.js') || keyStep[0].includes('GH_TOKEN')) failures.push(`${W}: TYPESAFE_API_KEY belongs to the scoring step alone, without GH_TOKEN (D-027)`);
+    }
+    const SECRET = 'TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}';
+    if (wf.split(SECRET).length !== 2 || wf.split('secrets.TYPESAFE_API_KEY').length !== 2 || !(pre || '').includes(SECRET)) failures.push(`${W}: '${SECRET}' must occur exactly once, in the prescore job (D-027)`);
+    for (const [job, text] of Object.entries(jobs)) if (job !== 'prescore' && text.includes('TYPESAFE_API_KEY')) failures.push(`${W}: the ${job} job must not see TYPESAFE_API_KEY (D-027)`);
+    const think = jobs.think || '';
+    const downloads = (think.match(/download-artifact@/g) || []).length;
+    const named = (think.match(/^\s+name: steward-(in|sweep)\s*$/gm) || []).length;
+    if (!downloads || downloads !== named || think.includes('steward-prescore')) failures.push(`${W}: the think job must download only steward-in and steward-sweep, each by name (D-027)`);
+    if (/^\s*path:.*decision-log/m.test(wf)) failures.push(`${W}: no job may upload a decision log (D-027)`);
   }
+  const prescoreJs = read('scripts/steward-prescore.js');
+  if (prescoreJs !== null && !(prescoreJs.includes('--public') && prescoreJs.includes('curate-score'))) failures.push('scripts/steward-prescore.js: must run decide.js curate-score --public (D-027)');
   for (const rel of fs.readdirSync(path.join(ROOT, '.github', 'workflows'))) {
     const text = fs.readFileSync(path.join(ROOT, '.github', 'workflows', rel), 'utf8');
     for (const m of text.matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)) if (!/@[0-9a-f]{40}$/.test(m[1])) failures.push(`.github/workflows/${rel}: '${m[1]}' is not pinned to a commit`);
