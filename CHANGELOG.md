@@ -2,7 +2,7 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
-## [1.0.0] — unreleased
+## [1.0.0] — 2026-12-07
 
 A smaller core. Jev's optional text moves out of the skills into one guide that only a session with Jev on reads, and soch-retro merges into soch-close. / Un núcleo más pequeño. El texto opcional de Jev sale de las skills a una sola guía que solo lee una sesión con Jev encendido, y soch-retro se une a soch-close.
 
