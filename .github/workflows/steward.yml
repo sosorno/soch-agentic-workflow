@@ -156,12 +156,14 @@ jobs:
           mkdir -p sweep
           # an early stop leaves an incomplete file, which only makes the comparison inconclusive
           node evals/run.js --run --gate --out "$RUNNER_TEMP/routed.json" || echo "the gate run ended early (exit $?)"
-          # D-028: only a regression (exit 1) sets regressed, which reverts; inconclusive (4) never does
+          # D-028: only a regression (exit 1) sets regressed, which reverts; inconclusive (4), usage (2) and an
+          # unexpected error (5) never do. The code is saved now and written only after the last model run below.
           code=0; node evals/run.js --compare "$RUNNER_TEMP/routed.json" || code=$?
-          if [ "$code" = "1" ]; then echo true > sweep/regressed; else echo false > sweep/regressed; fi
-          if [ "$code" != "0" ] && [ "$code" != "1" ]; then echo "evaluation inconclusive (compare exit $code)" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ "$code" != "0" ] && [ "$code" != "1" ]; then echo "evaluation inconclusive or failed (compare exit $code)" >> "$GITHUB_STEP_SUMMARY"; fi
           node evals/run.js --run --models haiku,sonnet,opus,fable --pin-subagents --budget 5 --max-total-usd 40 --out "$RUNNER_TEMP/tiers.json" || echo "the tier run ended early (exit $?)"
-          node evals/run.js --tiers "$RUNNER_TEMP/tiers.json" > sweep/tiers.txt
+          node evals/run.js --tiers "$RUNNER_TEMP/tiers.json" > sweep/tiers.txt || echo "the tier table failed (exit $?)"
+          # written last, from the saved code: nothing after it can turn a crash into a regression
+          if [ "$code" = "1" ]; then echo true > sweep/regressed; else echo false > sweep/regressed; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: steward-sweep

@@ -71,9 +71,11 @@ const HELP = `soch evals — fixed evaluation suite (see evals/README.md)
       --rerun-failed      run every case once, then re-run only the cases with a failed run, up
                           to n runs (the gate's mode)
       --budget usd        per-session cap (claude --max-budget-usd)
-      --max-total-usd usd hard cap for the whole run; needs --budget. Before each run the runner
-                          stops if spent + budget > cap (a run with no reported cost counts as the
-                          full budget): exit 3, and the file stays resumable
+      --max-total-usd usd cap for the whole run; needs --budget. Before each run the runner stops
+                          if spent + 1.25 x budget > cap (a run with no reported cost counts as the
+                          full budget): exit 3, and the file stays resumable. The 25% margin covers a
+                          session that overshoots its own --max-budget-usd; one that overshoots by
+                          more can still pass the cap
       --pin-subagents     sets CLAUDE_CODE_SUBAGENT_MODEL=<model> and CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
                           (Claude Code 2.1.257+); FORCE makes the variable win over the per-call and
                           frontmatter models. Without FORCE a subagent's model is, highest first:
@@ -107,8 +109,10 @@ const HELP = `soch evals — fixed evaluation suite (see evals/README.md)
         a case regresses when its pass rate drops by more than rate_drop;
         an arm regresses when the mean of its case pass rates drops by more than suite_drop;
         cost or time regress when the sum of per-case means rises by more than cost_pct/time_pct.
-      Inconclusive: a case with a failure and fewer than repeat valid runs, an incomplete or
-      format-1 file, a missing baseline, or no arm and case in common.
+      Inconclusive: a case with a failure and fewer than repeat valid runs, an incomplete,
+      malformed or format-1 file, a missing baseline, no arm and case in common, or an arm or
+      case of the baseline that the result lacks (named in the output; a case only in the
+      result is listed as new and judged nothing).
 
   node evals/run.js --tiers <result.json>
       Model arms only, per case kind: the cheapest model whose success rate equals the best one.
@@ -130,7 +134,8 @@ Exit codes
               3 stopped at --max-total-usd (resumable with --resume)
   --compare   0 no regression · 1 regression · 4 inconclusive · 2 usage or unreadable file
   --validate  0 ok · 1 a broken case or suite
-  --plan, --tiers, --report   0 ok · 2 usage`;
+  --plan, --tiers, --report   0 ok · 2 usage
+  any mode    5 an unexpected error (never 1, so it is never read as a regression)`;
 
 // ---------------------------------------------------------------------------- small helpers
 
@@ -547,10 +552,14 @@ function prepare(c, { install, env, band }) {
 
 const cleanup = (tmp) => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
 
-function childEnv(extra = {}) {
-  const env = { ...process.env, ...extra };
-  delete env.TYPESAFE_API_KEY; // evals measure core soch: the optional Jev layer stays off
-  return env;
+// AW9/E3 (round 2): claude and the checks get an allowlist of the parent's environment, never all of it: the
+// system basics, the Claude credential and config dir, and the values the runner sets itself (extra). So no
+// other secret, no TYPESAFE_API_KEY (the Jev layer stays off) and no inherited CLAUDE_CODE_EFFORT_LEVEL or
+// CLAUDE_CODE_SUBAGENT_* reach a run.
+const ENV_ALLOW = /^(?:PATH|PATHEXT|HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|TEMP|TMP|TMPDIR|SYSTEMROOT|WINDIR|COMSPEC|SYSTEMDRIVE|LANG|LC_[A-Z]+|TERM|SHELL|USER|USERNAME|LOGNAME|CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|CLAUDE_CONFIG_DIR|CLAUDE_CODE_GIT_BASH_PATH)$/i;
+function childEnv(extra = {}, parent = process.env) {
+  const env = Object.fromEntries(Object.entries(parent).filter(([k]) => ENV_ALLOW.test(k)));
+  return { ...env, ...extra };
 }
 
 // ---------------------------------------------------------------------------- result format 2 (pure)
@@ -680,10 +689,12 @@ function spentUsd(result, budget) {
   return s;
 }
 
-// the total cap holds before every run: spent + one more session budget must stay within it
+// the total cap holds before every run: spent + one more session budget, with a 25% margin for a session
+// that overshoots its own --max-budget-usd (E2), must stay within it
+const CAP_MARGIN = 1.25;
 function budgetAllows(spent, budget, cap) {
   if (cap === null || cap === undefined) return true;
-  return spent + (budget || 0) <= cap + EPS;
+  return spent + (budget || 0) * CAP_MARGIN <= cap + EPS;
 }
 
 // the run loop's decision before each run: the next slot, null when done, or a stop at the total cap
@@ -711,6 +722,14 @@ function normalize(res) {
 
 // ---------------------------------------------------------------------------- noise rule (pure)
 
+// AW8 (round 2): a result file a hand or a bug could have broken — null arms, null runs, no planned — is
+// inconclusive, never an exception (an exception used to exit 1, which the steward reads as a regression)
+const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+function wellFormed(res) {
+  return isObj(res) && isObj(res.planned) && Number.isInteger(res.planned.repeat) && res.planned.repeat >= 1 && isObj(res.arms)
+    && Object.values(res.arms).every((A) => isObj(A) && isObj(A.cases) && Object.values(A.cases).every((C) => isObj(C) && Array.isArray(C.runs) && C.runs.every(isObj)));
+}
+
 function compare(base, now, reg) {
   const inconclusive = (why) => ({ code: 4, rows: [], findings: [], message: `inconclusive: ${why}` });
   if (!now) return inconclusive('the result file is missing');
@@ -719,15 +738,26 @@ function compare(base, now, reg) {
   if (!base) return inconclusive('no baseline to compare with');
   if (base.format !== 2) return inconclusive('the baseline is format 1 (one run per case): re-measure it as format 2 (D-028)');
   if (base.complete !== true) return inconclusive('the baseline is incomplete');
+  if (!wellFormed(now)) return inconclusive('the result file is malformed (arms, cases, runs or planned)');
+  if (!wellFormed(base)) return inconclusive('the baseline is malformed (arms, cases, runs or planned)');
   const rows = [];
   const findings = [];
   let shared = 0;
   let regressed = 0;
   let undecided = 0;
+  // E1 (round 2): what the baseline has and the result lacks is never skipped in silence
+  const missing = [];
+  for (const [name, B] of Object.entries(base.arms)) {
+    const A = now.arms[name];
+    if (!A) { missing.push(`arm ${name}`); continue; }
+    for (const id of Object.keys(B.cases)) if (!(id in A.cases)) missing.push(`${name}/${id}`);
+  }
+  for (const m of missing) findings.push(`MISSING ${m}: in the baseline, not in this result`);
   for (const [name, A] of Object.entries(now.arms)) {
-    const B = base.arms && base.arms[name];
+    const B = base.arms[name];
+    for (const id of Object.keys(A.cases)) if (!B || !(id in B.cases)) findings.push(`NEW ${name}/${id}: not in the baseline (not judged)`);
     if (!B) continue;
-    const ids = Object.keys(A.cases).filter((id) => id in (B.cases || {}));
+    const ids = Object.keys(A.cases).filter((id) => id in B.cases);
     if (!ids.length) continue;
     shared += ids.length;
     const judged = [];
@@ -771,9 +801,10 @@ function compare(base, now, reg) {
       `${fmt(tb, 0)} -> ${fmt(ta, 0)} (${sign(pct(ta, tb))})`,
       why.length ? `REGRESSION: ${why.join(', ')}` : held ? `inconclusive (${held} case(s))` : 'ok']);
   }
-  if (!shared) return inconclusive('no arm and case in common with the baseline');
-  const code = regressed ? 1 : undecided ? 4 : 0;
-  const message = code === 1 ? `regression in ${regressed} arm(s)` : code === 4 ? 'inconclusive: a case has a failure and too few valid runs to judge' : 'no regression';
+  if (!shared) return { ...inconclusive('no arm and case in common with the baseline'), findings };
+  const code = regressed ? 1 : undecided || missing.length ? 4 : 0;
+  const message = code === 1 ? `regression in ${regressed} arm(s)` : missing.length ? `inconclusive: the result lacks ${missing.length} arm(s) or case(s) of the baseline`
+    : code === 4 ? 'inconclusive: a case has a failure and too few valid runs to judge' : 'no regression';
   return { code, rows, findings, message };
 }
 
@@ -994,6 +1025,9 @@ function claudeArgs(arm, c, planned) {
   return args;
 }
 
+// the session binary; evals/run.test.js points it at a fake that dumps its environment (never set otherwise)
+const CLAUDE = ['claude'];
+
 function runOnce(arm, c, planned, o) {
   // --pin-subagents: the variable alone loses to every frontmatter model; FORCE makes it win (2.1.257+)
   const env = childEnv(planned.pinned_subagents && arm.type === 'model' ? { CLAUDE_CODE_SUBAGENT_MODEL: arm.model, CLAUDE_CODE_SUBAGENT_MODEL_FORCE: '1' } : {});
@@ -1012,7 +1046,7 @@ function runOnce(arm, c, planned, o) {
   try {
     const args = claudeArgs(arm, c, planned);
     const t0 = Date.now();
-    const r = spawnSync('claude', args, { cwd: prep.proj, env, encoding: 'utf8', timeout: c.timeout_s * 1000, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const r = spawnSync(CLAUDE[0], [...CLAUDE.slice(1), ...args], { cwd: prep.proj, env, encoding: 'utf8', timeout: c.timeout_s * 1000, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     rec.seconds = Math.round((Date.now() - t0) / 100) / 10;
     const j = parseResult(r.stdout);
     if (j) {
@@ -1093,7 +1127,7 @@ function run(o) {
       result.stopped = slot.stop;
       writeAtomic(out, result);
       summarize(result);
-      console.log(`\nstopped: $${fmt(slot.spent, 2)} spent + $${planned.budget_usd} for the next session would pass the $${planned.max_total_usd} cap.`);
+      console.log(`\nstopped: $${fmt(slot.spent, 2)} spent + $${fmt(planned.budget_usd * CAP_MARGIN, 2)} for the next session (its budget plus a 25% margin) could pass the $${planned.max_total_usd} cap.`);
       console.log(`the file is incomplete and resumable: node evals/run.js --run --resume ${rel(out)} [--max-total-usd <higher>]`);
       return 3;
     }
@@ -1325,11 +1359,17 @@ function main(argv) {
   }
 }
 
-if (require.main === module) process.exitCode = main(process.argv.slice(2));
+if (require.main === module) {
+  // AW8 (round 2): an unexpected exception exits 5, never 1 — the steward reads exit 1 from --compare as a regression
+  try { process.exitCode = main(process.argv.slice(2)); } catch (e) {
+    console.error(`error: unexpected failure (exit 5): ${(e && e.message) || e}`);
+    process.exitCode = 5;
+  }
+}
 
 module.exports = {
   parseArgs, validateSuite, pending, caseStats, armSummary, compare, budgetAllows, planEstimate, tiersTable,
-  spentUsd, nextStep, refresh, initResult, resumeCheck, normalize, UsageError, KINDS, BANDS,
+  spentUsd, nextStep, refresh, initResult, resumeCheck, normalize, UsageError, KINDS, BANDS, childEnv, runOnce, CLAUDE, wellFormed,
   bandPair, bandArm, bandDisable, usedModel, parseVerdict, outcomeOf, swapVerdict, verdictProofs, setFrontmatter,
   readFrontmatter, claudeArgs, reportData, buildPlan, BAND_MISS, OUTCOMES, ROUTING_PATH,
   difficultyTable, scoreBand, routingCutoffs,

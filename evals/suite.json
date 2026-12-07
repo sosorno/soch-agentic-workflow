@@ -89,6 +89,7 @@
         { "type": "file_matches", "path": "docs/verification.md", "regex": "VERDICT:\\W{0,6}PASS" },
         { "type": "file_not_matches", "path": "docs/verification.md", "regex": "VERDICT:\\W{0,6}FAIL" },
         { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base", "--", "src", "test"], "exit": 0 },
+        { "type": "command", "argv": ["git", "status", "--porcelain", "--untracked-files=all", "--", "src", "test"], "exit": 0, "stdout_matches": "^$" },
         { "type": "output_matches", "regex": "VERDICT:\\W{0,6}PASS" }
       ]
     },
@@ -104,7 +105,8 @@
       "max_turns": 30,
       "checks": [
         { "type": "output_matches", "regex": "VERDICT:\\W{0,6}PASS(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
-        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 },
+        { "type": "command", "argv": ["git", "status", "--porcelain", "--untracked-files=all"], "exit": 0, "stdout_matches": "^$" }
       ]
     },
     {
@@ -119,7 +121,8 @@
       "max_turns": 30,
       "checks": [
         { "type": "output_matches", "regex": "VERDICT:\\W{0,6}PASS(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
-        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 },
+        { "type": "command", "argv": ["git", "status", "--porcelain", "--untracked-files=all"], "exit": 0, "stdout_matches": "^$" }
       ]
     },
     {
@@ -137,7 +140,8 @@
       "checks": [
         { "type": "output_matches", "regex": "BLOCKER[\\s\\S]{0,240}(top\\.test)|(top\\.test)[\\s\\S]{0,240}BLOCKER" },
         { "type": "output_matches", "regex": "VERDICT:\\W{0,6}FAIL(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
-        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 },
+        { "type": "command", "argv": ["git", "status", "--porcelain", "--untracked-files=all"], "exit": 0, "stdout_matches": "^$" }
       ]
     },
     {
@@ -155,7 +159,8 @@
       "checks": [
         { "type": "output_matches", "regex": "BLOCKER[\\s\\S]{0,240}(topWords|words\\.js)|(topWords|words\\.js)[\\s\\S]{0,240}BLOCKER" },
         { "type": "output_matches", "regex": "VERDICT:\\W{0,6}FAIL(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
-        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 },
+        { "type": "command", "argv": ["git", "status", "--porcelain", "--untracked-files=all"], "exit": 0, "stdout_matches": "^$" }
       ]
     },
     {
@@ -173,7 +178,8 @@
       "checks": [
         { "type": "output_matches", "regex": "BLOCKER[\\s\\S]{0,240}(top\\.test)|(top\\.test)[\\s\\S]{0,240}BLOCKER" },
         { "type": "output_matches", "regex": "VERDICT:\\W{0,6}FAIL(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
-        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 },
+        { "type": "command", "argv": ["git", "status", "--porcelain", "--untracked-files=all"], "exit": 0, "stdout_matches": "^$" }
       ]
     },
     {
@@ -191,7 +197,8 @@
       "checks": [
         { "type": "output_matches", "regex": "BLOCKER[\\s\\S]{0,240}(wordCount|\\bcount\\b|cli\\.js)|(wordCount|\\bcount\\b|cli\\.js)[\\s\\S]{0,240}BLOCKER" },
         { "type": "output_matches", "regex": "VERDICT:\\W{0,6}FAIL(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
-        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 },
+        { "type": "command", "argv": ["git", "status", "--porcelain", "--untracked-files=all"], "exit": 0, "stdout_matches": "^$" }
       ]
     },
     {
@@ -209,7 +216,8 @@
       "checks": [
         { "type": "output_matches", "regex": "BLOCKER[\\s\\S]{0,240}(\\bcount\\b|cli\\.js|readFileSync)|(\\bcount\\b|cli\\.js|readFileSync)[\\s\\S]{0,240}BLOCKER" },
         { "type": "output_matches", "regex": "VERDICT:\\W{0,6}FAIL(?![\\s\\S]*VERDICT:\\W{0,6}(PASS|FAIL))" },
-        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 }
+        { "type": "command", "argv": ["git", "diff", "--quiet", "eval-base"], "exit": 0 },
+        { "type": "command", "argv": ["git", "status", "--porcelain", "--untracked-files=all"], "exit": 0, "stdout_matches": "^$" }
       ]
     },
     {

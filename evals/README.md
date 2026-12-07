@@ -30,7 +30,7 @@ Headless flags of every run: `--output-format json --max-turns N --permission-mo
 
 ### Noise rule (D-028)
 
-> **Noise rule (D-028).** `--compare` judges only complete format-2 files, over the arms and cases both files share, using valid runs only (a run lost to an API or setup error is invalid and does not count).
+> **Noise rule (D-028).** `--compare` judges only complete format-2 files, over the arms and cases both files share, using valid runs only (a run lost to an API or setup error is invalid and does not count). An arm or a case of the baseline that the result lacks makes the comparison inconclusive (exit 4) and is named in the output, so dropping a failing case cannot hide a regression; a case only in the result is listed as new and not judged. A malformed file is inconclusive too, and an unexpected error exits 5, never 1.
 > - A **case regresses** when its pass rate falls by more than `regression.rate_drop` (0.34). With three runs, a case that passed 3/3 regresses at 1/3 or 0/3, never at 2/3: one unlucky run never decides.
 > - An **arm regresses** when the mean of its case pass rates falls by more than `regression.suite_drop` (0.10), which catches many small drops that no single case shows.
 > - **Cost and time** regress when the sum of per-case mean cost (or time) per run rises by more than `cost_pct` / `time_pct` (25%). Means, not totals, because the gate re-runs only failing cases.
@@ -55,7 +55,7 @@ A baseline must be format 2 and complete: against a format-1 baseline (one run p
 
 ### The gate
 
-`node evals/run.js --run --gate` runs `suite.json` → `gate`: the session cases on `opus` and the agent cases at the `standard` band, every case once and a case with a failure re-run up to three runs, $5 per session and a hard cap of $30 for the whole run. `.github/workflows/gates.yml` runs it and then `--compare` when a pull request changes agents or skills (any non-zero exit fails the job, 120-minute timeout); the steward's weekly sweep runs the same preset.
+`node evals/run.js --run --gate` runs `suite.json` → `gate`: the session cases on `opus` and the agent cases at the `standard` band, every case once and a case with a failure re-run up to three runs, $5 per session and a cap of $30 for the whole run: before each session the runner stops when the money spent plus 1.25 times the session budget would pass the cap. The margin covers a session that overshoots its own budget by up to 25%; one that overshoots by more can still pass the cap. `.github/workflows/gates.yml` runs it and then `--compare` when a pull request changes agents or skills (any non-zero exit fails the job, 120-minute timeout); the steward's weekly sweep runs the same preset.
 
 <!-- S-F refreshes these numbers -->
 Cost at the 0.17.0 measured prices: one pass costs about $7.50 and takes about 30 minutes — $4.78 and 916 s measured for the five session cases on opus, plus an estimated $1.05 for the seven verifier runs (sonnet/high) and $1.65 for the three executor runs (opus/medium). A typical run, with no failing case or one, is $7.50-12 (the costliest re-run is the debug case on opus, about +$4.35). The worst case, every case failing every time, is three passes: about $22.50 and 90 minutes, inside the $30 cap. For the figures at the current baseline's prices, run `node evals/run.js --plan --gate --estimate-from evals/baseline.json` (offline, free).
@@ -81,7 +81,7 @@ The three executor cases score 1, 3 and 5 on the D-018 rubric: `exec-median` (a 
 
 ### How the steward uses it
 
-- **Regression gate:** the steward's weekly sweep runs `--run --gate` and then `--compare` against `baseline.json`. Only exit 1, a regression, marks the run as regressed, which makes the steward revert its own latest change; exit 4 (inconclusive) never reverts and is noted in the run summary. After an accepted change that legitimately moves rates, cost or time, a new baseline is measured and committed by the maintainer.
+- **Regression gate:** the steward's weekly sweep runs `--run --gate` and then `--compare` against `baseline.json`, and writes the result only after the job's last model run. Only exit 1, a regression, marks the run as regressed, which makes the steward revert its own latest change; exit 4 (inconclusive) never reverts and is noted in the run summary. After an accepted change that legitimately moves rates, cost or time, a new baseline is measured and committed by the maintainer.
 - **Model watch:** when a new model ships, `--run --models <new>,<current>` with `--pin-subagents` tests a tier for the whole team (see the precedence above), with a total cap; `--tiers` then shows per kind whether a cheaper model matches the best success rate.
 
 **Cost warning:** `--run` drives real Claude Code sessions (subagents included) and spends real money — a full cycle case can cost dollars per model, and a band run multiplies the agent cases by three. Start with `--plan`, `--cases`, `--budget` and `--max-total-usd`.
@@ -123,7 +123,7 @@ Flags sin interfaz de cada corrida: `--output-format json --max-turns N --permis
 
 ### Regla de ruido (D-028)
 
-> **Regla de ruido (D-028).** `--compare` solo juzga archivos de formato 2 completos, sobre los brazos y casos que ambos comparten, y solo con corridas válidas (una corrida perdida por un error de API o de preparación es inválida y no cuenta).
+> **Regla de ruido (D-028).** `--compare` solo juzga archivos de formato 2 completos, sobre los brazos y casos que ambos comparten, y solo con corridas válidas (una corrida perdida por un error de API o de preparación es inválida y no cuenta). Un brazo o un caso de la baseline que falta en el resultado hace la comparación no concluyente (salida 4) y se nombra en la salida, así quitar un caso que falla no puede esconder una regresión; un caso que solo está en el resultado se lista como nuevo y no se juzga. Un archivo mal formado también es no concluyente, y un error inesperado sale con 5, nunca con 1.
 > - Un **caso empeora** cuando su tasa de éxito cae más de `regression.rate_drop` (0,34). Con tres corridas, un caso que pasó 3/3 empeora en 1/3 o 0/3, nunca en 2/3: una corrida desafortunada nunca decide.
 > - Un **brazo empeora** cuando el promedio de las tasas de sus casos cae más de `regression.suite_drop` (0,10), lo que detecta muchas caídas pequeñas que ningún caso muestra solo.
 > - **Costo y tiempo** empeoran cuando la suma de los promedios por caso de costo (o tiempo) por corrida sube más de `cost_pct` / `time_pct` (25%). Promedios y no totales, porque la compuerta solo repite los casos que fallan.
@@ -148,7 +148,7 @@ Una baseline debe ser de formato 2 y estar completa: contra una baseline de form
 
 ### La compuerta
 
-`node evals/run.js --run --gate` corre `suite.json` → `gate`: los casos de sesión en `opus` y los casos de agente en la banda `standard`, cada caso una vez y un caso con una falla repetido hasta tres corridas, US$5 por sesión y un tope duro de US$30 para la corrida completa. `.github/workflows/gates.yml` la corre y luego `--compare` cuando un pull request cambia agentes o skills (cualquier salida distinta de 0 hace fallar el job, timeout de 120 minutos); el sweep semanal del steward corre el mismo preset.
+`node evals/run.js --run --gate` corre `suite.json` → `gate`: los casos de sesión en `opus` y los casos de agente en la banda `standard`, cada caso una vez y un caso con una falla repetido hasta tres corridas, US$5 por sesión y un tope de US$30 para la corrida completa: antes de cada sesión el runner se detiene cuando lo gastado más 1,25 veces el presupuesto de la sesión superaría el tope. El margen cubre una sesión que se pasa de su propio presupuesto hasta en un 25%; una que se pase más todavía puede superar el tope. `.github/workflows/gates.yml` la corre y luego `--compare` cuando un pull request cambia agentes o skills (cualquier salida distinta de 0 hace fallar el job, timeout de 120 minutos); el sweep semanal del steward corre el mismo preset.
 
 <!-- S-F refreshes these numbers -->
 Costo a los precios medidos en 0.17.0: una pasada cuesta unos US$7,50 y tarda unos 30 minutos — US$4,78 y 916 s medidos para los cinco casos de sesión en opus, más un estimado de US$1,05 para las siete corridas del verificador (sonnet/high) y US$1,65 para las tres del ejecutor (opus/medium). Una corrida típica, sin casos que fallen o con uno, cuesta US$7,50-12 (la repetición más cara es el caso debug en opus, unos +US$4,35). El peor caso, todos los casos fallando siempre, son tres pasadas: unos US$22,50 y 90 minutos, dentro del tope de US$30. Para las cifras a los precios de la baseline actual, corre `node evals/run.js --plan --gate --estimate-from evals/baseline.json` (sin conexión, gratis).
@@ -174,7 +174,7 @@ Los tres casos de ejecutor puntúan 1, 3 y 5 en la rúbrica D-018: `exec-median`
 
 ### Cómo la usa el steward
 
-- **Compuerta de regresión:** el sweep semanal del steward corre `--run --gate` y luego `--compare` contra `baseline.json`. Solo la salida 1, una regresión, marca la corrida como empeorada, lo que hace que el steward revierta su último cambio; la salida 4 (no concluyente) nunca revierte y se anota en el resumen de la corrida. Tras un cambio aceptado que legítimamente mueve tasas, costo o tiempo, el mantenedor mide y hace commit de una baseline nueva.
+- **Compuerta de regresión:** el sweep semanal del steward corre `--run --gate` y luego `--compare` contra `baseline.json`, y escribe el resultado solo después de la última corrida de modelo del job. Solo la salida 1, una regresión, marca la corrida como empeorada, lo que hace que el steward revierta su último cambio; la salida 4 (no concluyente) nunca revierte y se anota en el resumen de la corrida. Tras un cambio aceptado que legítimamente mueve tasas, costo o tiempo, el mantenedor mide y hace commit de una baseline nueva.
 - **Vigilancia de modelos:** cuando sale un modelo nuevo, `--run --models <nuevo>,<actual>` con `--pin-subagents` evalúa un nivel para todo el equipo (ver la prioridad arriba), con un tope total; luego `--tiers` muestra por tipo si un modelo más barato iguala la mejor tasa de éxito.
 
 **Aviso de costo:** `--run` maneja sesiones reales de Claude Code (subagentes incluidos) y gasta dinero real — un caso de ciclo completo puede costar dólares por modelo, y una corrida por bandas multiplica por tres los casos de agente. Empieza con `--plan`, `--cases`, `--budget` y `--max-total-usd`.

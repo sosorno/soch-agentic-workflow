@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
-// Offline unit tests for evals/run.js (D-028): RT-1..RT-24. No test spawns claude: exit codes are
+// Offline unit tests for evals/run.js (D-028): RT-1..RT-29. No test spawns claude: exit codes are
 // tested by spawning `node evals/run.js --compare ...`, `--plan ...` and `--report ...` only, on
-// evals/testdata files.
+// evals/testdata files; RT-28 runs one session through a fake claude (a node script) that dumps its env.
 
 const assert = require('assert');
 const path = require('path');
@@ -57,8 +57,8 @@ test('RT-1 NR row 3/3: now 3/3, 1/1 and 2/3 are ok; 1/3 and 0/3 regress (exit 1)
   assert.strictEqual(verdict('PPP', 'FPP'), 0);
   assert.strictEqual(verdict('PPP', 'FFP'), 1);
   assert.strictEqual(verdict('PPP', 'FFF'), 1);
-  assert.strictEqual(cli(['--compare', 'evals/testdata/now-ok.json', '--baseline', 'evals/testdata/base.json']).code, 0);
-  const r = cli(['--compare', 'evals/testdata/now-case-regress.json', '--baseline', 'evals/testdata/base.json']);
+  assert.strictEqual(cli(['--compare', 'evals/testdata/now-ok.json', '--baseline', 'evals/testdata/base-opus.json']).code, 0);
+  const r = cli(['--compare', 'evals/testdata/now-case-regress.json', '--baseline', 'evals/testdata/base-opus.json']);
   assert.strictEqual(r.code, 1, r.out);
   assert.match(r.out, /REGRESSION opus\/cycle-kelvin: pass rate 3\/3 -> 1\/3/);
 });
@@ -84,7 +84,7 @@ test('RT-3 NR row 1/3: now 0/3 is ok for the case, and still counts in the arm m
 // ---------------------------------------------------------------- the other compare rules
 
 test('RT-4 4 of 10 cases 3/3 -> 2/3 (mean -0.133): an arm regression with no case regression', () => {
-  const r = cli(['--compare', 'evals/testdata/now-suite-regress.json', '--baseline', 'evals/testdata/base.json']);
+  const r = cli(['--compare', 'evals/testdata/now-suite-regress.json', '--baseline', 'evals/testdata/base-opus.json']);
   assert.strictEqual(r.code, 1, r.out);
   assert.match(r.out, /REGRESSION: mean pass rate drop > 0\.1/);
   assert.doesNotMatch(r.out, /REGRESSION opus\//);
@@ -96,7 +96,7 @@ test('RT-4 4 of 10 cases 3/3 -> 2/3 (mean -0.133): an arm regression with no cas
 });
 
 test('RT-5 cost: per-case means +26% regress, +24% is ok; base n=3 against now n=1', () => {
-  const r = cli(['--compare', 'evals/testdata/now-cost.json', '--baseline', 'evals/testdata/base.json']);
+  const r = cli(['--compare', 'evals/testdata/now-cost.json', '--baseline', 'evals/testdata/base-opus.json']);
   assert.strictEqual(r.code, 1, r.out);
   assert.match(r.out, /REGRESSION: cost > \+25%/);
   const base = one({ runs: 'PPP', cost: 1 });
@@ -121,17 +121,17 @@ test('RT-7 invalid runs are excluded: [pass, invalid] is 1/1; [fail, invalid, in
   const r = R.compare(one('PPP'), one('FII', { rerun: true }), REG);
   assert.strictEqual(r.code, 4);
   assert.match(r.findings[0], /INCONCLUSIVE opus\/c: now has 0\/1 valid runs/);
-  const f = cli(['--compare', 'evals/testdata/now-inconclusive.json', '--baseline', 'evals/testdata/base.json']);
+  const f = cli(['--compare', 'evals/testdata/now-inconclusive.json', '--baseline', 'evals/testdata/base-opus.json']);
   assert.strictEqual(f.code, 4, f.out);
 });
 
 test('RT-8 exit 4, each with its own message: incomplete file, format-1 baseline, missing baseline, no common arm', () => {
   const cases = [
-    [['--compare', 'evals/testdata/incomplete.json', '--baseline', 'evals/testdata/base.json'], /the result is incomplete \(stopped: max-total\)/],
+    [['--compare', 'evals/testdata/incomplete.json', '--baseline', 'evals/testdata/base-opus.json'], /the result is incomplete \(stopped: max-total\)/],
     [['--compare', 'evals/testdata/now-ok.json', '--baseline', 'evals/testdata/incomplete.json'], /the baseline is incomplete/],
     [['--compare', 'evals/testdata/now-ok.json', '--baseline', 'evals/testdata/format1.json'], /the baseline is format 1/],
     [['--compare', 'evals/testdata/now-ok.json', '--baseline', 'evals/testdata/no-such-file.json'], /no baseline to compare with/],
-    [['--compare', 'evals/testdata/format1.json', '--baseline', 'evals/testdata/base.json'], /the result is not format 2/],
+    [['--compare', 'evals/testdata/format1.json', '--baseline', 'evals/testdata/base-opus.json'], /the result is not format 2/],
   ];
   for (const [args, re] of cases) {
     const r = cli(args);
@@ -142,6 +142,115 @@ test('RT-8 exit 4, each with its own message: incomplete file, format-1 baseline
   const r = R.compare(one('PPP'), now, REG);
   assert.strictEqual(r.code, 4);
   assert.match(r.message, /no arm and case in common/);
+});
+
+test('RT-25 E1: an arm or a case of the baseline that the result lacks is inconclusive (exit 4) and named; a new case is listed', () => {
+  const r = cli(['--compare', 'evals/testdata/now-ok.json', '--baseline', 'evals/testdata/base.json']);
+  assert.strictEqual(r.code, 4, r.out);
+  assert.match(r.out, /MISSING arm sonnet: in the baseline, not in this result/);
+  // a failing case removed from the result no longer hides its regression
+  const base = ten('PPP', 'PPP');
+  const now = ten('FFF', 'PPP'); delete now.arms.opus.cases.c; now.planned.cases = now.planned.cases.filter((x) => x !== 'c');
+  const c = R.compare(base, now, REG);
+  assert.strictEqual(c.code, 4);
+  assert.ok(c.findings.includes('MISSING opus/c: in the baseline, not in this result'), c.findings.join('\n'));
+  assert.match(c.message, /lacks 1 arm\(s\) or case\(s\)/);
+  // a regression elsewhere still reads as a regression; a case only in the result is new, not judged
+  const reg = ten('PPP', 'PPP'); reg.arms.opus.cases.s0.runs.forEach((x) => { x.pass = false; });
+  delete reg.arms.opus.cases.c;
+  assert.strictEqual(R.compare(base, reg, REG).code, 1);
+  const extra = ten('PPP', 'PPP'); extra.arms.opus.cases.fresh = { kind: 'cycle', runs: [{ pass: false, invalid: null, seconds: 1, cost_usd: 1 }] };
+  const e = R.compare(base, extra, REG);
+  assert.strictEqual(e.code, 0);
+  assert.ok(e.findings.includes('NEW opus/fresh: not in the baseline (not judged)'), e.findings.join('\n'));
+});
+
+test('RT-26 AW8: malformed result files are inconclusive (exit 4), never an exception', () => {
+  const good = () => ten('PPP', 'PPP');
+  for (const [what, mut] of [['arms.x = null', (x) => { x.arms.opus = null; }], ['runs: [null]', (x) => { x.arms.opus.cases.c.runs = [null]; }],
+    ['planned: null', (x) => { x.planned = null; }], ['cases: null', (x) => { x.arms.opus.cases = null; }], ['a case null', (x) => { x.arms.opus.cases.c = null; }],
+    ['runs not an array', (x) => { x.arms.opus.cases.c.runs = 'PPP'; }], ['repeat 0', (x) => { x.planned.repeat = 0; }], ['arms an array', (x) => { x.arms = []; }]]) {
+    for (const side of ['now', 'base']) {
+      const b = good(); const n = good();
+      mut(side === 'now' ? n : b);
+      let r;
+      assert.doesNotThrow(() => { r = R.compare(b, n, REG); }, `${what} (${side})`);
+      assert.strictEqual(r.code, 4, `${what} (${side}): ${r.message}`);
+      assert.match(r.message, /malformed/, `${what} (${side})`);
+    }
+  }
+});
+
+test('RT-27 AW8: through the CLI, a malformed file exits 4, an unreadable one 2, an unexpected exception 5 (never 1)', () => {
+  const os = require('os'); const fs = require('fs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evals-rt27-'));
+  try {
+    const bad = path.join(dir, 'bad.json');
+    const x = td('now-ok.json'); x.arms.opus.cases[Object.keys(x.arms.opus.cases)[0]].runs = [null];
+    fs.writeFileSync(bad, JSON.stringify(x));
+    let r = cli(['--compare', bad, '--baseline', 'evals/testdata/base-opus.json']);
+    assert.strictEqual(r.code, 4, r.out);
+    fs.writeFileSync(bad, '{not json');
+    r = cli(['--compare', bad, '--baseline', 'evals/testdata/base-opus.json']);
+    assert.strictEqual(r.code, 2, r.out);
+    // an exception no handler expects: a preload makes a core call throw inside main()
+    const pre = path.join(dir, 'throw.js');
+    fs.writeFileSync(pre, "const orig = console.log; console.log = (...a) => { if (String(a[0]).startsWith('noise rule')) throw new TypeError('planted'); return orig(...a); };\n");
+    const s = spawnSync(process.execPath, ['--require', pre, path.join(__dirname, 'run.js'), '--compare', 'evals/testdata/now-ok.json', '--baseline', 'evals/testdata/base-opus.json'],
+      { cwd: path.resolve(__dirname, '..'), encoding: 'utf8', timeout: 60000 });
+    assert.strictEqual(s.status, 5, `${s.stdout}${s.stderr}`);
+    assert.match(s.stderr, /unexpected failure \(exit 5\): planted/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('RT-28 AW9 + E3: a session gets an allowlist of the environment; inherited effort and subagent pins never reach it', () => {
+  const os = require('os'); const fs = require('fs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evals-rt28-'));
+  const fake = path.join(dir, 'fake-claude.js');
+  const dump = path.join(dir, 'env.json');
+  fs.writeFileSync(fake, `require('fs').writeFileSync(${JSON.stringify(dump)}, JSON.stringify(process.env));
+process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'done', total_cost_usd: 0, num_turns: 1, modelUsage: {} }));\n`);
+  const planted = { SOCH_RT28_SECRET: 'x', TYPESAFE_API_KEY: 'x', GITHUB_TOKEN: 'x', AWS_SECRET_ACCESS_KEY: 'x', NODE_OPTIONS: '--max-old-space-size=64',
+    CLAUDE_CODE_EFFORT_LEVEL: 'max', CLAUDE_CODE_SUBAGENT_MODEL: 'haiku', CLAUDE_CODE_SUBAGENT_MODEL_FORCE: '1', CLAUDE_CODE_SUBAGENT_EFFORT: 'low',
+    CLAUDE_CODE_OAUTH_TOKEN: 'oauth-test', ANTHROPIC_API_KEY: 'api-test', CLAUDE_CONFIG_DIR: path.join(dir, 'cfg') };
+  const saved = {}; for (const k of Object.keys(planted)) { saved[k] = process.env[k]; process.env[k] = planted[k]; }
+  const savedBin = [...R.CLAUDE];
+  R.CLAUDE.splice(0, R.CLAUDE.length, process.execPath, fake);
+  try {
+    const c = { id: 'rt28', kind: 'cycle', project: 'kickoff-empty', prompt: 'P', timeout_s: 60, max_turns: 1, checks: [] };
+    for (const [pinned, arm] of [[false, { name: 'opus', type: 'model', model: 'opus' }], [true, { name: 'sonnet', type: 'model', model: 'sonnet' }]]) {
+      const rec = R.runOnce(arm, c, { budget_usd: 5, pinned_subagents: pinned }, {});
+      assert.strictEqual(rec.invalid, null, JSON.stringify(rec));
+      const env = JSON.parse(fs.readFileSync(dump, 'utf8'));
+      for (const k of ['SOCH_RT28_SECRET', 'TYPESAFE_API_KEY', 'GITHUB_TOKEN', 'AWS_SECRET_ACCESS_KEY', 'NODE_OPTIONS', 'CLAUDE_CODE_EFFORT_LEVEL', 'CLAUDE_CODE_SUBAGENT_EFFORT']) {
+        assert.ok(!(k in env), `${k} reached the session (pinned ${pinned})`);
+      }
+      assert.strictEqual(env.CLAUDE_CODE_OAUTH_TOKEN, 'oauth-test');
+      assert.strictEqual(env.ANTHROPIC_API_KEY, 'api-test');
+      assert.strictEqual(env.CLAUDE_CONFIG_DIR, planted.CLAUDE_CONFIG_DIR);
+      assert.ok(Object.keys(env).some((k) => k.toUpperCase() === 'PATH'), 'PATH missing');
+      if (pinned) {
+        assert.strictEqual(env.CLAUDE_CODE_SUBAGENT_MODEL, 'sonnet'); // the runner's own value, not the inherited haiku
+        assert.strictEqual(env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE, '1');
+      } else assert.ok(!('CLAUDE_CODE_SUBAGENT_MODEL' in env) && !('CLAUDE_CODE_SUBAGENT_MODEL_FORCE' in env), 'an inherited subagent pin reached the session');
+    }
+    const only = Object.keys(R.childEnv({}, { Path: 'p', SystemRoot: 's', windir: 'w', ComSpec: 'c', LC_ALL: 'C', MY_TOKEN: 't', NODE_OPTIONS: 'x' })).sort();
+    assert.deepStrictEqual(only, ['ComSpec', 'LC_ALL', 'Path', 'SystemRoot', 'windir']);
+  } finally {
+    R.CLAUDE.splice(0, R.CLAUDE.length, ...savedBin);
+    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('RT-29 E4: the verifier cases fail on any change to the tree, untracked files included', () => {
+  const suite = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'suite.json'), 'utf8'));
+  const status = (k) => k.type === 'command' && k.argv[0] === 'git' && k.argv[1] === 'status' && k.argv.includes('--porcelain') && k.argv.includes('--untracked-files=all') && k.stdout_matches === '^$';
+  for (const c of suite.cases.filter((x) => x.kind === 'verify')) {
+    const whole = c.checks.some((k) => k.type === 'command' && k.argv.join(' ') === 'git diff --quiet eval-base');
+    if (whole) assert.ok(c.checks.some((k) => status(k) && k.argv.length === 4), `${c.id}: no untracked-file check over the whole tree`);
+  }
+  assert.ok(suite.cases.filter((x) => x.kind === 'verify' && x.checks.some(status)).length >= 7, 'fewer than 7 verify cases check untracked files');
 });
 
 // ---------------------------------------------------------------- the run loop
@@ -182,24 +291,25 @@ test('RT-10 pending() rerun mode re-runs only failed cases; resume returns exact
   assert.strictEqual(R.pending(dis.planned, dis), null);
 });
 
-test('RT-11 budgetAllows: spent + budget <= cap, boundaries; a null cost counts as the budget', () => {
-  assert.strictEqual(R.budgetAllows(25, 5, 30), true);
-  assert.strictEqual(R.budgetAllows(25.01, 5, 30), false);
-  assert.strictEqual(R.budgetAllows(0, 5, 4.99), false);
+test('RT-11 budgetAllows: spent + 1.25 x budget <= cap (E2: a 25% margin for a session that overshoots), boundaries; a null cost counts as the budget', () => {
+  assert.strictEqual(R.budgetAllows(23.75, 5, 30), true);
+  assert.strictEqual(R.budgetAllows(23.76, 5, 30), false);
+  assert.strictEqual(R.budgetAllows(25, 5, 30), false); // the old rule allowed this run and the gate reached $32
+  assert.strictEqual(R.budgetAllows(0, 5, 6.24), false);
   assert.strictEqual(R.budgetAllows(1e6, 5, null), true);
   const r = mk({ arms: { opus: { a: 'PP' } } });
   r.arms.opus.cases.a.runs[1].cost_usd = null;
   assert.strictEqual(R.spentUsd(r, 5), 6);
-  assert.strictEqual(R.budgetAllows(R.spentUsd(r, 5), 5, 11), true);
-  assert.strictEqual(R.budgetAllows(R.spentUsd(r, 5), 5, 10.99), false);
+  assert.strictEqual(R.budgetAllows(R.spentUsd(r, 5), 5, 12.25), true);
+  assert.strictEqual(R.budgetAllows(R.spentUsd(r, 5), 5, 12.24), false);
   // the run loop stops before the run that could cross the cap, and the file stays resumable
   const p = td('partial.json'); // $2 spent, budget $5, 3 runs missing
-  p.planned.max_total_usd = 6.99;
+  p.planned.max_total_usd = 8.24;
   const stop = R.nextStep(p.planned, p);
   assert.strictEqual(stop.stop, 'max-total');
   assert.strictEqual(stop.spent, 2);
   assert.notStrictEqual(R.pending(p.planned, p), null);
-  p.planned.max_total_usd = 7;
+  p.planned.max_total_usd = 8.25;
   assert.deepStrictEqual(R.nextStep(p.planned, p), { arm: 'opus', case: 'debug-median', round: 1 });
 });
 
