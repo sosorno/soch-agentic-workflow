@@ -844,6 +844,10 @@ function read019(rel) {
       const keyStep = pre.split(/^ {6}- /m).filter((s) => s.includes('TYPESAFE_API_KEY'));
       if (keyStep.length !== 1 || !keyStep[0].includes('scripts/steward-prescore.js') || keyStep[0].includes('GH_TOKEN')) failures.push(`${W}: TYPESAFE_API_KEY belongs to the scoring step alone, without GH_TOKEN (D-027)`);
     }
+    // round 2 (AW7/VW-8): an external issue is scored until Jev really answered it (no jev:* label yet), and the
+    // model job runs only when it has work
+    if (!(jobs.collect || '').includes('any(startswith("jev:"))') || !(pre || '').includes('--numbers "$UNSCORED"')) failures.push(`${W}: collect must pre-score the external candidates that have no jev:* label, and prescore must take that list (UNSCORED)`);
+    if (!(jobs.think || '').includes("needs.collect.outputs.think == 'yes'")) failures.push(`${W}: the think job must run only when collect says the model has work (think == 'yes')`);
     const SECRET = 'TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}';
     if (wf.split(SECRET).length !== 2 || wf.split('secrets.TYPESAFE_API_KEY').length !== 2 || !(pre || '').includes(SECRET)) failures.push(`${W}: '${SECRET}' must occur exactly once, in the prescore job (D-027)`);
     for (const [job, text] of Object.entries(jobs)) if (job !== 'prescore' && text.includes('TYPESAFE_API_KEY')) failures.push(`${W}: the ${job} job must not see TYPESAFE_API_KEY (D-027)`);

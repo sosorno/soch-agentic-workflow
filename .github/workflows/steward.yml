@@ -3,7 +3,9 @@ name: steward
 # soch-steward: the autonomous curator of the core (docs/constitution.md, D-024).
 #
 #   collect  read-only          picks the trusted candidates (filed by the repository owner) and the health of main
-#   prescore read-only, no model   scores new external candidates with Jev (D-027); numbers out, labels via publish
+#   prescore read-only, no model   scores external candidates that have no jev:* label yet with Jev (D-027), oldest
+#                               first, at most 20 a run; numbers out, labels via publish; an issue Jev did not
+#                               really answer gets no label and is tried again on the next run
 #   sweep   read-only + model  weekly: runs the evaluation suite per model tier
 #   think    read-only + model  the model reads ONLY the trusted inputs, has no shell and no GitHub token;
 #                               it leaves a report and a patch
@@ -46,6 +48,8 @@ jobs:
       run: ${{ steps.plan.outputs.run }}
       weekly: ${{ steps.plan.outputs.weekly }}
       untrusted: ${{ steps.plan.outputs.untrusted }}
+      unscored: ${{ steps.plan.outputs.unscored }}
+      think: ${{ steps.plan.outputs.think }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -67,19 +71,26 @@ jobs:
           # only issues the repository owner filed, and not parked ones
           gh issue list --label candidate --state open --author "$OWNER" --limit 50 --json number,title,body,labels \
             --jq '[.[] | select([.labels[].name] | any(. == "iterating" or . == "needs-maintainer" or . == "accepted") | not) | {number, title, body}]' > in/candidates.json
-          untrusted="$(gh issue list --label candidate --state open --limit 100 --json number,author,labels \
-            --jq '[.[] | select(.author.login != env.OWNER) | select([.labels[].name] | any(. == "needs-maintainer") | not) | .number]')"
+          # external candidates: every one is labelled needs-maintainer; those with no jev:* label yet are pre-scored,
+          # oldest first, at most 20 a run (an issue Jev did not really answer stays unscored and is tried again)
+          gh issue list --label candidate --state open --limit 100 --json number,author,labels \
+            --jq '[.[] | select(.author.login != env.OWNER) | {number, nm: ([.labels[].name] | any(. == "needs-maintainer")), jev: ([.labels[].name] | any(startswith("jev:")))}] | sort_by(.number)' > ext.json
+          untrusted="$(node -p 'JSON.stringify(require("./ext.json").filter((i) => !i.nm || !i.jev).map((i) => i.number))')"
+          unscored="$(node -p 'JSON.stringify(require("./ext.json").filter((i) => !i.jev).map((i) => i.number).slice(0, 20))')"
           main_ci="$(gh run list --workflow verify --event push --commit "$(git rev-parse HEAD)" --limit 1 --json conclusion --jq '.[0].conclusion // "none"')"
           weekly=false; [ "$(date -u +%u)" = "1" ] && weekly=true; [ "$INPUT_WATCH" = "true" ] && weekly=true
           failed=false; [ "$main_ci" = "failure" ] && failed=true
           steward=false; git log -1 --format=%B | grep -q '^Steward: true$' && steward=true
           printf '{"main_failed":%s,"head_is_steward":%s,"regressed":false,"weekly":%s,"untrusted":%s}\n' "$failed" "$steward" "$weekly" "$untrusted" > in/health.json
           n="$(node -p "require('./in/candidates.json').length")"
-          run=no
+          run=no; think=no
           if [ "$mode" != "off" ]; then
             if [ "$n" != "0" ] || [ "$weekly" = "true" ] || [ "$failed" = "true" ] || [ "$untrusted" != "[]" ]; then run=yes; fi
+            # the model runs only when it has work: owner candidates, the weekly part or a failing main
+            if [ "$n" != "0" ] || [ "$weekly" = "true" ] || [ "$failed" = "true" ]; then think=yes; fi
           fi
-          { echo "mode=$mode"; echo "run=$run"; echo "weekly=$weekly"; echo "untrusted=$(node -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).filter((n)=>Number.isInteger(n)&&n>0)))' "$untrusted")"; } >> "$GITHUB_OUTPUT"
+          ints() { node -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).filter((n)=>Number.isInteger(n)&&n>0)))' "$1"; }
+          { echo "mode=$mode"; echo "run=$run"; echo "think=$think"; echo "weekly=$weekly"; echo "untrusted=$(ints "$untrusted")"; echo "unscored=$(ints "$unscored")"; } >> "$GITHUB_OUTPUT"
           echo "mode=$mode candidates=$n main_ci=$main_ci weekly=$weekly run=$run" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -88,9 +99,9 @@ jobs:
 
   prescore:
     needs: collect
-    if: needs.collect.outputs.run == 'yes' && needs.collect.outputs.untrusted != '[]' && needs.collect.outputs.untrusted != ''
+    if: needs.collect.outputs.run == 'yes' && needs.collect.outputs.unscored != '[]' && needs.collect.outputs.unscored != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     environment: jev
     permissions:
       contents: read
@@ -102,20 +113,21 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 24
-      - name: Fetch the new external candidates (public text, to files only)
+      - name: Fetch the unscored external candidates (public text, to files only)
         env:
           GH_TOKEN: ${{ github.token }}
-          UNTRUSTED: ${{ needs.collect.outputs.untrusted }}
+          UNSCORED: ${{ needs.collect.outputs.unscored }}
         run: |
           mkdir -p "$RUNNER_TEMP/issues" "$RUNNER_TEMP/prescore"
-          for n in $(node -e 'console.log(JSON.parse(process.env.UNTRUSTED).filter((x)=>Number.isInteger(x)&&x>0).slice(0,20).join(" "))'); do
+          # a failed fetch leaves no file: that issue gets no entry and is tried again on the next run
+          for n in $(node -e 'console.log(JSON.parse(process.env.UNSCORED).filter((x)=>Number.isInteger(x)&&x>0).slice(0,20).join(" "))'); do
             gh issue view "$n" --json number,title,body > "$RUNNER_TEMP/issues/$n.json" || rm -f "$RUNNER_TEMP/issues/$n.json"
           done
       - name: Pre-score with Jev — no model, numbers out
         env:
-          UNTRUSTED: ${{ needs.collect.outputs.untrusted }}
+          UNSCORED: ${{ needs.collect.outputs.unscored }}
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
-        run: node scripts/steward-prescore.js --issues-dir "$RUNNER_TEMP/issues" --numbers "$UNTRUSTED" --out "$RUNNER_TEMP/prescore"
+        run: node scripts/steward-prescore.js --issues-dir "$RUNNER_TEMP/issues" --numbers "$UNSCORED" --out "$RUNNER_TEMP/prescore"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: steward-prescore
@@ -157,7 +169,7 @@ jobs:
 
   think:
     needs: [collect, sweep]
-    if: always() && needs.collect.outputs.run == 'yes'
+    if: always() && needs.collect.outputs.run == 'yes' && needs.collect.outputs.think == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

@@ -2285,7 +2285,7 @@ tc('TC-97', async () => {
     13: issue(13, 'Outside the list', `${MARK} never sent`) });
   script = (n) => ({ status: 200, body: eachBody(CS, n === 1 ? CS_SCORES : LOOSE) });
   const r = await preRun(d, [11, 12]);
-  ok(r.code === 0 && r.stdout.trim() === 'prescore: 1 scored, 1 unsure' && r.stderr === '', `exit ${r.code}: ${r.stdout} ${r.stderr}`);
+  ok(r.code === 0 && r.stdout.trim() === 'prescore: 1 scored, 1 unsure, 0 left for the next run' && r.stderr === '', `exit ${r.code}: ${r.stdout} ${r.stderr}`);
   ok(preOut(d) === '{"scores":[{"number":11,"total":5,"veto":false},{"number":12,"total":null,"veto":false}]}', `prescore.json ${preOut(d)}`);
   ok(hits.length === 2, `requests ${hits.length}`);
   const c = hits.map((h) => h.body.state.candidate);
@@ -2336,13 +2336,30 @@ tc('TC-100', async () => {
   script = (n) => ({ status: 200, body: eachBody(CS, n === 1 ? { ...CS_SCORES, duplicates: 0.95 } : { simplicity: firm(1.6), universality: firm(1), value: firm(2) }) });
   let r = await preRun(d, [41, 42]);
   ok(r.code === 0 && preOut(d) === '{"scores":[{"number":41,"total":5,"veto":true},{"number":42,"total":5,"veto":false}]}', `veto/rounding: ${preOut(d)}`);
-  for (const [what, scr, env] of [['bad endpoint', () => ({ status: 200, body: eachBody(CS, CS_SCORES) }), { SOCH_DECIDE_ENDPOINT: 'https://example.org/v1' }],
-    ['500', () => ({ status: 500, body: MARK }), {}], ['bad body', () => ({ status: 200, body: `{"echo":"${MARK}"}` }), {}]]) {
-    script = scr;
-    const d2 = preDirs({ 41: issue(41, 'Veto', 'A body.') });
-    r = await preRun(d2, [41], { env });
-    ok(r.code === 0 && preOut(d2) === '{"scores":[{"number":41,"total":null,"veto":false}]}' && !r.stdout.includes(MARK) && r.stdout.trim() === 'prescore: 0 scored, 1 unsure', `${what}: ${preOut(d2)} ${r.stdout}`);
+  // AW7/VW-8 (round 2): only a real answer gives an entry. A fallback (500, a bad body, 429, a model mismatch) gives none and
+  // the batch goes on; an outage (bad endpoint, network, 401) or a refused/crashed call stops it. Nothing left is labelled,
+  // so the next run tries it again. A genuine unsure (answers not firm) still gives jev:unsure.
+  for (const [what, scr, env, want, line] of [
+    ['500', () => ({ status: 500, body: MARK }), {}, '[]', '0 scored, 0 unsure, 2 left'],
+    ['bad body', () => ({ status: 200, body: `{"echo":"${MARK}"}` }), {}, '[]', '0 scored, 0 unsure, 2 left'],
+    ['429', () => ({ status: 429, body: 'slow', headers: { 'retry-after': '0' } }), {}, '[]', '0 scored, 0 unsure, 2 left'],
+    ['another model', () => ({ status: 200, body: eachBody(CS, CS_SCORES, 'jev-1.14.0') }), {}, '[]', '0 scored, 0 unsure, 2 left'],
+    ['500 then an answer', (n) => (n === 1 ? { status: 500, body: MARK } : { status: 200, body: eachBody(CS, CS_SCORES) }), {}, '[{"number":42,"total":5,"veto":false}]', '1 scored, 0 unsure, 1 left'],
+    ['a loose answer', () => ({ status: 200, body: eachBody(CS, LOOSE) }), {}, '[{"number":41,"total":null,"veto":false},{"number":42,"total":null,"veto":false}]', '0 scored, 2 unsure, 0 left'],
+    ['bad endpoint', () => ({ status: 200, body: eachBody(CS, CS_SCORES) }), { SOCH_DECIDE_ENDPOINT: 'https://example.org/v1' }, '[]', '0 scored, 0 unsure, 2 left'],
+    ['401', () => ({ status: 401, body: { detail: 'no' } }), {}, '[]', '0 scored, 0 unsure, 2 left'],
+    ['not on GitHub Actions', () => ({ status: 200, body: eachBody(CS, CS_SCORES) }), { GITHUB_ACTIONS: '' }, '[]', '0 scored, 0 unsure, 2 left']]) {
+    script = scr; hits.length = 0;
+    const d2 = preDirs({ 41: issue(41, 'Veto', 'A body.'), 42: issue(42, 'Other', 'A body.') });
+    r = await preRun(d2, [41, 42], { env });
+    ok(r.code === 0 && preOut(d2) === `{"scores":${want}}` && !r.stdout.includes(MARK) && r.stdout.trim() === `prescore: ${line} for the next run`, `${what}: ${preOut(d2)} ${r.stdout}`);
+    if (['bad endpoint', '401', 'not on GitHub Actions'].includes(what)) ok(hits.length <= 1, `${what}: the batch went on after an outage (${hits.length} requests)`);
   }
+  // a network outage (a closed port) stops the batch after the first issue
+  const closed = await new Promise((res) => { const s = http.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+  const d3 = preDirs({ 41: issue(41, 'A', 'A body.'), 42: issue(42, 'B', 'A body.'), 43: issue(43, 'C', 'A body.') });
+  r = await preRun(d3, [41, 42, 43], { env: { SOCH_DECIDE_ENDPOINT: `http://127.0.0.1:${closed}/v1/systemone` } });
+  ok(preOut(d3) === '{"scores":[]}' && r.stdout.trim() === 'prescore: 0 scored, 0 unsure, 3 left for the next run', `network: ${preOut(d3)} ${r.stdout}`);
 });
 
 tc('TC-101', async () => {
