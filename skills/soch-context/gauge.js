@@ -14,7 +14,9 @@
  * Output (single line, exit 0 always — callers print it verbatim):
  *   Context: ▓▓▓▓░░░░░░ 42% · ~420k/1000k · healthy
  *
- * Window inference: 1M for fable / `[1m]` / "1M context" signals, 200k otherwise.
+ * Window: SOCH_CONTEXT_WINDOW=<tokens> wins (set it in settings.json `env`);
+ * else 1M for fable / `[1m]` / "1M context" signals; else 200k, flagged on
+ * screen as assumed - never printed as fact.
  * Callers pass their own model id via `--hint "<model id>"` (the transcript
  * strips the `[1m]` suffix). Override with SOCH_CONTEXT_WINDOW=<tokens>.
  */
@@ -23,7 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { readTail, lastUsage, contextWindow, classify, bar } = require('./lib.js');
+const { readTail, lastUsage, contextWindow, windowAssumed, classify, bar } = require('./lib.js');
 
 const TAIL_BYTES = 4 * 1024 * 1024; // last assistant record lives near the end
 const STALE_MINUTES = 10;
@@ -103,7 +105,10 @@ function main() {
   const kWindow = Math.round(window / 1000);
   const ageMin = Math.round((Date.now() - best.mtime) / 60000);
   const stale = ageMin > STALE_MINUTES ? ` · (transcript ${ageMin}m old — may not be this session)` : '';
-  console.log(`Context: ${bar(ratio, 10)} ${percent}% · ~${kUsed}k/${kWindow}k · ${classify(ratio)}${stale}`);
+  const assumed = windowAssumed(usage.model, hintArg())
+    ? ` · (window assumed ${kWindow}k, not reported — set SOCH_CONTEXT_WINDOW in settings.json env)`
+    : '';
+  console.log(`Context: ${bar(ratio, 10)} ${percent}% · ~${kUsed}k/${kWindow}k · ${classify(ratio)}${assumed}${stale}`);
 }
 
 try {

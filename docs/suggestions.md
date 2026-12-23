@@ -34,3 +34,9 @@ status: new
 type: rule
 trigger: D-027 fourth amendment: decisions/calibration/option-pick.fixtures.json was rewritten for the round-3 summary shape without a live calibration run (no live calls were allowed in the review rounds), and autonomy ships off by default in 1.0.
 sketch: Before default-on is considered for 1.1, the maintainer replays the fixtures against the live model (decide.js option-pick --shadow --in the fixtures), records the agreement with each expected answer next to the --review recommendation data from projects that opted in, and cites both in the decision entry that changes the default.
+
+## S-005 — Optional Juice-1 design-direction step before soch-ui-researcher (2026-12-09)
+status: new
+type: skill
+trigger: Nice to have, maintainer request 2026-12-09: Juice-1 (MagicPath, research preview since 2026-12-04) generates finished HTML pages with a design "taste" via MCP (`https://api.tryjuice.ai/mcp`) or API (`https://api.tryjuice.ai/v1`). Not built yet: revisit next session, check whether the preview has evolved, then create the account and API key. Known limits: no design-system/token/code input, no documented edit of an existing page, pages are shareable publicly, terms and per-design price unpublished, examples contain invented copy and data.
+sketch: Opt-in like soch-architect, suggested only on frontend phases. Juice produces 2-4 directions from the phase brief; the user picks one; soch-ui-researcher extracts spacing, type and 60/30/10 color into `## System` of `docs/ui-contract.md`. With an existing design system Juice only proposes layout, tokens go in the prompt, and the contract wins (changes only through AM-NNN). Never call share_generation, never put client material in prompts, never carry over Juice's copy or data. Path: soch-forge as a local skill in one real frontend project, then soch-harvest if it earns its place.

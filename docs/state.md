@@ -16,9 +16,13 @@ v1.0.0 released (milestone M5 closed). No phase in progress.
 - M5 5.4 Evaluation suite (D-028): pass rates over repeated runs with a stated noise rule, seeded-defect verifier cases, band arms, spending caps; baseline measured (105 valid runs). Verified PASS.
 - M5 budgets (D-029): two shipped-size ceilings, text 189,000 and code 203,000 bytes.
 - M5 5.5 Release 1.0.0 (2026-12-07).
+- 2026-12-09: researched Juice-1 (MagicPath design model) as a designer step for soch; deferred by the maintainer as a nice to have, logged as S-005 in docs/suggestions.md. Nothing built.
+- 2026-12-09: v1.0.1 soch-context fix: the close-out gauge showed 42%/200k on a 1M session (statusline: 8%/1000k); the gauge now flags an assumed window, SKILL.md points to SOCH_CONTEXT_WINDOW in settings.json env (set on this machine). Installed copy synced from the repo (it had a hand patch forcing 1M by default).
 
 ## Next action
 
 1. Maintainer: on GitHub, create the environment `jev` (deployment branches: main only) with the secret `TYPESAFE_API_KEY`; add the secret `CLAUDE_CODE_OAUTH_TOKEN`; run the steward once by hand (`gh workflow run steward`, dry-run) before setting the variable `STEWARD_MODE` to `live`.
 2. Maintainer: replay `decisions/calibration/option-pick.fixtures.json` against the live model (S-004) and opt a real project in (`"autonomy": true`) to gather `--review` evidence for the 1.1 default.
 3. Open suggestions: docs/suggestions.md.
+4. Next session first: revisit S-005 (Juice-1). Re-check https://tryjuice.ai/platform/docs for changes (design-system input, page editing, terms, price); if still worth it, maintainer creates the Juice account and API key, then soch-forge it as a local opt-in skill in one frontend project.
+5. v1.0.1 is committed on local `main`, not pushed: a push to `main` tags and publishes the release (release.yml), so it waits for the maintainer's OK.

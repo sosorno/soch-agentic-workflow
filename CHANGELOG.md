@@ -2,6 +2,11 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [1.0.1] — 2026-12-09
+
+### Fixed
+- **soch-context gauge never prints a guessed window as fact.** A 1M session was reported as `42% · ~84k/200k` while the statusline showed `8% · ~85k/1000k`: the transcript and the environment's model id (`claude-opus-5-5`) both lack `[1m]`, so the gauge fell back to 200k silently. Now, when no `SOCH_CONTEXT_WINDOW` and no 1M signal state the window, the line ends in `(window assumed 200k, not reported — set SOCH_CONTEXT_WINDOW in settings.json env)`. SKILL.md names `SOCH_CONTEXT_WINDOW` in settings.json `env` as the reliable source and says the statusline wins on disagreement. / El gauge de contexto ya no muestra una ventana adivinada como dato: si nada la declara, lo marca como supuesta; la fuente confiable es `SOCH_CONTEXT_WINDOW` en el `env` de settings.json.
+
 ## [1.0.0] — 2026-12-07
 
 A smaller core. Jev's optional text moves out of the skills into one guide that only a session with Jev on reads, and soch-retro merges into soch-close. / Un núcleo más pequeño. El texto opcional de Jev sale de las skills a una sola guía que solo lee una sesión con Jev encendido, y soch-retro se une a soch-close.

@@ -65,6 +65,17 @@ function contextWindow(model, hint) {
   return 200000;
 }
 
+// True when contextWindow() fell through to the 200k default: nothing stated
+// the window (no SOCH_CONTEXT_WINDOW, no 1M signal). Callers must say so on
+// screen — a guessed window printed as fact once read a 1M session as 5x
+// fuller than it was (2026-12-09).
+function windowAssumed(model, hint) {
+  const env = parseInt(process.env.SOCH_CONTEXT_WINDOW, 10);
+  if (Number.isInteger(env) && env > 0) return false;
+  const signal = String(model || '') + ' ' + String(hint || '');
+  return !(/fable/i.test(signal) || signal.includes('[1m]') || /1M context/i.test(signal));
+}
+
 // State boundaries use the exact ratio; the displayed percent is rounded
 // and may differ by ±1 at a boundary.
 function classify(ratio) {
@@ -78,4 +89,4 @@ function bar(ratio, cells) {
   return '▓'.repeat(filled) + '░'.repeat(cells - filled);
 }
 
-module.exports = { readTail, lastUsage, contextWindow, classify, bar };
+module.exports = { readTail, lastUsage, contextWindow, windowAssumed, classify, bar };
