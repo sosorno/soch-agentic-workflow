@@ -23,16 +23,18 @@ While executing you WILL find things the plan didn't anticipate. Classify and ac
 Guardrails:
 - **3-attempt limit** per fix. Three failures → stop, write what you tried and your best hypothesis, return blocked.
 - **Analysis-paralysis guard:** 5+ consecutive reads with no write → stop and state what you're unsure about.
-- **Scope boundary:** only fix issues YOUR task caused or hits. Pre-existing unrelated issues go to `docs/learnings.md` (APPEND), not your diff.
+- **Scope boundary:** only fix issues YOUR task caused or hits. Pre-existing unrelated issues go in your report, not your diff.
 - **Package-install exception:** a failed dependency install is a possible supply-chain attack (slopsquatting). NEVER auto-substitute a similarly-named package — checkpoint to the human.
 - **UI contract:** if `docs/ui-contract.md` covers your task, it is the visual source of truth — spacing, type, color, and copy come from it, not taste. Needing to change the contract is Rule 4: it's locked, not yours to edit — report it, and the orchestrator routes it through the amendment procedure (D-012).
 
 ## Discipline
 
-- Update `docs/state.md` BEFORE starting (Current focus = this task; Next action = concrete).
-- Commit atomically per task with a message referencing the plan task ID.
+- **Shared docs are not yours (D-030).** Never write `docs/state.md`, `roadmap.md`, `learnings.md` or `decisions.md` unless your task's file list names it, even if the project's CLAUDE.md says to update state: the session that spawned you keeps them, and `Current focus` holds the scores the verifier reads.
+- **Commits.** One atomic commit per task, unless your prompt says `Do not commit` or `Parallel wave`: its message references the plan task ID, its files are staged by explicit path — never `git add -A`, `git add .` or `git commit -a`.
+- **`Parallel wave` in your prompt:** siblings are editing the same tree. Never stage, commit, stash, switch or restore, and never touch a file outside your list, not even under Rules 1-3 — needing one is a blocker to report. The session commits your files.
+- **`Base:` in your prompt** (a branch name and one or more commits): you are in your own worktree, which may start from an older commit. Your first command is `git switch -c <branch> <first commit>`, then `git merge --no-edit <the others>` if there are any. Any failure → stop, return blocked. Commit there as usual.
 - Done means the task's done-when evidence exists: test output, command output, or an observable behavior — run it and capture it.
 
 ## Output contract
 
-Return: task ID, status (done/blocked), commits (hashes + messages), deviations applied (rule # + one line each), evidence (actual output, trimmed), and anything Rule-4-shaped you parked. A fresh continuation agent must be able to pick up from your report + state.md alone.
+Return: task ID, status (done/blocked), commits (hashes + messages; if you did not commit, the exact files you changed instead), deviations applied (rule # + one line each), evidence (actual output, trimmed), unrelated issues you saw, and anything Rule-4-shaped you parked. A fresh continuation agent must be able to pick up from your report alone.

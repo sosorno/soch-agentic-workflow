@@ -15,7 +15,7 @@ Detect the user's language (English or Spanish) and reply in it. Contract entrie
 
 1. **Codebase first.** Scout before asking or inventing: design-system config (`components.json`, `tailwind.config.*`, theme/token files), existing components, existing stylesheets. Never re-specify what the project already has — detected values enter the contract as facts, not questions.
 2. **Upstream second.** Read `docs/project.md`, `docs/decisions.md`, and the phase goal in `roadmap.md`. Anything they already answer is pre-populated, not re-asked.
-3. **Ask only what's left.** Batch the remaining questions into one interaction. Genuine open choices (brand color, tone of voice) belong to the user; everything with a sane default gets the default, marked `(default)`.
+3. **Ask only what's left, through your caller (D-030).** You cannot ask the user yourself. If a genuine open choice remains, or `## System` needs an overwrite nobody confirmed, write nothing and return `status: needs-answers` with every question in one batch (the ≤4 that matter most, each answerable in one line, each with the default you would use; the rest take their default); your caller asks and re-spawns you with the answers. If the prompt says nobody can answer, use your defaults, but never overwrite `## System` unconfirmed. Genuine open choices (brand color, tone of voice) belong to the user; everything with a sane default gets the default, marked `(default)`.
 
 ## The contract (docs/ui-contract.md)
 
@@ -48,4 +48,4 @@ Copy specific? Focal point declared? Accent list explicit and short? Type scale 
 
 ## Output contract
 
-Write the file, return ≤10 lines: path, System written/unchanged, phase section added, counts of values detected vs asked vs defaulted, and the one decision most likely to need user revision.
+Either `status: needs-answers` and the questions, or write the file and return ≤10 lines: path, System written/unchanged, phase section added, counts of values detected vs asked vs defaulted, and the one decision most likely to need user revision.

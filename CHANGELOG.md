@@ -2,6 +2,15 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
+## [1.0.2] — 2026-12-23
+
+### Fixed
+- **Executors no longer overwrite shared docs or a sibling's commit (D-030).** `soch-executor` leaves `state.md`, `roadmap.md`, `learnings.md` and `decisions.md` to the session, stages by explicit path, and in a parallel wave does not commit: the session commits each task. In /soch-debug, the skill commits a routed fix after the debugger validates it. / El ejecutor deja los docs compartidos a la sesión, agrega archivos por ruta explícita y en una ola paralela no hace commit: lo hace la sesión.
+- **/soch-fleet worktrees start from the right commit (D-030).** Claude Code starts them from the remote's default branch, so a later wave could miss an earlier one; each executor and verifier in a worktree now gets the commit to start from, also for a fix after a FAIL. If a worktree is refused, the phases run one at a time. / Los worktrees de /soch-fleet parten del commit correcto; si Claude Code rechaza uno, las fases corren de a una.
+- **Agents that cannot ask no longer pretend to (D-030).** `soch-ui-researcher` returns `needs-answers` with its questions and the session asks them; `soch-orchestrator`, when spawned, returns its checkpoint. / Los agentes que no pueden preguntar devuelven sus preguntas a la sesión.
+- **`soch-orchestrator` may write `state.md` and `learnings.md`**, as its own rules required, and **`soch-researcher` has the Write tool** for the report it was told to write. / El orquestador puede escribir `state.md` y `learnings.md`; el investigador tiene Write para su reporte.
+- **verify.js** checks all of the above. / verify.js revisa todo lo anterior.
+
 ## [1.0.1] — 2026-12-09
 
 ### Fixed

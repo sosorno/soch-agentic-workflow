@@ -5,7 +5,7 @@
 
 ## Current focus
 
-v1.0.0 released (milestone M5 closed). No phase in progress.
+v1.0.2 (D-030, agent contradictions) is on local branch `fix/agent-contradictions`, on top of v1.0.1 on local `main`. Neither is pushed.
 
 ## Done
 
@@ -18,6 +18,7 @@ v1.0.0 released (milestone M5 closed). No phase in progress.
 - M5 5.5 Release 1.0.0 (2026-12-07).
 - 2026-12-09: researched Juice-1 (MagicPath design model) as a designer step for soch; deferred by the maintainer as a nice to have, logged as S-005 in docs/suggestions.md. Nothing built.
 - 2026-12-09: v1.0.1 soch-context fix: the close-out gauge showed 42%/200k on a 1M session (statusline: 8%/1000k); the gauge now flags an assumed window, SKILL.md points to SOCH_CONTEXT_WINDOW in settings.json env (set on this machine). Installed copy synced from the repo (it had a hand patch forcing 1M by default).
+- 2026-12-23: v1.0.2 / D-030: reviewed the 11 agents and removed six contradictions (shared docs, commits in a parallel wave, fleet worktree start point, agents that cannot ask, orchestrator and researcher writes). An independent verifier failed the first draft (4 blockers) and passed the second.
 
 ## Next action
 
@@ -25,4 +26,5 @@ v1.0.0 released (milestone M5 closed). No phase in progress.
 2. Maintainer: replay `decisions/calibration/option-pick.fixtures.json` against the live model (S-004) and opt a real project in (`"autonomy": true`) to gather `--review` evidence for the 1.1 default.
 3. Open suggestions: docs/suggestions.md.
 4. Next session first: revisit S-005 (Juice-1). Re-check https://tryjuice.ai/platform/docs for changes (design-system input, page editing, terms, price); if still worth it, maintainer creates the Juice account and API key, then soch-forge it as a local opt-in skill in one frontend project.
-5. v1.0.1 is committed on local `main`, not pushed: a push to `main` tags and publishes the release (release.yml), so it waits for the maintainer's OK.
+5. Maintainer: OK to publish. Then merge `fix/agent-contradictions` into `main` and push; the push tags and publishes v1.0.2 (release.yml), and v1.0.1 ships inside it without its own tag. After that, update both global installs.
+6. S-006: second batch of agent improvements, with its three evaluation cases first.

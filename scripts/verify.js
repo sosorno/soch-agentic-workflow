@@ -39,6 +39,8 @@
  *     and so does evals/run.test.js (the evaluation runner's offline tests, D-028).
  * 10. D-024 steward: constitution, steward agent, gates, budgets, curation log and CODEOWNERS exist
  *     and agree — every path the gate script protects is owned in CODEOWNERS.
+ * 11. D-030: executors leave shared docs and wave commits to the session, the researcher can write its report,
+ *     agents that cannot ask return their questions, and fleet worktrees get a base commit.
  * Exit 0 = pass, 1 = fail (with findings).
  */
 'use strict';
@@ -321,6 +323,25 @@ if (bandsOk) {
     }
     for (const n of need.needles) if (!text.includes(n)) failures.push(`${rel}: missing '${n}' (D-026)`);
   }
+}
+
+// 11: who writes, who asks, where a worktree starts (D-030)
+{
+  const D030 = {
+    'agents/soch-executor.md': ['**Shared docs are not yours (D-030).**', 'staged by explicit path', '**`Parallel wave` in your prompt:**', '**`Base:` in your prompt**', 'git switch -c <branch> <first commit>'],
+    'agents/soch-orchestrator.md': ['`docs/state.md` and `docs/learnings.md` (D-030)', 'returns `needs-answers` or `needs-oracle`', 'AskUserQuestion does not exist', '`Parallel wave: siblings share this tree`'],
+    'agents/soch-researcher.md': ['your Write tool creates one file'],
+    'agents/soch-ui-researcher.md': ['You cannot ask the user yourself', '`status: needs-answers`'],
+    'skills/soch-cycle/SKILL.md': ['`needs-answers`', '`Parallel wave: siblings share this tree`', 'executors never write shared docs (D-030)'],
+    'skills/soch-fleet/SKILL.md': ['`needs-answers`', '**Base commit (D-030):**', '`Base: fleet/p<n>-<task>-<try> <commit> …`', 'git switch --detach <commit>'],
+    'skills/soch-debug/SKILL.md': ['`Do not commit: the skill commits after validation`'],
+  };
+  for (const [rel, needles] of Object.entries(D030)) {
+    const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    for (const n of needles) if (!text.includes(n)) failures.push(`${rel}: missing '${n}' (D-030)`);
+  }
+  const tools = String((frontmatter(path.join(ROOT, 'agents/soch-researcher.md')) || {}).tools || '').split(',').map((t) => t.trim());
+  if (!tools.includes('Write')) failures.push("agents/soch-researcher.md: frontmatter tools lack 'Write' (D-030: its report file)");
 }
 
 // 6b: retired names (D-025, D-026) — no shipped text names an item of the installer's RETIRED list
