@@ -5,7 +5,7 @@
 
 ## Current focus
 
-v1.0.2 (D-030, agent contradictions) is released; it includes v1.0.1, which has no tag of its own. 1.1.0 (D-031 persistent agents, D-032 agent hardening) is on branch `feat/persistent-agents-and-hardening`, not merged.
+v1.0.2 (D-030, agent contradictions) is released; it includes v1.0.1, which has no tag of its own. v1.1.0 (D-031 persistent agents, D-032 agent hardening) is released (2026-12-24).
 
 ## Done
 
@@ -19,12 +19,13 @@ v1.0.2 (D-030, agent contradictions) is released; it includes v1.0.1, which has 
 - 2026-12-09: researched Juice-1 (MagicPath design model) as a designer step for soch; deferred by the maintainer as a nice to have, logged as S-005 in docs/suggestions.md. Nothing built.
 - 2026-12-09: v1.0.1 soch-context fix: the close-out gauge showed 42%/200k on a 1M session (statusline: 8%/1000k); the gauge now flags an assumed window, SKILL.md points to SOCH_CONTEXT_WINDOW in settings.json env (set on this machine). Installed copy synced from the repo (it had a hand patch forcing 1M by default).
 - 2026-12-23: v1.0.2 / D-030: reviewed the 11 agents and removed six contradictions (shared docs, commits in a parallel wave, fleet worktree start point, agents that cannot ask, orchestrator and researcher writes). An independent verifier failed the first draft (4 blockers) and passed the second.
+- 2026-12-24: v1.1.0 / D-031, D-032: the persistent-agent method in soch-forge, agent hardening, three evaluation cases. An independent verifier failed both first drafts and passed the second ones; the full gate passed 18/18 on the release text.
 
 ## Next action
 
 1. Maintainer: on GitHub, create the environment `jev` (deployment branches: main only) with the secret `TYPESAFE_API_KEY`; add the secret `CLAUDE_CODE_OAUTH_TOKEN`; run the steward once by hand (`gh workflow run steward`, dry-run) before setting the variable `STEWARD_MODE` to `live`.
-2. Maintainer: replay `decisions/calibration/option-pick.fixtures.json` against the live model (S-004) and opt a real project in (`"autonomy": true`) to gather `--review` evidence for the 1.1 default.
+2. Maintainer: replay `decisions/calibration/option-pick.fixtures.json` against the live model (S-004) and opt a real project in (`"autonomy": true`) to gather `--review` evidence before default-on is considered. 1.1.0 keeps it off.
 3. Open suggestions: docs/suggestions.md.
 4. Next session first: revisit S-005 (Juice-1). Re-check https://tryjuice.ai/platform/docs for changes (design-system input, page editing, terms, price); if still worth it, maintainer creates the Juice account and API key, then soch-forge it as a local opt-in skill in one frontend project.
 5. Maintainer: re-measure `evals/baseline.json`. It was taken on Opus 5.5 and Sonnet 5.5; on Opus 5.6 and Sonnet 5.6 v1.0.0 itself costs about 20% more in the cycle and debug cases, so `--compare` reports a cost regression that is mostly the models.
-6. Maintainer: approve 1.1.0 and its version number (README and item 2 tie the autonomy default to "1.1"). Then merge `feat/persistent-agents-and-hardening` and push, which publishes it, and update the global installs.
+6. The shipped text is 8 bytes under its ceiling: the next addition needs a cut or a new ceiling (D-029), the maintainer's call.

@@ -2,7 +2,7 @@
 
 Semver. Every agent or skill change bumps the version. Entries stay in the language they were written in. / Semver. Cada cambio de agente o skill sube la versión. Las entradas quedan en su idioma original.
 
-## [1.1.0] — 2026-12-23
+## [1.1.0] — 2026-12-24
 
 ### Added
 - **Persistent agents (D-031).** Ask `/soch-forge` for an agent that runs unattended for hours or weeks and it works through a specification with you: a card, nine questions on deployment, permissions and observability that score the candidate platforms and then the agent, all saved to `docs/agents/<name>.md`. Everything irreversible needs a person's approval. `soch-planner` plans from that card and `soch-security-auditor` checks it against the code. / Pídele a `/soch-forge` un agente que trabaje solo durante horas o semanas y arma contigo su especificación: ficha, nueve preguntas que puntúan las plataformas candidatas y luego el agente, en `docs/agents/<nombre>.md`. Todo lo irreversible requiere la aprobación de una persona. `soch-planner` planifica desde esa ficha y `soch-security-auditor` la compara con el código.

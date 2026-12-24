@@ -33,7 +33,7 @@ sketch: Either say so explicitly in D-025 (covered by checks 1–2, intentional)
 status: new
 type: rule
 trigger: D-027 fourth amendment: decisions/calibration/option-pick.fixtures.json was rewritten for the round-3 summary shape without a live calibration run (no live calls were allowed in the review rounds), and autonomy ships off by default in 1.0.
-sketch: Before default-on is considered for 1.1, the maintainer replays the fixtures against the live model (decide.js option-pick --shadow --in the fixtures), records the agreement with each expected answer next to the --review recommendation data from projects that opted in, and cites both in the decision entry that changes the default.
+sketch: Before default-on is considered, the maintainer replays the fixtures against the live model (decide.js option-pick --shadow --in the fixtures), records the agreement with each expected answer next to the --review recommendation data from projects that opted in, and cites both in the decision entry that changes the default.
 
 ## S-005 — Optional Juice-1 design-direction step before soch-ui-researcher (2026-12-09)
 status: new
