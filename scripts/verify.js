@@ -349,10 +349,10 @@ if (bandsOk) {
 {
   const D031 = {
     'skills/soch-forge/SKILL.md': ['## Persistent agents (D-031)', '`persistent-agents.md`', '`docs/agents/<name>.md`'],
-    'skills/soch-forge/persistent-agents.md': ['**A. Deployment**', '**B. Roles and permissions**', '**C. Observability**', '## Score', '## The evaluator', "soch's own decision layer is never part of it"],
+    'skills/soch-forge/persistent-agents.md': ['**A. Deployment**', '**B. Roles and permissions**', '**C. Observability**', 'Everything irreversible is "always ask"', '**Platforms, to choose one.**', '## Score', '## The evaluator', "soch's own decision layer is never part of it"],
     'skills/soch-cycle/SKILL.md': ['`soch-security-auditor` review of that diff'],
     'agents/soch-planner.md': ['**Existing data has a way back.**', '`docs/agents/<name>.md` (D-031)'],
-    'agents/soch-security-auditor.md': ['SSRF', 'XSS', 'deserialization', '`docs/agents/<name>.md` (D-031)'],
+    'agents/soch-security-auditor.md': ['SSRF', 'XSS', 'deserialization', 'before an irreversible action', '`docs/agents/<name>.md` (D-031)'],
     'agents/soch-executor.md': ['**Real-world effects:**', '**Honest green:**'],
     'agents/soch-code-verifier.md': ['## The diff, too', '`not run — <why>`'],
     'agents/soch-debugger.md': ['a test that fails before the fix and passes after it'],

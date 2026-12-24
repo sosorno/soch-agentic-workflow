@@ -19,7 +19,7 @@ Besides direct requests, check `docs/suggestions.md` for `new`/`iterating` entri
 
 ## Persistent agents (D-031)
 
-An agent that runs unattended, outside a Claude Code session, on a schedule or on events, is a product, not a `.soch/` artifact: the vetoes, the generation contract and `## After generating` do not apply. Read `persistent-agents.md` in this skill's folder, only for this request, and work through it with the user: infer from `docs/` first, ask what is left in at most two rounds. Write `docs/agents/<name>.md`, show the score and the weakest answers, add a phase that names that path to `docs/roadmap.md` (no roadmap → /soch-kickoff first), set it as the Next action, and hand over to /soch-cycle. Build nothing here.
+An agent that runs unattended, outside a Claude Code session, on a schedule or on events, is a product, not a `.soch/` artifact: the vetoes, the generation contract and `## After generating` do not apply. Read `persistent-agents.md` in this skill's folder, only for this request, and work through it with the user: infer from `docs/` first, ask what is left in at most two rounds, plus the platform choice and the risks to accept. Write `docs/agents/<name>.md`, show the platform chosen, the agent's score and its weakest answers, add a phase that names that path to `docs/roadmap.md` (no roadmap → /soch-kickoff first), set it as the Next action, and hand over to /soch-cycle. Build nothing here.
 
 ## Generation contract
 

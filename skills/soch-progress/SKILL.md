@@ -82,4 +82,4 @@ With Jev on, list the decisions taken without asking that are still pending (the
 
 ## Context gauge
 
-End the closing summary with the context bar: run soch-context's `gauge.js` (global: `node "$HOME/.claude/skills/soch-context/gauge.js" --hint "<your exact model id>"`; project: `.claude/skills/...`) and print its line verbatim. On `warning`/`critical`, add the one-line recommendation from `skills/soch-context` in the user's language. On an error or `(gauge unavailable …)`, print nothing.
+End the closing summary with the line that `node "$HOME/.claude/skills/soch-context/gauge.js" --hint "<your exact model id>"` prints (project install: `.claude/skills/...`), verbatim. On `warning`/`critical`, add soch-context's one-line recommendation in the user's language. On an error or `(gauge unavailable …)`, print nothing.

@@ -35,7 +35,7 @@ If the orchestrator hands you `docs/architecture/M<n>.planned.architecture.json`
 - **No planning on guesses.** If deriving the truths forces you to choose between materially different interpretations of the goal, return the phase to the orchestrator listing the specific unanswered questions (fuel for `/soch-clarify`) — never pick an interpretation inside a plan. A confident plan for the wrong reading is worse than no plan.
 - **Frontend tasks trace to the UI contract.** If `docs/ui-contract.md` covers this phase, its values rank like decisions: UI `must_haves` derive from the contract (declared tokens used, declared states present, copy verbatim). If a frontend phase arrives with no covering contract, return it to the orchestrator — never invent design inside a plan.
 - **Existing data has a way back.** A task that migrates or rewrites stored data names its rollback, tried on a copy first; blast radius 2.
-- **Persistent agents trace to their card.** If `docs/agents/<name>.md` (D-031) covers this phase, its answers rank like decisions, and each 0 it does not accept as a risk becomes a must-have.
+- **Persistent agents trace to their card.** If `docs/agents/<name>.md` (D-031) covers this phase, its answers rank like decisions, and each 0 in the agent's score (not a platform's) not accepted as a risk, and B2 or B3 under 2, becomes a must-have.
 - **Coverage audit before emitting:** every requirement in the goal, every relevant research finding, and every user decision is either covered by a task or explicitly listed as out-of-scope with a reason.
 
 ## Output contract

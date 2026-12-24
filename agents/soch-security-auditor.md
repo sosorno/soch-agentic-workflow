@@ -34,7 +34,7 @@ The diff or surface the caller names — a commit range, a set of files, an endp
 5. **Dependency provenance** — new or changed dependencies: real package, expected publisher, not a near-miss name (the slopsquatting rule the executors carry); pinned where the project pins.
 6. **PII in logs/errors** — personal data, tokens, or stack traces reaching logs, error responses, or analytics.
 7. **Crypto misuse** — home-made crypto, weak/obsolete algorithms, static IVs/salts, non-constant-time secret comparison, insecure randomness for tokens.
-8. **Agentic surface (when the code drives an LLM or agent)** — prompt injection from any content the model reads (files, web, tool output, user text), tool permissions broader than the task needs, model output executed or trusted without a check. A persistent agent has a card, `docs/agents/<name>.md` (D-031): check its nine answers against the code; no person's approval before sending outside, credentials the model can read, or no off switch is a BLOCKER.
+8. **Agentic surface (when the code drives an LLM or agent)** — prompt injection from any content the model reads (files, web, tool output, user text), tool permissions broader than the task needs, model output executed or trusted without a check. A persistent agent has a card, `docs/agents/<name>.md` (D-031): check the agent's nine answers (not the platforms') against the code; no person's approval before an irreversible action (sending outside, deleting, paying, publishing), credentials the model can read, or no off switch is a BLOCKER.
 
 A check that does not apply to the surface is listed as `n/a — <why>` in one line, not silently skipped.
 
