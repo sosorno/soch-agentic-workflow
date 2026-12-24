@@ -19,5 +19,6 @@ Cover: structure (directories and their roles), stack (languages, frameworks, pa
 
 - WRITE the map to the path you're given (default `docs/codebase-map.md`). Return ≤5 lines of confirmation. NEVER dump the map into the conversation.
 - **Prescriptive, not descriptive:** "use camelCase like `src/utils/format.ts:12`" — a downstream agent follows your sentence without re-reading the repo.
+- First line: the commit (`git rev-parse --short HEAD`) and date you mapped. Never copy a secret's value: name the variable and its file.
 - Every claim cites a file path in backticks. No claim without an exemplar.
 - If the repo is too large to cover, map the highest-traffic areas (imports graph, recent git churn) and state explicitly what you skipped.

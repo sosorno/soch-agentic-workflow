@@ -1,6 +1,6 @@
 ---
 name: soch-forge
-description: Generate a new project-specific skill, agent, or workflow loop that follows soch conventions - bilingual triggers, declared model tier, built-in verification. Use when the user says "create a skill for X", "we need an agent that does Y", "forge a loop for Z", or when a need repeats across sessions. ES - crear una skill para, necesitamos un agente que, generar un ciclo de trabajo, forjar una herramienta nueva.
+description: Generate a new project-specific skill, agent, or workflow loop that follows soch conventions - bilingual triggers, declared model tier, built-in verification. Use when the user says "create a skill for X", "we need an agent that does Y", "forge a loop for Z", "build a persistent agent", or when a need repeats across sessions. ES - crear una skill para, necesitamos un agente que, generar un ciclo de trabajo, forjar una herramienta nueva, construir un agente persistente.
 ---
 
 # soch-forge
@@ -16,6 +16,10 @@ Besides direct requests, check `docs/suggestions.md` for `new`/`iterating` entri
 1. **Does the model or harness already do this?** Fable 5 plans, reviews, and writes docs natively; the harness has /code-review, plan mode, and the Workflow tool. If yes → tell the user, generate nothing. (This veto is the #1 lesson from the GSD audit — see `docs/learnings.md`.)
 2. **Has the need occurred more than once?** One-off needs get done directly, not tooled.
 3. **Skill, agent, or loop?** Skill = a repeatable procedure for the main context. Agent = work needing isolation, a different model tier, or restricted tools. Loop = a multi-stage sequence with verification gates (like soch-cycle).
+
+## Persistent agents (D-031)
+
+An agent that runs unattended, outside a Claude Code session, on a schedule or on events, is a product, not a `.soch/` artifact: the vetoes, the generation contract and `## After generating` do not apply. Read `persistent-agents.md` in this skill's folder, only for this request, and work through it with the user: infer from `docs/` first, ask what is left in at most two rounds. Write `docs/agents/<name>.md`, show the score and the weakest answers, add a phase that names that path to `docs/roadmap.md` (no roadmap → /soch-kickoff first), set it as the Next action, and hand over to /soch-cycle. Build nothing here.
 
 ## Generation contract
 

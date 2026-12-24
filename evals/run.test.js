@@ -334,7 +334,7 @@ test('RT-12 --plan counts, and an estimate from format1.json then base.json', ()
   assert.strictEqual(h.lower_bound, true);
   const plain = R.planEstimate({ arms: [{ name: 'opus' }], repeat: 2, rerun_failed: false }, { opus: ids });
   assert.deepStrictEqual([plain[0].runs_min, plain[0].runs_max, plain[0].estimated], [10, 10, false]);
-  const r = cli(['--plan', '--models', 'opus,haiku', '--repeat', '3', '--rerun-failed', '--budget', '5', '--max-total-usd', '40',
+  const r = cli(['--plan', '--models', 'opus,haiku', '--repeat', '3', '--rerun-failed', '--budget', '5', '--max-total-usd', '40', '--cases', ids.join(','),
     '--estimate-from', 'evals/testdata/format1.json,evals/testdata/base.json']);
   assert.strictEqual(r.code, 0, r.out);
   assert.match(r.out, /opus\s+5\s+5-15 \(expected 7\.0\)\s+6\.00 \/ 9\.00 \/ 18\.00/);
@@ -560,7 +560,7 @@ test('RT-24 validateSuite: kind execute needs agent soch-executor, the executor 
   };
   const by = (cs, id) => cs.find((c) => c.id === id);
   const ex = SUITE().cases.filter((c) => c.kind === 'execute');
-  assert.deepStrictEqual(ex.map((c) => [c.id, c.difficulty]), [['exec-median', 1], ['exec-kelvin-es', 3], ['exec-wordstat-stats', 5]]);
+  assert.deepStrictEqual(ex.map((c) => [c.id, c.difficulty]), [['exec-median', 1], ['exec-kelvin-es', 3], ['exec-wordstat-stats', 5], ['exec-wordstat-issue', 2]]);
   assert.ok(ex.every((c) => c.agent === 'soch-executor'));
   assert.ok(ex.some((c) => /DESATENDIDA/.test(c.prompt)), 'one executor prompt is Spanish');
   assert.ok(R.KINDS.includes('execute'));

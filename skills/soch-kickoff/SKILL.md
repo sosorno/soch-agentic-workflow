@@ -9,7 +9,7 @@ Bootstrap a project so that every later session can plan, execute, and verify ag
 
 ## Model gate (D-015) — before anything else
 
-soch's intended session profile is opus-tier (fable passes too): the session context itself runs this skill's gates, difficulty scoring, and routing, and the D-018 routing table assumes that judgment runs on at least opus. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT opus- or fable-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Opus/fable sessions pass silently — the gate costs nothing on the intended profile.
+This skill's gates, scoring and routing run in the session itself and assume an opus-tier model (fable passes too). Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT opus- or fable-tier AND the user has not already confirmed it in THIS session, stop and ask via AskUserQuestion: continue on it, or switch — the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; opus and fable pass silently.
 
 ## Flow
 
@@ -30,26 +30,14 @@ soch's intended session profile is opus-tier (fable passes too): the session con
    - `decisions.md` — locked decisions from the interview, D-001 onward
    - `learnings.md` — empty, header only
    - `suggestions.md` — empty, header only (deferred improvement backlog fed by /soch-close)
-   Then write/extend the project's `CLAUDE.md`: two lines pointing to `docs/state.md` (resume here) and `docs/decisions.md` (constraints live here). `portfolio.md`, `handoffs.md` and `handoff.md` in `templates/` are NOT copied here — they belong to step 3b (D-020).
+   Then write/extend the project's `CLAUDE.md`: two lines pointing to `docs/state.md` (resume here) and `docs/decisions.md` (constraints live here). `portfolio.md`, `handoffs.md`, `handoff.md` and `child-ritual.md` in `templates/` are NOT copied here — they belong to step 3b (D-020). Offer once, in one line, to block secrets and force-pushes in this project; on yes, merge `"deny": ["Read(./.env)", "Read(./.env.*)", "Read(./secrets/**)", "Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force*)", "Bash(git push * -f*)"]` into `permissions` of `.claude/settings.json`, keeping what is there. It is a guard against slips, not a sandbox.
 
 3b. **Portfolio (D-020) — silent unless one of these holds.**
    - **Parent** — the user says this repo coordinates other projects, or ≥2 immediate subdirectories are git repos (`*/.git`): offer in ONE line, in the user's language: *"This repo coordinates other projects — I suggest a portfolio registry and a cross-project handoff ledger (`docs/portfolio.md`, `docs/handoffs.md`); the ledger pays off from the second handoff between projects."* / *"Este repo coordina otros proyectos — sugiero un registro de portafolio y un libro de handoffs entre proyectos (`docs/portfolio.md`, `docs/handoffs.md`); el libro rinde desde el segundo handoff entre proyectos."* Yes → copy `portfolio.md` and `handoffs.md` from `templates/` into `docs/`, one registry row per project (this repo as `./`), default Inbox `docs/inbox/`. No → record `portfolio declined` as a dated Done line in `state.md`; never re-offer.
-   - **Child** — an ancestor directory has `docs/handoffs.md` (the nearest wins): apply the block below. Take this project's Code and Inbox from the parent's `docs/portfolio.md`; if the registry has no row for this path, show the user the row to add there — kickoff never writes the parent's files.
+   - **Child** — an ancestor directory has `docs/handoffs.md` (the nearest wins): apply the child ritual below. Take this project's Code and Inbox from the parent's `docs/portfolio.md`; if the registry has no row for this path, show the user the row to add there — kickoff never writes the parent's files.
    A re-kickoff (step 1) may run step 3b alone when the user asks ("join the portfolio" / "unir al portafolio").
 
-<!-- D-020 ritual:start -->
-**Child ritual (D-020).** Write into this project's `CLAUDE.md` — under `## English` / `## Español` when the file has both sections, otherwise in the project's language — filling `{ledger}` (relative path to the parent's `docs/handoffs.md`), `{code}` and `{inbox}`:
-
-> **Cross-project handoffs (D-020).** Ledger: `{ledger}` · this project's code: `{code}` · inbox: `{inbox}`.
-> 1. **On session open**, before the Next action: list `{inbox}/H-*-to-{code}-*.md` and the ledger rows whose destination is `{code}` and whose state is not `closed`. Anything not yet registered in `docs/state.md` is read and decided (action, or a written non-action) before continuing.
-> 2. **On closing a task with an effect outside this repo** (data, contracts, credentials, or configuration another project reads): emit the cross-project handoff in the same step — fill soch-kickoff's `templates/handoff.md`; soch-scribe assigns the id from the ledger, writes the file to the destination's inbox and appends the row.
-
-> **Handoffs entre proyectos (D-020).** Libro: `{ledger}` · código de este proyecto: `{code}` · bandeja: `{inbox}`.
-> 1. **Al abrir sesión**, antes del Next action: listar `{inbox}/H-*-to-{code}-*.md` y las filas del libro con destino `{code}` y estado distinto de `closed`. Lo que no esté registrado en `docs/state.md` se lee y se decide (acción, o no-acción escrita) antes de seguir.
-> 2. **Al cerrar una tarea con efecto fuera del repo** (datos, contratos, credenciales o configuración que otro proyecto lee): emitir el handoff entre proyectos en el mismo paso — llenar `templates/handoff.md` de soch-kickoff; soch-scribe asigna el id desde el libro, escribe el archivo en la bandeja del destino y agrega la fila.
-
-**Permission check (field lesson) — warn, never edit settings.** Read `permissions.additionalDirectories` from `.claude/settings.local.json`, `.claude/settings.json` and `~/.claude/settings.json`. If no entry (resolved against this project's root) equals or contains the parent directory that holds `docs/handoffs.md`, warn in ONE line, in the user's language: *"This project must read and write the parent's ledger, but no settings file lists `{parent}` in `permissions.additionalDirectories` — with `blockReadsOutsideWorkingDirectories` the harness blocks it even in bypass mode (field lesson). Add `\"additionalDirectories\": [\"{parent}\"]` under `permissions` in `.claude/settings.local.json`, or start sessions with `--add-dir {parent}`. I won't edit settings."* / *"Este proyecto debe leer y escribir el libro del padre, pero ningún settings incluye `{parent}` en `permissions.additionalDirectories` — con `blockReadsOutsideWorkingDirectories` el harness lo bloquea incluso en bypass (field lesson). Agrega `\"additionalDirectories\": [\"{parent}\"]` bajo `permissions` en `.claude/settings.local.json`, o abre las sesiones con `--add-dir {parent}`. No edito settings."* Never write a settings file.
-<!-- D-020 ritual:end -->
+**Child ritual (D-020):** read `templates/child-ritual.md` and do what it says, its permission check included.
 
 4. **Milestone derivation is goal-backward.** From "done enough to use", derive the truths that must hold, then group them into 2-4 milestones, each independently shippable. No milestone named "polish" or "misc" — every milestone states what a user can DO after it ships.
 
@@ -65,4 +53,4 @@ soch's intended session profile is opus-tier (fable passes too): the session con
 
 ## Context gauge
 
-End the closing summary with the context bar: run soch-context's `gauge.js` (global: `node "$HOME/.claude/skills/soch-context/gauge.js" --hint "<your exact model id>"`; project: `.claude/skills/...`) and print its line verbatim. On `warning`/`critical`, add the one-line recommendation from `skills/soch-context` in the user's language. Script errors or `(gauge unavailable …)` → skip this footer silently.
+End the closing summary with the context bar: run soch-context's `gauge.js` (global: `node "$HOME/.claude/skills/soch-context/gauge.js" --hint "<your exact model id>"`; project: `.claude/skills/...`) and print its line verbatim. On `warning`/`critical`, add the one-line recommendation from `skills/soch-context` in the user's language. On an error or `(gauge unavailable …)`, print nothing.

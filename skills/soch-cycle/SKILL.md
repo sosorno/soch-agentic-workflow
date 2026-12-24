@@ -9,7 +9,7 @@ One milestone phase, end to end: plan → act → verify → document. Fresh con
 
 ## Model gate (D-015) — before anything else
 
-soch's intended session profile is opus-tier (fable passes too): the session context itself runs this skill's gates, difficulty scoring, and routing, and the D-018 routing table assumes that judgment runs on at least opus. Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT opus- or fable-tier AND the user has not already confirmed the model earlier in THIS session, stop and ask via AskUserQuestion: continue on the current model, or switch — switching means the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; never re-ask. Opus/fable sessions pass silently — the gate costs nothing on the intended profile.
+This skill's gates, scoring and routing run in the session itself and assume an opus-tier model (fable passes too). Check the session model (you know your own identity; deterministic check: `node "$HOME/.claude/skills/soch-context/gauge.js" --model`). If it is NOT opus- or fable-tier AND the user has not already confirmed it in THIS session, stop and ask via AskUserQuestion: continue on it, or switch — the user runs `/model`, then re-invokes this command. ONE confirmation covers the whole session; opus and fable pass silently.
 
 ## Preconditions
 
@@ -53,7 +53,7 @@ Empty output → no global copy: Jev is off, silently. Otherwise run `node "<pri
 3. **Verify — the gate.** Spawn `soch-code-verifier` with the verifier cell of the phase's highest band in table B, `model` and `effort` set on the call — read the scores and any raised band from state.md, never re-derive them. A verifier below the band the score prescribes rubber-stamps, so a report whose first line (`Verifier model: …`) names another model tier than the cell's is void: re-spawn with the cell's model. Give it the plan's `must_haves` — plus `docs/ui-contract.md` for frontend phases, so UI must-haves verify against the contract's declared values, not taste. It did not do the work; it tries to disprove it up the four-level ladder (exists → substantive → wired → data flows).
    - **FAIL:** re-delegate the blockers to a fresh executor with the verifier's evidence (a repeat failure on the same task moves it one band up — lite → standard → deep — for its executor and the re-verification: the same agents with the next band's model and effort). Two consecutive FAILs on the same blocker → stop and checkpoint the user with both reports (Jev on: the Jev guide's `## Decisions (D-027)` first).
    **Jev escalation consult (D-021):** with Jev on, run the Jev guide's `## Escalation consult (D-021)` before acting on a FAIL.
-   - **PASS:** proceed.
+   - **PASS:** proceed. If the phase touched login, permissions, payments, personal data, uploads, webhooks or a persistent agent, the closing summary adds one line: the user can ask for a `soch-security-auditor` review of that diff. Suggest it once; never spawn it yourself (D-018).
 4. **Document.** Spawn `soch-scribe`: mark the phase in `roadmap.md`, append Done entries and set the next concrete action in `state.md`, log any Rule-1/2/3 deviations and unrelated issues from the executors' reports worth remembering into `learnings.md`.
 
 ## Rules
@@ -66,4 +66,4 @@ Empty output → no global copy: Jev is off, silently. Otherwise run `node "<pri
 
 ## Context gauge
 
-End the closing summary with the context bar: run soch-context's `gauge.js` (global: `node "$HOME/.claude/skills/soch-context/gauge.js" --hint "<your exact model id>"`; project: `.claude/skills/...`) and print its line verbatim. On `warning`/`critical`, add the one-line recommendation from `skills/soch-context` in the user's language. Script errors or `(gauge unavailable …)` → skip this footer silently.
+End the closing summary with the context bar: run soch-context's `gauge.js` (global: `node "$HOME/.claude/skills/soch-context/gauge.js" --hint "<your exact model id>"`; project: `.claude/skills/...`) and print its line verbatim. On `warning`/`critical`, add the one-line recommendation from `skills/soch-context` in the user's language. On an error or `(gauge unavailable …)`, print nothing.

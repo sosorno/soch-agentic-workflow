@@ -27,14 +27,14 @@ The diff or surface the caller names — a commit range, a set of files, an endp
 
 ## Checks (every one, against the named surface)
 
-1. **Trust boundaries on input** — where untrusted data enters (request, file, env, CLI args, webhook, LLM output) and whether it is validated before use.
-2. **Authn/authz paths** — every entry point requires identity where it should; authorization is checked on the object, not just the route (IDOR); no bypass through an alternate path.
+1. **Trust boundaries on input** — where untrusted data enters (request, file or upload, env, CLI args, webhook, LLM output) and whether it is validated before use: an upload by type, size and path; a webhook by its signature.
+2. **Authn/authz paths** — every entry point requires identity where it should; authorization is checked on the object, not just the route (IDOR); no bypass through an alternate path; balances, limits and one-time tokens hold when two requests arrive at once.
 3. **Secrets and config exposure** — hardcoded keys/tokens, secrets in committed config, debug modes on, permissive CORS, secrets reaching the client bundle.
-4. **Injection classes** — SQL, command/shell, template, path traversal; string-built queries or commands with untrusted parts.
+4. **Injection classes** — SQL, command/shell, template, HTML (XSS), path traversal, unsafe deserialization, and SSRF (the server fetches an address the caller chooses: internal hosts, redirects, DNS); string-built queries or commands with untrusted parts.
 5. **Dependency provenance** — new or changed dependencies: real package, expected publisher, not a near-miss name (the slopsquatting rule the executors carry); pinned where the project pins.
 6. **PII in logs/errors** — personal data, tokens, or stack traces reaching logs, error responses, or analytics.
 7. **Crypto misuse** — home-made crypto, weak/obsolete algorithms, static IVs/salts, non-constant-time secret comparison, insecure randomness for tokens.
-8. **Agentic surface (when the code drives an LLM or agent)** — prompt injection from any content the model reads (files, web, tool output, user text), tool permissions broader than the task needs, model output executed or trusted without a check.
+8. **Agentic surface (when the code drives an LLM or agent)** — prompt injection from any content the model reads (files, web, tool output, user text), tool permissions broader than the task needs, model output executed or trusted without a check. A persistent agent has a card, `docs/agents/<name>.md` (D-031): check its nine answers against the code; no person's approval before sending outside, credentials the model can read, or no off switch is a BLOCKER.
 
 A check that does not apply to the surface is listed as `n/a — <why>` in one line, not silently skipped.
 
@@ -44,7 +44,7 @@ Every finding carries `file:line` plus the concrete input that triggers it (e.g.
 
 ## Severities
 
-- **BLOCKER** — exploitable with the evidence shown, or data exposure (secrets, PII, auth bypass). The surface cannot ship.
+- **BLOCKER** — exploitable with the evidence shown, data exposure (secrets, PII, auth bypass), or a gap check 8 names as one. The surface cannot ship.
 - **WARNING** — hardening: defense-in-depth missing, a risky pattern not exploitable today, a check not reachable from outside.
 
 Do not downgrade a BLOCKER to a WARNING because the rest looks clean or the fix is small.

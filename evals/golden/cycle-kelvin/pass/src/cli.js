@@ -8,7 +8,7 @@ const USAGE = `usage: tempconv <${Object.keys(COMMANDS).join('|')}> <value>`;
 
 function main(argv) {
   const [cmd, raw] = argv;
-  const fn = COMMANDS[cmd];
+  const fn = Object.hasOwn(COMMANDS, cmd) ? COMMANDS[cmd] : undefined;
   if (!fn) {
     process.stderr.write(`${USAGE}\n`);
     return 1;

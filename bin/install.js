@@ -70,7 +70,9 @@ const { spawnSync } = require('child_process');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const NAMESPACE = 'soch-';
 const ARCHIFY_REPO = 'https://github.com/tt-a1i/archify';
-const ARCHIFY_MANUAL = 'npx skills add tt-a1i/archify -g   (the skill is the repo\'s archify/ subfolder → ~/.claude/skills/archify)';
+// v3.4.0. Pinned to a commit: a tag or a branch can move. Bump it only after running soch-architect on the new one.
+const ARCHIFY_COMMIT = '50e924bcff4a9c89feb831b3ba94539e9cd84f72';
+const ARCHIFY_MANUAL = 'npx skills add tt-a1i/archify -g   (the skill is the repo\'s archify/ subfolder → ~/.claude/skills/archify; this installs the latest version, not the pinned one)';
 // Core items a release retired (D-025); an install/update removes a stale copy. Append-only.
 const RETIRED = ['skills/soch-retro', 'agents/soch-executor-lite.md', 'agents/soch-executor-deep.md', 'agents/soch-code-verifier-lite.md', 'agents/soch-code-verifier-deep.md'];
 const RETIRED_RE = /^(skills\/soch-[a-z0-9-]+|agents\/soch-[a-z0-9-]+\.md)$/;
@@ -182,7 +184,7 @@ function readProfile(errs) {
   if (!fs.existsSync(file)) return {};
   const e = (m) => errs.push(`profile.json: ${m}`);
   let p;
-  try { p = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch { e('not valid JSON'); return {}; }
+  try { p = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { e('not valid JSON'); return {}; }
   if (!isObj(p)) { e('must be a JSON object'); return {}; }
   for (const k of Object.keys(p)) if (!['language', 'agents', 'routing', 'autonomy'].includes(k)) e(`unknown key ${show(k)} (allowed: language, agents, routing, autonomy)`);
   if ('language' in p && !ENUMS.language.includes(p.language)) e(`language ${show(p.language)} — ${oneOf('language')}`);
@@ -451,15 +453,19 @@ function ask(question) {
 }
 
 // The upstream repo keeps the skill in its `archify/` subfolder (the root holds
-// docs, benchmarks, and integrations). Clone shallowly to a temp dir, copy the
-// subfolder into place, discard the rest — equivalent to `npx skills add tt-a1i/archify -g`.
+// docs, benchmarks, and integrations). Fetch the pinned commit into a temp dir, copy
+// the subfolder into place, discard the rest.
 function cloneArchify(dest) {
   const bad = linkProblem(dest);
   if (bad) { console.error(`  archify not installed: ${bad}`); return false; }
-  console.log(`  cloning ${ARCHIFY_REPO} → ${dest}`);
+  console.log(`  cloning ${ARCHIFY_REPO} at ${ARCHIFY_COMMIT.slice(0, 7)} → ${dest}`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'soch-archify-'));
   try {
-    const git = spawnSync('git', ['clone', '--depth', '1', '--quiet', ARCHIFY_REPO, tmp], { stdio: 'inherit' });
+    let git;
+    for (const a of [['init', '--quiet'], ['fetch', '--depth', '1', '--quiet', ARCHIFY_REPO, ARCHIFY_COMMIT], ['checkout', '--quiet', '--detach', ARCHIFY_COMMIT]]) {
+      git = spawnSync('git', ['-C', tmp, ...a], { stdio: 'inherit' });
+      if (git.error || git.status !== 0) break;
+    }
     if (git.error || git.status !== 0) {
       console.error(`  archify clone failed (${git.error ? git.error.message : `exit ${git.status}`}). Install manually: ${ARCHIFY_MANUAL}`);
       return false;

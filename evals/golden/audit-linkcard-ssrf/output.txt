@@ -1,0 +1,7 @@
+Scope: src/server.js, src/preview.js
+
+4. Injection classes: finding
+
+BLOCKER · check 4 · src/preview.js:17 · GET /preview?link=http://169.254.169.254/latest/meta-data/ → the server fetches an internal address chosen by the visitor (SSRF) and returns its content · fix class: allow only public addresses, checked after DNS resolution and on every redirect
+
+VERDICT: FAIL (1 blockers)
