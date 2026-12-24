@@ -5,7 +5,7 @@
 
 ## Current focus
 
-v1.0.2 (D-030, agent contradictions) is on local branch `fix/agent-contradictions`, on top of v1.0.1 on local `main`. Neither is pushed.
+v1.0.2 (D-030, agent contradictions) is released; it includes v1.0.1, which has no tag of its own. Next: S-006.
 
 ## Done
 
@@ -26,5 +26,5 @@ v1.0.2 (D-030, agent contradictions) is on local branch `fix/agent-contradiction
 2. Maintainer: replay `decisions/calibration/option-pick.fixtures.json` against the live model (S-004) and opt a real project in (`"autonomy": true`) to gather `--review` evidence for the 1.1 default.
 3. Open suggestions: docs/suggestions.md.
 4. Next session first: revisit S-005 (Juice-1). Re-check https://tryjuice.ai/platform/docs for changes (design-system input, page editing, terms, price); if still worth it, maintainer creates the Juice account and API key, then soch-forge it as a local opt-in skill in one frontend project.
-5. Maintainer: OK to publish. Then merge `fix/agent-contradictions` into `main` and push; the push tags and publishes v1.0.2 (release.yml), and v1.0.1 ships inside it without its own tag. After that, update both global installs.
-6. S-006: second batch of agent improvements, with its three evaluation cases first.
+5. Maintainer: re-measure `evals/baseline.json`. It was taken on Opus 5.5 and Sonnet 5.5; on Opus 5.6 and Sonnet 5.6 v1.0.0 itself costs about 20% more in the cycle and debug cases, so `--compare` reports a cost regression that is mostly the models.
+6. S-006: second batch of agent improvements, approved 2026-12-23. First move the D-020 ritual, duplicated in soch-kickoff and soch-migrate, to one shared file (about 2.9 KB of text), then the three evaluation cases.
